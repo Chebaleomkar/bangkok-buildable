@@ -9,8 +9,7 @@ const MR55 = 'Ministerial Regulation 55 (B.E. 2543), updated through MR 68';
 const MR55_URL = 'https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf';
 const MR33 = 'Ministerial Regulation 33 (B.E. 2535)';
 const MR33_URL = 'https://www.bsa.or.th/%E0%B8%81%E0%B8%8E%E0%B8%AB%E0%B8%A1%E0%B8%B2%E0%B8%A2/%E0%B8%81%E0%B8%8E%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%97%E0%B8%A3%E0%B8%A7%E0%B8%87-%E0%B8%89%E0%B8%9A%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B5%E0%B9%88-33-%E0%B8%9E%E0%B8%A8-2535.html';
-const PLAN_TABLE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy';
-const PLAN_URL = 'https://www.feasyonline.com/assets/documents/landuse/1001.pdf';
+const PLAN_URL = 'https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF';
 const PLAN_GAZETTE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), gazette text';
 const PARKING_URL = 'https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/03_Yota/Legis_Building_2544.pdf';
 
@@ -22,7 +21,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
     status: 'CONFIRMED',
-    source: { document: PLAN_TABLE, clause: 'FAR row, footnote ก', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดิน' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๒๒ ย่อหน้าสุดท้าย (พ.๕); ข้อ ๑๒–๒๒ สำหรับโซนอื่น', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดิน' },
   },
   P2: {
     id: 'P2',
@@ -31,7 +30,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
     status: 'CONFIRMED',
-    source: { document: PLAN_TABLE, clause: 'OSR row, footnote ข', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๒๒ ย่อหน้าสุดท้าย (๒) (พ.๕); ข้อ ๑๒–๒๒ สำหรับโซนอื่น', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
   },
   P2b: {
     id: 'P2b',
@@ -41,7 +40,7 @@ export const RULES = {
     appliesTo: 'Whole plot, every zone',
     status: 'CONFIRMED',
     statusNote: 'This tool takes "open space" to mean the open space the rules require (UNVERIFIED reading). Planting is not modelled, so this is shown as a requirement and never as PASS or FAIL.',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๗–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค', url: PLAN_URL, thai: 'และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค', url: PLAN_URL, thai: 'และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง' },
   },
   P3b: {
     id: 'P3b',
@@ -70,7 +69,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Residential zones Y.5 to Y.10 and commercial zones P.3 to P.5 (2013 plan)',
     status: 'CONFIRMED',
-    source: { document: PLAN_TABLE, clause: 'Setback and maximum height rows (blank cells)', url: PLAN_URL, thai: 'ที่ว่างด้านหน้า/ด้านข้าง/ด้านหลังอาคาร, ความสูงสูงสุด' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ (none of these clauses states a setback or a maximum height)', url: PLAN_URL, thai: 'ที่ว่างด้านหน้า/ด้านข้าง/ด้านหลังอาคาร, ความสูงสูงสุด' },
   },
   P4: {
     id: 'P4',
@@ -79,8 +78,8 @@ export const RULES = {
     params: { cond1RowM: 12, cond2RowM: 16, cond3RowM: 30, stationRadiusM: 500, sizeBandM2: 10000, hotelRoomBand: 80 },
     appliesTo: 'By building type and size band',
     status: 'CONFIRMED',
-    statusNote: 'The rows for commercial zone P.5 (2013 plan) are confirmed in the plan text (clause 22). The rows of the other zones are read from the summary table and are UNVERIFIED against their own clauses. The 500 m is measured from the boundary of the station platform (clause 37, confirmed); which stations count is not defined. For office and commercial the size band is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors, so a project with a large basement could fall in the larger band.',
-    source: { document: PLAN_TABLE, clause: 'Use table and legend 1–3; ข้อ ๒๒ (๘) (๙) (๑๐) for พ.5', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
+    statusNote: 'The use rows are confirmed in the plan text; the clause for residential zone Y.10 has not been re-read against them (UNVERIFIED). The 500 m is measured from the boundary of the station platform (clause 37, confirmed); which stations count is not defined. For office and commercial the size band is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors, so a project with a large basement could fall in the larger band.',
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๗ (ย.๑๐), ข้อ ๒๒ (๘) (๙) (๑๐) (พ.๕); เงื่อนไข ๑–๓ ตามข้อ ๓๖–๓๗', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
   },
   B49: {
     id: 'B49',
@@ -297,7 +296,7 @@ export const RULES = {
     appliesTo: 'Uses the zone table marks 1, 2 or 3',
     status: 'CONFIRMED',
     statusNote: 'This tool checks the right of way and a plot side of the same length on that road. The roads it must join and the distance of the plot from the road are not checked. Within 500 m of a station none of it applies.',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๓๖', url: 'https://lawplayer.com/th/article/pythainlp_65c00507d91ad439/p0-0037', thai: 'ตั้งอยู่บนที่ดินแปลงใดแปลงหนึ่งซึ่งมีด้านใดด้านหนึ่งกว้างไม่น้อยกว่า ๑๒ เมตร ติดถนนสาธารณะซึ่งใช้เป็นทางเข้าออกที่มีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร ยาวต่อเนื่องกันโดยตลอดจนไปเชื่อมต่อกับถนนสาธารณะอื่น โดยด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร และอีกด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๘ เมตร และที่ดินแปลงนั้นตั้งอยู่ในระยะไม่เกิน ๒๐๐ เมตร จากริมเขตทางนั้น' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๓๖', url: PLAN_URL, thai: 'ตั้งอยู่บนที่ดินแปลงใดแปลงหนึ่งซึ่งมีด้านใดด้านหนึ่งกว้างไม่น้อยกว่า ๑๒ เมตร ติดถนนสาธารณะซึ่งใช้เป็นทางเข้าออกที่มีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร ยาวต่อเนื่องกันโดยตลอดจนไปเชื่อมต่อกับถนนสาธารณะอื่น โดยด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร และอีกด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๘ เมตร และที่ดินแปลงนั้นตั้งอยู่ในระยะไม่เกิน ๒๐๐ เมตร จากริมเขตทางนั้น' },
   },
   PK1: {
     id: 'PK1',
