@@ -1,4 +1,4 @@
-import { DEFAULT_ASSUMPTIONS, type Assumptions, type BuildingType } from '@engine'
+import { DEFAULT_ASSUMPTIONS, RULES, type Assumptions, type BuildingType } from '@engine'
 import type { DrawMode } from './MapView'
 import type { RoadMark } from './plotModel'
 import type { SiteStatus } from './sites'
@@ -33,6 +33,8 @@ type Props = {
   onWidth(edge: number, widthM: number | null): void
   onBuildingType(t: BuildingType): void
   onHeights(h: HeightsDraft): void
+  nearStation: boolean | null
+  onNearStation(near: boolean): void
 }
 
 const TYPES: { id: BuildingType; label: string }[] = [
@@ -129,6 +131,7 @@ export function Inputs(p: Props) {
                 )
               })}
             </ul>
+            <StationToggle near={p.nearStation} onChange={p.onNearStation} />
           </>
         )}
       </section>
@@ -177,6 +180,27 @@ export function Inputs(p: Props) {
           {p.hiddenCount > 0 && ` Existing buildings on the plot are hidden (${p.hiddenCount}).`}
         </p>
       </section>
+    </div>
+  )
+}
+
+const STATION_RADIUS_M = RULES.P4.params.stationRadiusM
+
+/** P4 and P7 accept station proximity instead of a wide road. Not set is shown as not set, never as a silent "no". */
+function StationToggle({ near, onChange }: { near: boolean | null; onChange(near: boolean): void }) {
+  return (
+    <div className="station">
+      <label className="edge-pick">
+        <input type="checkbox" checked={near === true} onChange={(e) => onChange(e.currentTarget.checked)} />
+        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform</span>
+      </label>
+      <p className={near === null ? 'prompt' : 'aside'}>
+        {near === null
+          ? 'Not set: check manually. Until you set it, the rules that accept a nearby station (P4, P7) treat the plot as not near one.'
+          : near
+            ? 'Set by you: the plot is within the station distance. P4 and P7 accept this instead of a wider road.'
+            : 'Set by you: not within the station distance.'}
+      </p>
     </div>
   )
 }
