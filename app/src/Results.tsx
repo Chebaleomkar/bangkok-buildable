@@ -27,6 +27,9 @@ const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
   'unmodelled-zone': 'This plot is outside the zones the tool models. See the note at the top of this panel.',
 }
 
+/** Eligibility lines are coloured by the engine's `result`, never by `pass` (which is true for anything not failing). */
+const STATE_OF = { PASS: 'pass', FAIL: 'fail', UNVERIFIED: 'unverified', NOT_CHECKED: 'unchecked' } as const
+
 const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unchecked: 'Not checked' } as const
 
 const m2 = (n: number) => `${fmt(n)} m²`
@@ -135,25 +138,12 @@ function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
   )
 }
 
-/**
- * The engine's access cap, when the roads forbid a high-rise (coming from the engine as `analyze().regime`).
- * Typed optional here so the headline is ready before the field lands; the fields read are the ones announced.
- */
-type AccessCap = {
-  kind: 'low-rise-only' | 'gfa-capped'
-  reason: string
-  note: string
-  highRiseIfAccess?: { roadWidthM?: number; achievableGfaM2?: number; envelopeHeightM?: number }
-}
-const accessCap = (r: Analysed): AccessCap | null => {
-  const regime = (r as { regime?: Partial<AccessCap> }).regime
-  return regime?.kind === 'low-rise-only' || regime?.kind === 'gfa-capped' ? (regime as AccessCap) : null
-}
 
 /** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
 function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
   const b = r.budgets
-  const cap = accessCap(r)
+  // The engine's access cap, when the roads forbid a high-rise or cap the floor area.
+  const cap = r.status === 'ok' ? r.regime ?? null : null
   const alt = cap?.highRiseIfAccess
   // Both floor-area rules switched off: the budget has no cap, only the geometry limits.
   const uncapped = !Number.isFinite(b.maxGfaM2)
@@ -172,7 +162,7 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
           <p><strong>{cap.kind === 'low-rise-only' ? 'Low-rise only' : 'Capped by road access'}:</strong> {prose(cap.note || cap.reason)}</p>
           {alt && alt.roadWidthM !== undefined && (alt.achievableGfaM2 !== undefined || alt.envelopeHeightM !== undefined) && (
             <p className="aside">
-              With a {fmt(alt.roadWidthM, 1)} m road:
+              {/^(8|11|18)(\D|$)/.test(String(alt.roadWidthM)) ? 'With an' : 'With a'} {fmt(alt.roadWidthM, Number.isInteger(alt.roadWidthM) ? 0 : 1)} m road:
               {alt.achievableGfaM2 !== undefined && ` ${m2(alt.achievableGfaM2)} of floor area`}
               {alt.achievableGfaM2 !== undefined && alt.envelopeHeightM !== undefined && ','}
               {alt.envelopeHeightM !== undefined && ` up to ${fmt(alt.envelopeHeightM, 1)} m high`}.
@@ -351,7 +341,6 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
       {rule.sameAs && <p className="aside">Same numbers as {rule.sameAs}, applied once there.</p>}
       {value && <p className="rule-value">{value}</p>}
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
-      {rule.id === 'B49' && <p className="aside">The road is taken as a straight line through the road edge. On a concave plot this errs on the strict side.</p>}
       {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
       <p className="source">
         <a href={rule.source.url} target="_blank" rel="noreferrer" title={rule.source.thai ?? undefined}>{rule.source.document}, {rule.source.clause}</a>
@@ -368,7 +357,8 @@ function costText(on: boolean, cost: RuleCost | null, costs: Costs | null): stri
   const atLeast = cost.unbounded ? 'at least ' : ''
   const height = cost.heightDeltaM > 0.05 ? ` and ${atLeast}${fmt(cost.heightDeltaM, 1)} m of height` : ''
   if (Math.abs(area) < 0.5 && cost.heightDeltaM <= 0.05) return on ? 'No cost on this plot.' : 'Off. It would cost nothing here.'
-  const body = `${atLeast}${m2(area)} of envelope floor area${height}`
+  const buildable = Math.abs(cost.buildableDeltaM2) >= 0.5 ? `, ${atLeast}${m2(cost.buildableDeltaM2)} buildable` : ', nothing buildable (the floor-area cap still binds)'
+  const body = `${atLeast}${m2(area)} of envelope floor area${buildable}${height}`
   return on ? `Costs ${body}.` : `Off. Switched on, it would cost ${body}.`
 }
 
@@ -455,7 +445,7 @@ function Eligibility({ r }: { r: Analysed }) {
       <ul className="checks">
         {r.eligibility.map((e, i) => {
           // A part the engine does not check, or a use allowed without a sourced row, is never shown as a pass.
-          const state = !e.pass ? 'fail' : e.notChecked ? 'unchecked' : e.unverifiedAllowed ? 'unverified' : 'pass'
+          const state = STATE_OF[e.result]
           return (
             // A rule can return several lines (P7 has three), so the id alone is not a unique key.
             <li key={`${e.ruleId}#${i}`} className={`check check-${state}`}>
