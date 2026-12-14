@@ -1,6 +1,6 @@
-// Rectangle placement for the concept designs. Everything here works in a frame aligned to the
-// plot's main road: u runs along the road edge and v runs into the plot, so "further from the
-// road" is "larger v". A rectangle is accepted only if every grid cell it covers lies wholly
+// Rectangle placement for the concept designs. Everything here works in a frame aligned to one
+// plot edge: u runs along the edge and v runs into the plot. In the main road's frame "further
+// from the road" is "larger v". A rectangle is accepted only if every grid cell it covers lies wholly
 // inside the allowed region, which holds on concave plots where a corners-only test does not.
 import type { Plot, PlotEdge } from '../plot';
 import type { Vec2 } from '../types';
@@ -38,9 +38,25 @@ export function subtractRect(a: Rect, b: Rect): Rect[] {
 }
 
 export interface RoadFrame {
-  road: PlotEdge;
+  /** The plot edge the frame is aligned to. */
+  edge: PlotEdge;
+  /** True for the frame of the main road, where v is the distance from the road line. */
+  alongMainRoad: boolean;
   toUV(p: Vec2): Vec2;
   toXY(p: Vec2): Vec2;
+}
+
+function edgeFrame(edge: PlotEdge, alongMainRoad: boolean): RoadFrame {
+  const ux = (edge.b[0] - edge.a[0]) / edge.lengthM;
+  const uy = (edge.b[1] - edge.a[1]) / edge.lengthM;
+  const [ox, oy] = edge.a;
+  return {
+    edge,
+    alongMainRoad,
+    // The plot is counter-clockwise, so the left normal (−uy, ux) points into it.
+    toUV: ([x, y]) => [(x - ox) * ux + (y - oy) * uy, -(x - ox) * uy + (y - oy) * ux],
+    toXY: ([u, v]) => [ox + u * ux - v * uy, oy + u * uy + v * ux],
+  };
 }
 
 /** The main road is the widest one, and the longest edge among equals. */
@@ -48,16 +64,29 @@ export function roadFrame(plot: Plot): RoadFrame | null {
   const road = plot.edges
     .filter((e) => e.kind === 'road')
     .sort((p, q) => q.rowWidthM! - p.rowWidthM! || q.lengthM - p.lengthM)[0];
-  if (!road) return null;
-  const ux = (road.b[0] - road.a[0]) / road.lengthM;
-  const uy = (road.b[1] - road.a[1]) / road.lengthM;
-  const [ox, oy] = road.a;
-  return {
-    road,
-    // The plot is counter-clockwise, so the left normal (−uy, ux) points into it.
-    toUV: ([x, y]) => [(x - ox) * ux + (y - oy) * uy, -(x - ox) * uy + (y - oy) * ux],
-    toXY: ([u, v]) => [ox + u * ux - v * uy, oy + u * uy + v * ux],
-  };
+  return road ? edgeFrame(road, true) : null;
+}
+
+/** Two frames closer than this in direction, a quarter turn apart included, hold the same rectangles. */
+const SAME_DIRECTION_DEG = 8;
+const MAX_FRAMES = 3;
+
+/**
+ * The frames a typology is tried in: the main road's first, then the plot's longest edges that run
+ * in another direction. A plot whose long sides are skew to its road holds far larger rectangles
+ * along those sides than along the road.
+ */
+export function placementFrames(plot: Plot): RoadFrame[] {
+  const main = roadFrame(plot);
+  if (!main) return [];
+  const direction = (e: PlotEdge) => ((Math.atan2(e.b[1] - e.a[1], e.b[0] - e.a[0]) * 180) / Math.PI + 360) % 90;
+  const apart = (p: number, q: number) => Math.min(Math.abs(p - q), 90 - Math.abs(p - q));
+  const frames = [main];
+  for (const edge of [...plot.edges].sort((p, q) => q.lengthM - p.lengthM)) {
+    if (frames.length === MAX_FRAMES) break;
+    if (frames.every((f) => apart(direction(f.edge), direction(edge)) > SAME_DIRECTION_DEG)) frames.push(edgeFrame(edge, false));
+  }
+  return frames;
 }
 
 export const rectRing = (r: Rect): Vec2[] => [[r.u0, r.v0], [r.u1, r.v0], [r.u1, r.v1], [r.u0, r.v1]];
@@ -223,5 +252,3 @@ export function bestRect<T>(shape: Shape | null, fit: (maximal: Rect) => { value
   }
   return best?.value ?? null;
 }
-
-export const largestRect = (shape: Shape | null): Rect | null => bestRect(shape, (r) => ({ value: r, score: rectArea(r) }));

@@ -8,7 +8,7 @@ import { clipRegion, type Region } from '../envelope/footprint';
 import { signedArea, type Plot } from '../plot';
 import { IS_RESIDENTIAL, RULE_IDS, RULES } from '../rules';
 import type { Assumptions, BuildingType, Vec2, Zone } from '../types';
-import { bestRect, largestRect, overlapArea, rectArea, rectDepth, rectRing, rectWidth, subtractRect, toShape, type Rect, type RoadFrame, type Shape } from './rects';
+import { bestRect, overlapArea, rectArea, rectDepth, rectRing, rectWidth, subtractRect, toShape, type Rect, type RoadFrame, type Shape } from './rects';
 
 /** ASSUMPTIONS that shape the typologies. None is law; the ranges are the brief's. */
 export const TYPOLOGY_ASSUMPTIONS = {
@@ -64,16 +64,12 @@ export interface SiteContext {
   assumptions: Assumptions;
   /** Envelope of a high-rise or extra-large building, by storey. */
   wide: Level[];
-  /** Envelope of a building under 23 m. Floor area must also stay under the extra-large threshold. */
+  /** Envelope of a building under 23 m, in the height band that holds the most floor area. Floor area must also stay under the extra-large threshold. */
   low: Level[];
-  /** Envelope of a small residential building exempt from B50. Empty for other uses. */
-  small: Level[];
   /** Floor area to stay at or under. */
   gfaLimitM2: number;
   /** Largest floor area the low class may hold: just under the extra-large threshold, and no more than the limit. */
   lowGfaLimitM2: number;
-  /** Largest floor area of the B50-exempt small residential class. */
-  smallGfaLimitM2: number;
   /** Ground coverage that still leaves the open space a project at the floor-area limit needs. */
   maxCoverageM2: number;
   /** Ground coverage that still leaves the open space a project of this floor area needs. */
@@ -82,8 +78,6 @@ export interface SiteContext {
   openSpaceRequired(gfaM2: number, largestFloorM2: number): number;
   /** First storey whose top is at or over the high-rise threshold. */
   highRiseStorey: number;
-  /** Centre of the nominal form a typology falls back to when it does not fit. */
-  anchor: Vec2;
 }
 
 /** A project just under a threshold it must not reach. */
@@ -92,12 +86,11 @@ const UNDER_THRESHOLD_MARGIN_M2 = 1;
 export function siteContext(plot: Plot, frame: RoadFrame, assumptions: Assumptions, zone: Zone, buildingType: BuildingType, maxGfaM2: number, maxGfaExclusive: boolean): SiteContext {
   // Designs are candidates for a permit, so they are placed against every rule, whatever the user switched off to explore the envelope.
   const enabled = new Set(RULE_IDS);
-  const levels = (slabs: LocalSlab[]): Level[] => slabs.map((slab) => ({ slab, shape: toShape(slab.region.rings, frame) }));
+  const levels = (slabs: LocalSlab[]): Level[] => slabs.map((slab) => ({ slab, shape: null }));
   const wide = levels(computeSlabs(plot, enabled, assumptions, 'wide').slabs);
   const low = levels(computeSlabs(plot, enabled, assumptions, 'low').slabs);
 
   const residential = IS_RESIDENTIAL[buildingType];
-  const small = residential ? levels(computeSlabs(plot, enabled, assumptions, 'small-residential').slabs) : [];
   const landShare = (residential ? RULES['B52(1)/(2)'].params.residentialPercent : RULES['B52(1)/(2)'].params.otherPercent) / 100;
   const floorShare = (residential ? RULES['M55-33'].params.residentialPercent : RULES['M55-33'].params.otherPercent) / 100;
   const openSpaceRequired = (gfaM2: number, largestFloorM2: number) => Math.max((zone.osrPercent / 100) * gfaM2, landShare * plot.areaM2, floorShare * largestFloorM2);
@@ -108,23 +101,32 @@ export function siteContext(plot: Plot, frame: RoadFrame, assumptions: Assumptio
   let highRiseStorey = 1;
   while (assumptions.groundFloorHeightM + (highRiseStorey - 1) * assumptions.typicalFloorHeightM < RULES['M33-1'].params.highRiseFromM) highRiseStorey++;
 
-  const base = largestRect(wide[0]?.shape ?? null) ?? largestRect(low[0]?.shape ?? null) ?? largestRect(toShape([plot.ring], frame));
-  const anchor: Vec2 = base ? [(base.u0 + base.u1) / 2, (base.v0 + base.v1) / 2] : frame.toUV([plot.ring.reduce((s, p) => s + p[0], 0) / plot.ring.length, plot.ring.reduce((s, p) => s + p[1], 0) / plot.ring.length]);
-
-  return {
-    plot, frame, assumptions, wide, low, small, gfaLimitM2,
-    smallGfaLimitM2: Math.min(gfaLimitM2, RULES.B50.params.exemptMaxAreaM2),
+  return inFrame({
+    plot, frame, assumptions, wide, low, gfaLimitM2,
     lowGfaLimitM2: Math.min(gfaLimitM2, RULES['M33-1'].params.extraLargeFromM2 - UNDER_THRESHOLD_MARGIN_M2),
     maxCoverageM2: coverageCap(gfaLimitM2),
     coverageCap,
     openSpaceRequired,
     highRiseStorey,
-    anchor,
-  };
+  }, frame);
 }
 
+/** The same site with every storey's footprint expressed in another frame. Storeys that share a footprint share its shape. */
+export function inFrame(ctx: SiteContext, frame: RoadFrame): SiteContext {
+  const shapes = new Map<Region, Shape | null>();
+  const levels = (from: Level[]): Level[] => from.map(({ slab }) => {
+    if (!shapes.has(slab.region)) shapes.set(slab.region, toShape(slab.region.rings, frame));
+    return { slab, shape: shapes.get(slab.region)! };
+  });
+  return { ...ctx, frame, wide: levels(ctx.wide), low: levels(ctx.low) };
+}
+
+/** A typology that was not placed: no volumes, and the reason. */
+const unplaced = (reason: string, parameters: Record<string, number>): Massing => ({ fits: false, notes: [reason], parameters, parts: [] });
+
 const rectPart = (ctx: SiteContext, role: VolumeRole, r: Rect, fromStorey: number, toStorey: number): Part => ({ role, ring: rectRing(r).map(ctx.frame.toXY), areaM2: rectArea(r), fromStorey, toStorey });
-const centred = (centre: Vec2, w: number, d: number): Rect => ({ u0: centre[0] - w / 2, u1: centre[0] + w / 2, v0: centre[1] - d / 2, v1: centre[1] + d / 2 });
+/** What the frame's v axis measures from, for the notes. */
+const axis = (ctx: SiteContext) => (ctx.frame.alongMainRoad ? 'the main road line' : `the line of plot edge ${ctx.frame.edge.index}, which the block is aligned to`);
 const fmt = (n: number) => n.toFixed(1);
 
 /** Storey counts to try between two bounds: every one when there are few, an even spread otherwise. */
@@ -198,21 +200,13 @@ export function towerOnPodium(ctx: SiteContext): Massing {
     return gfaM2 <= ctx.gfaLimitM2 ? { storeys, plate, podiumStoreys: 0, pieces: [] as Rect[], gfaM2 } : null;
   };
   const best = bestByGfa(storeysToTry(ctx.highRiseStorey, ctx.wide.length).map(candidate));
-  if (!best) {
-    const side = Math.sqrt(T.towerPlateMinM2);
-    return {
-      fits: false,
-      notes: [`No tower fits: no storey at or above ${RULES['M33-1'].params.highRiseFromM} m has room for a ${T.towerPlateMinM2} m² plate inside the setbacks. Shown at its smallest size so the checklist says which rules stop it.`],
-      parameters: { storeys: ctx.highRiseStorey, plateM2: T.towerPlateMinM2, podiumStoreys: 0 },
-      parts: [rectPart(ctx, 'tower', centred(ctx.anchor, side, side), 1, ctx.highRiseStorey)],
-    };
-  }
+  if (!best) return unplaced(`No tower fits: no storey at or above ${RULES['M33-1'].params.highRiseFromM} m has room for a ${T.towerPlateMinM2} m² rectangular plate inside the setbacks. Nothing is drawn.`, { storeys: 0, plateM2: 0, podiumStoreys: 0 });
   const { plate, pieces, podiumStoreys, storeys } = best;
   return {
     fits: true,
     notes: [
-      `Tower plate ${fmt(rectWidth(plate))} × ${fmt(rectDepth(plate))} m, ${storeys} storeys, set ${fmt(plate.v0)} m back from the main road where the B49 plane allows the height.`,
-      pieces.length > 0 ? `Podium of ${podiumStoreys} storeys from ${fmt(Math.min(...pieces.map((r) => r.v0)))} m off the road line.` : 'No podium: it would leave too little open space or pass the floor-area limit.',
+      `Tower plate ${fmt(rectWidth(plate))} × ${fmt(rectDepth(plate))} m, ${storeys} storeys, set ${fmt(plate.v0)} m back from ${axis(ctx)}${ctx.frame.alongMainRoad ? ' where the B49 plane allows the height' : ''}.`,
+      pieces.length > 0 ? `Podium of ${podiumStoreys} storeys from ${fmt(Math.min(...pieces.map((r) => r.v0)))} m off that line.` : 'No podium: it would leave too little open space or pass the floor-area limit.',
     ],
     parameters: { storeys, plateM2: rectArea(plate), podiumStoreys: pieces.length > 0 ? podiumStoreys : 0 },
     parts: [...pieces.map((r) => rectPart(ctx, 'podium', r, 1, podiumStoreys)), rectPart(ctx, 'tower', plate, 1, storeys)],
@@ -241,6 +235,12 @@ function twoBars(maximal: Rect, gapM: number, maxCoverageM2: number): [Rect, Rec
     const length = Math.min(D, 3 * width - 0.5, maxCoverageM2 / (2 * width));
     if (length >= T.slabLengthMinM) options.push([{ u0: maximal.u0, u1: maximal.u0 + width, v0: maximal.v0, v1: maximal.v0 + length }, { u0: maximal.u1 - width, u1: maximal.u1, v0: maximal.v0, v1: maximal.v0 + length }]);
   }
+  // Bars end to end along the frame's edge, for a long thin footprint.
+  const inLineDepth = Math.min(T.slabDepthMaxM, D);
+  const inLineLength = Math.min((W - gapM) / 2, maxCoverageM2 / (2 * inLineDepth));
+  if (inLineDepth >= T.slabDepthMinM && inLineLength >= T.slabLengthMinM) {
+    options.push([{ u0: maximal.u0, u1: maximal.u0 + inLineLength, v0: maximal.v0, v1: maximal.v0 + inLineDepth }, { u0: maximal.u1 - inLineLength, u1: maximal.u1, v0: maximal.v0, v1: maximal.v0 + inLineDepth }]);
+  }
   options.sort((a, b) => rectArea(b[0]) - rectArea(a[0]));
   return options[0] ?? null;
 }
@@ -267,27 +267,19 @@ export function twinSlabs(ctx: SiteContext, lowerThanStoreys: number | null): Ma
     // Under 23 m and under 10,000 m², M55-48 sets the gap by height.
     ...storeysToTry(2, ctx.low.length).map(candidate(ctx.low, ctx.lowGfaLimitM2, (topZ) => (topZ <= m5548.lowMaxHeightM ? m5548.bothLowM : m5548.bothMidM))),
   ]);
-  if (!best) {
-    const length = T.slabLengthMinM;
-    const depth = T.slabDepthMinM;
-    const offset = (depth + highRiseGapM) / 2;
-    return {
-      fits: false,
-      notes: [`Two slabs do not fit: no storey has room for two blocks ${depth} m deep and ${length} m long with the gap the rules ask between them. Shown at their smallest size so the checklist says which rules stop them.`],
-      parameters: { storeys: 2, slabDepthM: depth, slabLengthM: length, gapM: highRiseGapM },
-      parts: [-offset, offset].map((dv) => rectPart(ctx, 'slab', centred([ctx.anchor[0], ctx.anchor[1] + dv], length, depth), 1, 2)),
-    };
-  }
+  if (!best) return unplaced(`Two slabs do not fit: no storey has room for two blocks ${T.slabDepthMinM} m deep and ${T.slabLengthMinM} m long with the gap the rules ask between them. Nothing is drawn.`, { storeys: 0, slabDepthM: 0, slabLengthM: 0, gapM: 0 });
   const [a, b] = best.bars;
   const alongRoad = a.u0 === b.u0;
+  const inLine = !alongRoad && rectWidth(a) > rectDepth(a);
   const gap = alongRoad ? b.v0 - a.v1 : b.u0 - a.u1;
+  const along = ctx.frame.alongMainRoad ? 'the main road' : `plot edge ${ctx.frame.edge.index}`;
   return {
     fits: true,
     notes: [
-      `Two slabs of ${best.storeys} storeys, each ${fmt(rectWidth(a))} × ${fmt(rectDepth(a))} m, ${alongRoad ? 'along the road, one behind the other' : 'at right angles to the road, side by side'}.`,
+      `Two slabs of ${best.storeys} storeys, each ${fmt(rectWidth(a))} × ${fmt(rectDepth(a))} m, ${alongRoad ? `one behind the other along ${along}` : inLine ? `end to end along ${along}` : `side by side at right angles to ${along}`}.`,
       `${fmt(gap)} m between them; the rules ask ${best.gapM} m (${best.gapM === highRiseGapM && best.storeys >= ctx.highRiseStorey ? 'M33-3' : 'M55-48'}).`,
     ],
-    parameters: { storeys: best.storeys, slabDepthM: alongRoad ? rectDepth(a) : rectWidth(a), slabLengthM: alongRoad ? rectWidth(a) : rectDepth(a), gapM: gap },
+    parameters: { storeys: best.storeys, slabDepthM: Math.min(rectWidth(a), rectDepth(a)), slabLengthM: Math.max(rectWidth(a), rectDepth(a)), gapM: gap },
     parts: best.bars.map((r) => rectPart(ctx, 'slab', r, 1, best.storeys)),
   };
 }
@@ -327,15 +319,7 @@ export function courtyardBlock(ctx: SiteContext): Massing {
     });
   };
   const best = bestByGfa(storeysToTry(T.courtyardStoreysMin, Math.min(T.courtyardStoreysMax, ctx.wide.length)).map(candidate));
-  if (!best) {
-    const side = 2 * T.wingDepthMinM + yardMin;
-    return {
-      fits: false,
-      notes: [`No courtyard block fits: at ${T.courtyardStoreysMin} storeys there is no room for a ring of ${T.wingDepthMinM} m wings round a ${yardMin} m yard. Shown at its smallest size so the checklist says which rules stop it.`],
-      parameters: { storeys: T.courtyardStoreysMin, wingDepthM: T.wingDepthMinM, yardWidthM: yardMin, yardDepthM: yardMin },
-      parts: ringWings(centred(ctx.anchor, side, side), T.wingDepthMinM).map((r) => rectPart(ctx, 'wing', r, 1, T.courtyardStoreysMin)),
-    };
-  }
+  if (!best) return unplaced(`No courtyard block fits: at ${T.courtyardStoreysMin} storeys there is no room for a rectangular ring of ${T.wingDepthMinM} m wings round a ${yardMin} m yard inside the setbacks. Nothing is drawn.`, { storeys: 0, wingDepthM: 0, yardWidthM: 0, yardDepthM: 0 });
   const { outer, wing, storeys } = best;
   return {
     fits: true,
@@ -367,12 +351,11 @@ function band(ctx: SiteContext, fromV: number, toV: number): Vec2[] {
 
 const sameRing = (a: readonly Vec2[], b: readonly Vec2[]) => a.length === b.length && a.every((p, i) => Math.abs(p[0] - b[i]![0]) < 1e-7 && Math.abs(p[1] - b[i]![1]) < 1e-7);
 
-const levelsOf = (ctx: SiteContext, buildingClass: BuildingClass) => (buildingClass === 'wide' ? ctx.wide : buildingClass === 'low' ? ctx.low : ctx.small);
+const levelsOf = (ctx: SiteContext, buildingClass: BuildingClass) => (buildingClass === 'wide' ? ctx.wide : ctx.low);
 
 const CLASS_NOTE: Readonly<Record<BuildingClass, string>> = {
   wide: ', stepping back under the B49 plane',
   low: `, kept under ${RULES['M33-1'].params.highRiseFromM} m and under ${RULES['M33-1'].params.extraLargeFromM2} m² so that M33-4 does not apply`,
-  'small-residential': `, kept to ${RULES.B50.params.exemptMaxFloors} floors, ${RULES.B50.params.exemptMaxHeightM} m and ${RULES.B50.params.exemptMaxAreaM2} m² so that the B50 exemption for a small residential building applies (UNVERIFIED)`,
 };
 
 /** The envelope's storeys stacked up to the limit, the top one trimmed from the front to land on it. */
@@ -450,14 +433,7 @@ export function frontCutForOpenSpace(ctx: SiteContext, spec: SteppedSpec): numbe
   return hi;
 }
 
-/** A one-storey box of the smallest usable size, for a plot with no buildable area at all. */
-export function nominalBox(ctx: SiteContext): Massing {
-  const width = ctx.assumptions.minUsableWidthM;
-  const length = ctx.assumptions.minUsableAreaM2 / width;
-  return {
-    fits: false,
-    notes: ['The setbacks leave no usable floor on this plot. Shown as the smallest usable floor so the checklist says which rules stop it.'],
-    parameters: { storeys: 1, tiers: 1, frontCutM: 0, floorAreaLimitM2: ctx.gfaLimitM2 },
-    parts: [rectPart(ctx, 'tier', centred(ctx.anchor, length, width), 1, 1)],
-  };
+/** For a plot with no buildable area at all. */
+export function noUsableFloor(ctx: SiteContext): Massing {
+  return unplaced('The setbacks leave no usable floor on this plot. Nothing is drawn.', { storeys: 0, tiers: 0, frontCutM: 0, floorAreaLimitM2: ctx.gfaLimitM2 });
 }

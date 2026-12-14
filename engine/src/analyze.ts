@@ -1,11 +1,12 @@
 // The envelope-side entry point: validate, pick the size regime, stack the slabs, total the areas.
 import { evaluateEligibility, type EligibilityLine } from './eligibility';
 import { b51Triangles, type BuildingClass, type EdgeDemand, type HeightClass } from './envelope/distances';
-import { computeSlabs, toPolygons, totalArea, totalVolume, type LocalEnvelope } from './envelope/envelope';
+import { computeSlabs, toPolygons, totalArea, totalVolume, type LocalEnvelope, type StoppedBy } from './envelope/envelope';
 import { parsePlot, type Plot } from './plot';
 import { GEOMETRIC_RULE_IDS, IS_RESIDENTIAL, RULE_IDS, RULES, ZONES } from './rules';
 import {
   DEFAULT_ASSUMPTIONS,
+  inputError,
   type Assumptions,
   type BuildingType,
   type LonLat,
@@ -101,8 +102,6 @@ export interface SizeRegime {
   buildingClass: BuildingClass;
   /** M33-4 was applied to every storey, the podium included. True for a high-rise or extra-large envelope. */
   m334BuildingWide: boolean;
-  /** The envelope is a small residential building, exempt from B50 bands (1) to (3). UNVERIFIED. */
-  b50Exempt: boolean;
   /** True when floor area is kept under 10,000 m² so the project stays below extra-large. */
   gfaHeldBelowExtraLarge: boolean;
   /** True when the envelope stops below 23 m, which keeps M33-4 off it. */
@@ -128,8 +127,8 @@ interface AnalysisBase {
   slabs: Slab[];
   envelopeHeightM: number;
   envelopeVolumeM3: number;
-  /** 'max-storeys': no enabled rule ended the envelope, the engine limit did. 'high-rise-threshold': it stops below 23 m to stay out of M33-4. 'small-building-limit': it stops at the B50 exemption's 3 floors and 10 m. */
-  stoppedBy: 'no-usable-floor' | 'max-storeys' | 'high-rise-threshold' | 'small-building-limit';
+  /** 'max-storeys': no enabled rule ended the envelope, the engine limit did. 'high-rise-threshold': it stops below 23 m to stay out of M33-4. 'height-band': a taller building would keep a larger distance on every storey (M55-50, B54, B55) and hold less floor area. */
+  stoppedBy: StoppedBy;
   floorTable: FloorRow[];
   budgets: Budgets;
   eligibility: EligibilityLine[];
@@ -162,6 +161,9 @@ function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: fals
   if (!(input.zone in ZONES)) {
     return { ok: false, errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
   }
+  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
+  const wrong = inputError(input.buildingType, assumptions);
+  if (wrong) return { ok: false, errors: [wrong] };
   const parsed = parsePlot(input.plot, input.roads ?? []);
   if (!parsed.ok) return parsed;
   if (!parsed.plot.edges.some((e) => e.kind === 'road')) {
@@ -173,7 +175,7 @@ function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: fals
       plot: parsed.plot,
       warnings: parsed.warnings,
       enabled: new Set(input.enabledRules ?? RULE_IDS),
-      assumptions: { ...DEFAULT_ASSUMPTIONS, ...input.assumptions },
+      assumptions,
     },
   };
 }
@@ -198,17 +200,16 @@ interface Regime {
 }
 
 /**
- * Some rules depend on the whole building, so a plot has one envelope per class of building
+ * M33-4 depends on the whole building, so a plot has one envelope per class of building
  * (see BuildingClass). Each class carries a floor-area limit of its own. The class that holds the
  * most floor area is the envelope; on a tie the less regulated class wins.
  */
-function pickRegime(r: Resolved, buildingType: BuildingType, caps: { capM2: number; bindingRuleIds: RuleId[] }): Regime {
+function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[] }): Regime {
   const { extraLargeFromM2: threshold, highRiseFromM } = RULES['M33-1'].params;
-  const small = RULES.B50.params;
   const { plot, enabled, assumptions } = r;
   const reach = (e: LocalEnvelope) => Math.min(totalArea(e.slabs), caps.capM2);
   const isHighRise = (e: LocalEnvelope) => (e.slabs[e.slabs.length - 1]?.topZ ?? 0) >= highRiseFromM;
-  const base = { extraLarge: false, highRise: false, m334BuildingWide: false, b50Exempt: false, gfaHeldBelowExtraLarge: false, heightHeldBelowHighRise: false };
+  const base = { extraLarge: false, highRise: false, m334BuildingWide: false, gfaHeldBelowExtraLarge: false, heightHeldBelowHighRise: false };
 
   const wide = computeSlabs(plot, enabled, assumptions, 'wide');
   if (assumptions.sizeRegime === 'extra-large') {
@@ -224,18 +225,6 @@ function pickRegime(r: Resolved, buildingType: BuildingType, caps: { capM2: numb
   const lowGfa = lowHeld ? threshold : reach(low);
   const wideGfa = wideHeld ? threshold : reach(wide);
 
-  if (IS_RESIDENTIAL[buildingType] && enabled.has('B50')) {
-    const exempt = computeSlabs(plot, enabled, assumptions, 'small-residential');
-    const exemptGfa = Math.min(reach(exempt), small.exemptMaxAreaM2);
-    if (exemptGfa > Math.max(lowGfa, wideGfa)) {
-      const held = reach(exempt) > small.exemptMaxAreaM2;
-      return {
-        envelope: exempt, maxGfaM2: held ? small.exemptMaxAreaM2 : caps.capM2, gfaBindingRuleIds: held ? ['B50'] : caps.bindingRuleIds, exclusive: false,
-        regime: { ...base, buildingClass: 'small-residential', b50Exempt: true, explanation: `A small residential building (at most ${small.exemptMaxFloors} floors, ${small.exemptMaxHeightM} m and ${small.exemptMaxAreaM2} m²) is exempt from the B50 road setback (UNVERIFIED), and on this plot it holds more floor area than a larger building that keeps the setback.` },
-      };
-    }
-  }
-
   // A held envelope must stay under the threshold, so on a tie the one that may reach it wins.
   if (wideGfa > lowGfa || (wideGfa === lowGfa && lowHeld && !wideHeld)) {
     const extraLarge = wideGfa >= threshold && !wideHeld;
@@ -248,7 +237,9 @@ function pickRegime(r: Resolved, buildingType: BuildingType, caps: { capM2: numb
     };
   }
   const heightHeld = low.stoppedBy === 'high-rise-threshold';
+  const bandHeld = low.stoppedBy === 'height-band';
   const explanation = [
+    bandHeld ? `The envelope stops at ${low.slabs.length} storeys. M55-50, B54 and B55 read the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
     heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${threshold} m² of floor area, so M33-4 does not apply (M33-1).`,
     lowHeld ? `Floor area is held under ${threshold} m² so the project stays below the extra-large threshold (M33-1).` : '',
   ].filter(Boolean).join(' ');
@@ -329,7 +320,7 @@ export function analyze(input: EngineInput): EngineResult {
   const zone = ZONES[input.zone];
 
   const caps = gfaCaps(plot, zone, enabled);
-  const { envelope, regime, maxGfaM2, gfaBindingRuleIds, exclusive } = pickRegime(r, input.buildingType, caps);
+  const { envelope, regime, maxGfaM2, gfaBindingRuleIds, exclusive } = pickRegime(r, caps);
 
   let running = 0;
   let storeyReachingCap: number | null = null;
@@ -438,7 +429,7 @@ export function ruleCosts(input: EngineInput): RuleCost[] {
   const resolved = resolve(input);
   if (!resolved.ok) return [];
   const r = resolved.value;
-  const { buildingClass } = pickRegime(r, input.buildingType, gfaCaps(r.plot, ZONES[input.zone], r.enabled)).regime;
+  const { buildingClass } = pickRegime(r, gfaCaps(r.plot, ZONES[input.zone], r.enabled)).regime;
   const measure = (enabled: ReadonlySet<RuleId>) => {
     const e = computeSlabs(r.plot, enabled, r.assumptions, buildingClass);
     return {

@@ -6,12 +6,18 @@ import type { BuildingType, RuleId, ZoneId } from './types';
 
 export interface EligibilityLine {
   ruleId: RuleId;
+  /**
+   * What to show. 'NOT_CHECKED' is a part of a rule the engine does not compute: it is neither a
+   * pass nor a fail. 'UNVERIFIED' is a use treated as allowed with no sourced table row.
+   */
+  result: 'PASS' | 'FAIL' | 'UNVERIFIED' | 'NOT_CHECKED';
+  /** False only for 'FAIL'. It means "does not fail", so read `result` before showing a pass. */
   pass: boolean;
   /** True when RULES.md has no sourced row for this zone and type: the use is treated as allowed, and that is not verified. */
   unverifiedAllowed: boolean;
   requirement: string;
   finding: string;
-  /** True for a part of a rule the engine does not check. Such a line never fails. */
+  /** True exactly when result is 'NOT_CHECKED'. */
   notChecked?: boolean;
 }
 
@@ -70,6 +76,7 @@ export function p4Band(buildingType: BuildingType, gfaM2: number, hotelRooms: nu
 export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] {
   const { plot, zone, buildingType, gfaM2 } = input;
   const lines: EligibilityLine[] = [];
+  const add = (line: Omit<EligibilityLine, 'result'>, notChecked = false) => lines.push({ ...line, ...(notChecked ? { notChecked } : {}), result: notChecked ? 'NOT_CHECKED' : !line.pass ? 'FAIL' : line.unverifiedAllowed ? 'UNVERIFIED' : 'PASS' });
   const widestRow = Math.max(0, ...plot.edges.map((e) => e.rowWidthM ?? 0));
 
   const p4 = RULES.P4.params;
@@ -77,15 +84,15 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
   const cell = band === null ? undefined : P4_TABLE[zone]?.[band];
   const zoneLabel = ZONES[zone].label;
   if (cell === undefined) {
-    lines.push({ ruleId: 'P4', pass: true, unverifiedAllowed: true, requirement: `Use table for ${zoneLabel}`, finding: `UNVERIFIED: no sourced use-table row for ${buildingType} of this size in ${zoneLabel} yet. Treated as allowed.` });
+    add({ ruleId: 'P4', pass: true, unverifiedAllowed: true, requirement: `Use table for ${zoneLabel}`, finding: `UNVERIFIED: no sourced use-table row for ${buildingType} of this size in ${zoneLabel} yet. Treated as allowed.` });
   } else if (cell === 'allowed') {
-    lines.push({ ruleId: 'P4', pass: true, unverifiedAllowed: false, requirement: `Allowed in ${zoneLabel} with no condition`, finding: 'Allowed' });
+    add({ ruleId: 'P4', pass: true, unverifiedAllowed: false, requirement: `Allowed in ${zoneLabel} with no condition`, finding: 'Allowed' });
   } else if (cell === 'not-allowed') {
-    lines.push({ ruleId: 'P4', pass: false, unverifiedAllowed: false, requirement: `Not allowed in ${zoneLabel}`, finding: 'Not allowed' });
+    add({ ruleId: 'P4', pass: false, unverifiedAllowed: false, requirement: `Not allowed in ${zoneLabel}`, finding: 'Not allowed' });
   } else {
     const needRow = cell === 1 ? p4.cond1RowM : cell === 2 ? p4.cond2RowM : p4.cond3RowM;
     const pass = widestRow >= needRow || input.nearStation;
-    lines.push({
+    add({
       ruleId: 'P4',
       pass,
       unverifiedAllowed: false,
@@ -98,9 +105,9 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
       const needFrontage = cell === 1 ? p7.cond1FrontageM : cell === 2 ? p7.cond2FrontageM : p7.cond3FrontageM;
       const within = cell === 1 ? p7.cond1WithinM : cell === 2 ? p7.cond2WithinM : p7.cond3WithinM;
       const frontage = longestFrontage(plot, needRow);
-      lines.push({ ruleId: 'P7', pass: frontage >= needFrontage, unverifiedAllowed: false, requirement: `A plot side ≥ ${needFrontage} m long on a road with right of way ≥ ${needRow} m`, finding: `${frontage.toFixed(1)} m of frontage on such a road` });
-      lines.push({ ruleId: 'P7', pass: true, unverifiedAllowed: false, notChecked: true, requirement: 'The road runs on to join other public roads of the widths the clause sets', finding: 'Connecting roads: not checked' });
-      lines.push({ ruleId: 'P7', pass: true, unverifiedAllowed: false, notChecked: true, requirement: `The plot lies within ${within} m of the edge of that road`, finding: `Plot within ${within} m of road: not checked` });
+      add({ ruleId: 'P7', pass: frontage >= needFrontage, unverifiedAllowed: false, requirement: `A plot side ≥ ${needFrontage} m long on a road with right of way ≥ ${needRow} m`, finding: `${frontage.toFixed(1)} m of frontage on such a road` });
+      add({ ruleId: 'P7', pass: true, unverifiedAllowed: false, requirement: 'The road runs on to join other public roads of the widths the clause sets', finding: 'Connecting roads: not checked' }, true);
+      add({ ruleId: 'P7', pass: true, unverifiedAllowed: false, requirement: `The plot lies within ${within} m of the edge of that road`, finding: `Plot within ${within} m of road: not checked` }, true);
     }
   }
 
@@ -108,7 +115,7 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
   if (input.highRiseOrExtraLarge) {
     const needRow = gfaM2 > m.largeProjectAboveM2 ? m.largeProjectRoadM : m.minRoadM;
     const frontage = longestFrontage(plot, needRow);
-    lines.push({
+    add({
       ruleId: 'M33-2',
       pass: frontage >= m.minFrontageM,
       unverifiedAllowed: false,

@@ -143,41 +143,50 @@ export function sampleRingInterior(ring: readonly Vec2[], perSide: number): Vec2
  * Area covered by at least one of the rings. Cuts the plane into vertical strips at every vertex
  * and every edge crossing. Inside a strip no edges cross, so the covered height changes linearly
  * and its value at the middle of the strip times the strip width is the exact area.
+ *
+ * The edges are swept in x order, so a strip looks only at the edges that span it and an edge is
+ * tested for crossings only against edges whose x ranges overlap its own.
  */
 export function unionArea(rings: readonly (readonly Vec2[])[]): number {
   if (rings.length === 0) return 0;
   if (rings.length === 1) return ringArea(rings[0]!);
-  const segments: [Vec2, Vec2][] = [];
-  for (const ring of rings) for (let i = 0; i < ring.length; i++) segments.push([ring[i]!, ring[(i + 1) % ring.length]!]);
+  const segments: { a: Vec2; b: Vec2; lo: number; hi: number; ring: number }[] = [];
+  rings.forEach((ring, index) => {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!;
+      const b = ring[(i + 1) % ring.length]!;
+      segments.push({ a, b, lo: Math.min(a[0], b[0]), hi: Math.max(a[0], b[0]), ring: index });
+    }
+  });
+  segments.sort((p, q) => p.lo - q.lo);
 
-  const cuts: number[] = segments.map(([a]) => a[0]);
+  const cuts: number[] = segments.map((s) => s.a[0]);
   for (let i = 0; i < segments.length; i++) {
-    const [a, b] = segments[i]!;
-    const [lo, hi] = a[0] < b[0] ? [a[0], b[0]] : [b[0], a[0]];
-    for (let j = i + 1; j < segments.length; j++) {
-      const [c, d] = segments[j]!;
-      if (Math.max(c[0], d[0]) < lo || Math.min(c[0], d[0]) > hi) continue;
-      const hit = properCrossing(a, b, c, d);
+    const s = segments[i]!;
+    for (let j = i + 1; j < segments.length && segments[j]!.lo <= s.hi; j++) {
+      const hit = properCrossing(s.a, s.b, segments[j]!.a, segments[j]!.b);
       if (hit) cuts.push(hit[0]);
     }
   }
   cuts.sort((p, q) => p - q);
 
   let area = 0;
+  let next = 0;
+  let active: typeof segments = [];
+  const crossings: number[][] = rings.map(() => []);
   for (let k = 0; k + 1 < cuts.length; k++) {
     const width = cuts[k + 1]! - cuts[k]!;
     if (width < 1e-9) continue;
     const x = (cuts[k]! + cuts[k + 1]!) / 2;
+    while (next < segments.length && segments[next]!.lo <= x) active.push(segments[next++]!);
+    active = active.filter((s) => s.hi > x);
+    for (const { a, b, ring } of active) crossings[ring]!.push(a[1] + ((x - a[0]) * (b[1] - a[1])) / (b[0] - a[0]));
     const spans: [number, number][] = [];
-    for (const ring of rings) {
-      const ys: number[] = [];
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i]!;
-        const b = ring[(i + 1) % ring.length]!;
-        if (a[0] > x !== b[0] > x) ys.push(a[1] + ((x - a[0]) * (b[1] - a[1])) / (b[0] - a[0]));
-      }
+    for (const ys of crossings) {
+      if (ys.length === 0) continue;
       ys.sort((p, q) => p - q);
       for (let i = 0; i + 1 < ys.length; i += 2) spans.push([ys[i]!, ys[i + 1]!]);
+      ys.length = 0;
     }
     spans.sort((p, q) => p[0] - q[0]);
     let covered = 0;

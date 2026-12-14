@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyze, check, P4_TABLE, RULES, ZONES, type EngineInput, type RuleId, type Volume, type ZoneId } from '../src';
+import { analyze, check, P4_TABLE, RULES, ZONES, type EngineInput, type RuleId, type RuleRecord, type Volume, type ZoneId } from '../src';
 import { box, RECT_40x60, rectangle, ring, toXY } from './fixtures';
 
 const ok = (r: ReturnType<typeof analyze>) => {
@@ -31,6 +31,25 @@ describe('B50 small-residential exemption (UNVERIFIED)', () => {
     expect(result.summary.failedRuleIds).not.toContain('B50');
   });
 
+  it('M55-41 is the binding line for the exempt building, marked UNVERIFIED (brief 09, ruling 1)', () => {
+    const result = checked(check(case8b));
+    const m5541 = result.lines.find((l) => l.ruleId === 'M55-41')!;
+    expect(m5541).toMatchObject({ result: 'FAIL', required: 2, status: 'UNVERIFIED' });
+    expect(m5541.measured).toBeCloseTo(1.5, 3);
+    expect(m5541.note).toContain('the bylaw exemption may override the national rule; not settled');
+    expect(result.summary.failedRuleIds).toEqual(['M55-41']);
+    const back = checked(check({ ...case8b, volumes: [{ ...case8b.volumes[0]!, polygon: case8b.volumes[0]!.polygon.map(([lon, lat]) => [lon, lat + 0.00001] as [number, number]) }] }));
+    expect(back.lines.find((l) => l.ruleId === 'M55-41')).toMatchObject({ result: 'PASS', status: 'UNVERIFIED' });
+    expect(back.lines.find((l) => l.ruleId === 'B50')).toMatchObject({ result: 'INFO' });
+  });
+
+  it('a building B50 does not exempt gets the same answer on both lines, and M55-41 keeps its CONFIRMED status', () => {
+    const result = checked(check({ ...case8b, buildingType: 'hotel' }));
+    const [b50, m5541] = ['B50', 'M55-41'].map((id) => result.lines.find((l) => l.ruleId === id)!);
+    expect(b50).toMatchObject({ result: 'FAIL', required: 2, status: 'CONFIRMED' });
+    expect(m5541).toMatchObject({ result: 'FAIL', required: 2, status: 'CONFIRMED' });
+  });
+
   it('is strict: 10.9 m, a hotel, or more than 1,000 m² is not exempt', () => {
     const b50 = (over: object) => checked(check({ ...case8b, ...over })).lines.find((l) => l.ruleId === 'B50')!;
     expect(b50({ volumes: [{ ...case8b.volumes[0]!, topZ: 10.9 }] })).toMatchObject({ result: 'FAIL', required: 2 });
@@ -47,22 +66,16 @@ describe('B50 small-residential exemption (UNVERIFIED)', () => {
     expect(b50.measured).toBeCloseTo(0.5, 3);
   });
 
-  // 12 × 8 m plot on a 6 m road. Held to B50 a building keeps 6 − 3 = 3 m from the road and 2 m from
-  // the rear: 3 m deep, 8 × 3 = 24 m², under the 30 m² minimum, so nothing fits. Exempt, it keeps
-  // B55's 1 m from the road: 8 × 5 = 40 m² on each of the two storeys that stay under 10 m.
+  // 12 × 8 m plot on a 6 m road. Exempt from B50 a building would keep B55's 1 m from the road and
+  // fit 8 × 5 = 40 m². M55-41 has no exemption, so it keeps 6 − 3 = 3 m from the road and 2 m from
+  // the rear: 3 m deep, 8 × 3 = 24 m², under the 30 m² minimum. Nothing fits, for a condo as for a hotel.
   const tiny: EngineInput = { plot: ring(rectangle(0, 0, 12, 8)), roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'ย.10', buildingType: 'condo' };
 
-  it('envelope: a plot that only a small residential building fits gets the exempt envelope', () => {
-    const r = ok(analyze(tiny));
-    expect(r.sizeRegime).toMatchObject({ buildingClass: 'small-residential', b50Exempt: true, m334BuildingWide: false });
-    expect(r.stoppedBy).toBe('small-building-limit');
-    expect(r.slabs.map((s) => Math.round(s.areaM2))).toEqual([40, 40]);
-    expect(r.slabs[0]!.setbacks.find((s) => s.edgeIndex === 0)).toMatchObject({ distanceM: 1, ruleIds: ['B55'] });
-    const result = checked(check({ ...tiny, volumes: r.slabs.map((s) => ({ polygon: s.polygons[0]![0]!, baseZ: s.baseZ, topZ: s.topZ, floors: 1 })) }));
-    expect(result.lines.filter((l) => !l.pass)).toEqual([]);
-  });
-
-  it('envelope: the same plot as a hotel has no buildable area', () => {
+  it('envelope: the exemption frees no ground, because M55-41 still asks the distance', () => {
+    const r = analyze(tiny);
+    expect(r.status).toBe('no-buildable-area');
+    if (r.status !== 'no-buildable-area') return;
+    expect(r.emptiedBy).toEqual(['B50']);
     expect(analyze({ ...tiny, buildingType: 'hotel' }).status).toBe('no-buildable-area');
   });
 });
@@ -140,7 +153,7 @@ describe('P7: the road behind use conditions 1 to 3', () => {
     expect(checked(check({ ...RECT_40x60, zone: 'พ.5', volumes: [box(6, 6, 34, 26, 0, 33.3)] })).lines.some((l) => l.ruleId === 'P7')).toBe(false);
     const r = ok(analyze({ ...RECT_40x60, zone: 'พ.5', buildingType: 'hotel', hotelRooms: 200 }));
     const lines = r.eligibility.filter((l) => l.ruleId === 'P7');
-    expect(lines.map((l) => [l.pass, l.notChecked ?? false])).toEqual([[true, false], [true, true], [true, true]]);
+    expect(lines.map((l) => l.result)).toEqual(['PASS', 'NOT_CHECKED', 'NOT_CHECKED']);
   });
 });
 
@@ -155,12 +168,14 @@ describe('rule table agrees with research/rules.json', () => {
     expect(json.map((r) => r.id).filter((id) => !(id in RULES))).toEqual(['P5']);
   });
 
-  it('carries the same status word, Thai text and numbers', () => {
+  it('carries the status of every rule in rules.json, its Thai text and its numbers', () => {
     for (const rule of json) {
       if (rule.id === 'P5') continue;
-      const mine = RULES[rule.id as RuleId];
-      // P4 is CONFIRMED for the table; the engine shows the weaker label because the ย.10 annex clause was not re-read.
-      if (rule.id !== 'P4') expect(mine.status, rule.id).toBe(rule.status.split(/[ (;]/)[0]);
+      const mine: RuleRecord = RULES[rule.id as RuleId];
+      expect(mine.status, rule.id).toBe(rule.status.split(/[ (;]/)[0]);
+      // A status with a caveat in rules.json ("CONFIRMED (table); UNVERIFIED (…)") carries the caveat in the note the UI shows.
+      const caveat = /UNVERIFIED|not modelled/i.exec(rule.status.slice(rule.status.indexOf(' ') + 1))?.[0];
+      if (rule.status.includes(' ') && caveat) expect(mine.statusNote?.toLowerCase(), rule.id).toContain(caveat.toLowerCase());
       if (rule.id.startsWith('M33-') || rule.id.startsWith('PK') || ['P2b', 'P3b', 'P6', 'P7'].includes(rule.id)) expect(mine.source.thai, rule.id).toBe(rule.thai_quote);
     }
     for (const zone of Object.keys(ZONES) as ZoneId[]) {

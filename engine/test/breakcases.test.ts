@@ -187,7 +187,7 @@ describe('fuzz: the checker agrees with the envelope on random plots', () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
-  const GEOMETRY_ROWS = ['PLOT', 'B49', 'B50', 'B51', 'M55-50', 'B54', 'B55', 'M33-4'];
+  const GEOMETRY_ROWS = ['PLOT', 'B49', 'B50', 'M55-41', 'B51', 'M55-50', 'B54', 'B55', 'M33-4'];
   const zones = Object.keys(ZONES) as (keyof typeof ZONES)[];
 
   it('60 star-shaped plots, convex and concave, 1 to 3 road edges', () => {

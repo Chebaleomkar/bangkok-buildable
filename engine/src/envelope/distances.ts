@@ -1,24 +1,23 @@
-// What each geometric rule demands of one plot edge at one storey. The envelope takes the largest
+// What each geometric rule demands of one plot edge for one building. The envelope takes the largest
 // demand per edge. Numbers come from the rule table only.
 import type { Plot, PlotEdge } from '../plot';
 import { RULES } from '../rules';
 import type { RuleId, Vec2 } from '../types';
 
-export interface Storey {
-  /** 1 is the ground floor. */
-  index: number;
-  baseZ: number;
-  topZ: number;
-  buildingClass: BuildingClass;
-}
-
 /**
- * Three rules depend on the whole building, not on the storey, so the envelope is computed for one class of building:
- * - 'wide': a high-rise or extra-large building (M33-1). M33-4 keeps every storey 6 m from every edge.
- * - 'low': under 23 m and under 10,000 m². M33-4 does not apply.
- * - 'small-residential': at most 3 floors, 10 m and 1,000 m², residential. B50 bands (1) to (3) do not apply.
+ * Some rules read the whole building, not the storey, so an envelope is computed for one building:
+ * - M33-4 keeps every storey of a 'wide' building 6 m from every edge. 'wide' is a high-rise or
+ *   extra-large building (M33-1); 'low' is under 23 m and under 10,000 m².
+ * - M55-50, B54 and B55 take their height band from the building's total height (ruling, 14 Dec).
  */
-export type BuildingClass = 'small-residential' | 'low' | 'wide';
+export type BuildingClass = 'low' | 'wide';
+
+export interface Building {
+  buildingClass: BuildingClass;
+  /** Height of the whole building, to the top of its highest storey. */
+  topZ: number;
+  floors: number;
+}
 
 export type HeightClass = 'up-to-9m' | '9-to-23m' | '23m-and-over';
 
@@ -27,39 +26,39 @@ export function heightClass(topZ: number): HeightClass {
   return topZ > RULES['M55-50'].params.lowMaxHeightM ? '9-to-23m' : 'up-to-9m';
 }
 
-type EdgeDistanceRule = (edge: PlotEdge, storey: Storey) => number | null;
+type EdgeDistanceRule = (edge: PlotEdge, building: Building) => number | null;
 
 /**
- * Minimum distance from an edge, treated as a segment, to any part of the storey. Null where the
- * rule does not apply to that edge or storey.
+ * Minimum distance from an edge, treated as a segment, to any part of the building. Null where the
+ * rule does not apply to that edge or building. Every storey of the building keeps the same distance.
  */
 export const EDGE_DISTANCE_RULES: Partial<Record<RuleId, EdgeDistanceRule>> = {
-  B50: (edge, storey) => {
+  // B50 and M55-41 ask the same distances. M55-41 has no small-residential exemption and the
+  // stricter rule wins (ruling, 14 Dec), so the envelope never applies B50's exemption.
+  B50: (edge) => {
     if (edge.rowWidthM === null) return null;
     const p = RULES.B50.params;
     const w = edge.rowWidthM;
-    // The exemption lifts bands (1) to (3). The 3 m from the centre line of a road under 6 m stays.
-    if (storey.buildingClass === 'small-residential') return w < p.veryNarrowRoadBelowM ? p.veryNarrowFromCentreM - w / 2 : null;
     // Under 10 m the distance runs from the road centre line; the plot line is taken as the road boundary.
     if (w < p.narrowRoadBelowM) return p.narrowFromCentreM - w / 2;
     if (w <= p.midRoadUpToM) return w * p.midRoadFraction;
     return p.wideFromBoundaryM;
   },
-  'M55-50': (edge, storey) => {
+  'M55-50': (edge, building) => {
     if (edge.kind !== 'side') return null;
     const p = RULES['M55-50'].params;
-    return storey.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.midDistanceM;
+    return building.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.midDistanceM;
   },
-  B54: (edge, storey) => {
+  B54: (edge, building) => {
     if (edge.kind !== 'side') return null;
     const p = RULES.B54.params;
-    return storey.index <= p.lowMaxFloors && storey.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.highDistanceM;
+    return building.floors <= p.lowMaxFloors && building.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.highDistanceM;
   },
-  B55: (_edge, storey) => {
+  B55: (_edge, building) => {
     const p = RULES.B55.params;
-    return storey.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.highDistanceM;
+    return building.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.highDistanceM;
   },
-  'M33-4': (_edge, storey) => (storey.buildingClass === 'wide' ? RULES['M33-4'].params.distanceM : null),
+  'M33-4': (_edge, building) => (building.buildingClass === 'wide' ? RULES['M33-4'].params.distanceM : null),
 };
 
 export interface EdgeDemand {
@@ -70,13 +69,13 @@ export interface EdgeDemand {
   ruleIds: RuleId[];
 }
 
-export function edgeDemands(plot: Plot, storey: Storey, enabled: ReadonlySet<RuleId>): EdgeDemand[] {
+export function edgeDemands(plot: Plot, building: Building, enabled: ReadonlySet<RuleId>): EdgeDemand[] {
   return plot.edges.map((edge) => {
     let distanceM = 0;
     let ruleIds: RuleId[] = [];
     for (const [id, rule] of Object.entries(EDGE_DISTANCE_RULES) as [RuleId, EdgeDistanceRule][]) {
       if (!enabled.has(id)) continue;
-      const d = rule(edge, storey);
+      const d = rule(edge, building);
       if (d === null || d <= 0) continue;
       if (d > distanceM + 1e-9) {
         distanceM = d;
@@ -90,13 +89,14 @@ export function edgeDemands(plot: Plot, storey: Storey, enabled: ReadonlySet<Rul
 }
 
 /**
- * B49 for one road edge: a storey with top z must keep this far inside the line through the edge.
+ * B49 for one road edge: a storey with top z must keep this far from the road edge.
  * Height ≤ 2 × (distance to the far side of the road) and the far side is one road width out.
- * The road is the infinite line through the edge, so this is a half-plane, not a segment buffer.
+ * The distance is measured to the edge itself, as for every other setback, so the forbidden
+ * zone is the round-capped buffer of the edge and never reaches behind it on a concave plot.
  */
-export function b49LineDistance(edge: PlotEdge, topZ: number): number | null {
+export function b49Distance(edge: PlotEdge, topZ: number): number | null {
   if (edge.rowWidthM === null) return null;
-  return topZ / RULES.B49.params.heightPerDistance - edge.rowWidthM;
+  return Math.max(0, topZ / RULES.B49.params.heightPerDistance - edge.rowWidthM);
 }
 
 /**

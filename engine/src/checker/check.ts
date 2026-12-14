@@ -3,7 +3,7 @@
 // code, and nothing else (test/isolation.test.ts enforces this).
 import { parsePlot, type Plot, type PlotEdge } from '../plot';
 import { IS_RESIDENTIAL, P4_TABLE, RULES, ZONES, type P4Band } from '../rules';
-import { DEFAULT_ASSUMPTIONS, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
+import { DEFAULT_ASSUMPTIONS, inputError, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
 import {
   leftDistance,
   pointInRing,
@@ -293,10 +293,12 @@ export function check(input: CheckInput): CheckResult {
   if (!(input.zone in ZONES)) {
     return { status: 'invalid', errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
   }
+  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
+  const wrong = inputError(input.buildingType, assumptions);
+  if (wrong) return { status: 'invalid', errors: [wrong] };
   const parsed = parsePlot(input.plot, input.roads ?? []);
   if (!parsed.ok) return { status: 'invalid', errors: parsed.errors };
   const plot = parsed.plot;
-  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
   const { solids, errors } = parseVolumes(input.volumes ?? [], plot, assumptions);
   if (errors.length > 0) return { status: 'invalid', errors };
 
@@ -316,7 +318,6 @@ export function check(input: CheckInput): CheckResult {
   const buildings = groupBuildings(solids);
   const roadEdges = plot.edges.filter((e) => e.kind === 'road');
   const distance = (s: Solid, e: PlotEdge) => ringSegmentDistance(s.ring, e.a, e.b);
-  const at = (s: Solid, e: PlotEdge) => `volume ${s.index} (top ${s.topZ.toFixed(1)} m) to edge ${e.index}`;
   const lonLat = (points: Vec2[]) => points.map((p) => plot.frame.toLonLat(p));
   const toEdge = (s: Solid, e: PlotEdge) => (): CheckWhere => ({ kind: 'segment', lonLat: lonLat(closestPair(s.ring, [[e.a, e.b]])), z: s.baseZ, volumeIndex: [s.index], edgeIndex: e.index });
 
@@ -341,11 +342,15 @@ export function check(input: CheckInput): CheckResult {
   lines.push(makeLine('M33-1', `High-rise threshold: ${highRise ? 'high-rise' : 'not high-rise'}`, { required: m331.highRiseFromM, measured: heightM, unit: 'm', comparison: 'none', note: `High-rise from ${m331.highRiseFromM} m. Height is taken to the top of the highest volume.` }));
   lines.push(makeLine('M33-1', `Extra-large threshold: ${extraLarge ? 'extra-large' : 'not extra-large'}`, { required: m331.extraLargeFromM2, measured: Math.max(gfaM2, largestFloorM2), unit: 'm²', comparison: 'none', note: `Extra-large from ${m331.extraLargeFromM2} m² in total or on any one floor.` }));
 
-  // Distances to plot edges. M33-4 is classed by the top of the whole building a volume belongs to;
-  // the other rules by the volume's own top.
+  // Distances to plot edges. M33-4, M55-50, B54 and B55 are classed by the height and floors of the
+  // whole building a volume belongs to, not by the volume's own top (ruling, 14 Dec).
   const topOf = (b: readonly Solid[]) => b.reduce((m, s) => Math.max(m, s.topZ), 0);
-  const buildingTop = new Map<Solid, number>();
-  for (const b of buildings) for (const s of b) buildingTop.set(s, topOf(b));
+  const buildingOf = new Map<Solid, { topZ: number; floors: number }>();
+  for (const b of buildings) {
+    const whole = { topZ: topOf(b), floors: b.reduce((m, s) => Math.max(m, s.topStorey), 0) };
+    for (const s of b) buildingOf.set(s, whole);
+  }
+  const at = (s: Solid, e: PlotEdge) => `volume ${s.index} (building top ${buildingOf.get(s)!.topZ.toFixed(1)} m) to edge ${e.index}`;
   // B50's small-residential exemption is also a property of the whole building. Strict reading: floors and height and area.
   const b50p = RULES.B50.params;
   const b50Exempt = new Set<Solid>();
@@ -360,38 +365,41 @@ export function check(input: CheckInput): CheckResult {
   const b54 = new Worst();
   const b55 = new Worst();
   const b50 = new Worst();
+  const m5541 = new Worst();
   const m334 = new Worst();
   for (const s of solids) {
-    const needs334 = extraLarge || buildingTop.get(s)! >= m331.highRiseFromM;
+    const whole = buildingOf.get(s)!;
+    const needs334 = extraLarge || whole.topZ >= m331.highRiseFromM;
     for (const e of plot.edges) {
       const d = distance(s, e);
       const where = at(s, e);
       const locate = toEdge(s, e);
       if (e.kind === 'side') {
         const p = RULES['M55-50'].params;
-        const need = s.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.midDistanceM;
+        const need = whole.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.midDistanceM;
         m5550.offer(d - need, { required: need, measured: d, where, locate });
         const q = RULES.B54.params;
-        const need54 = s.topStorey <= q.lowMaxFloors && s.topZ <= q.lowMaxHeightM ? q.lowDistanceM : q.highDistanceM;
+        const need54 = whole.floors <= q.lowMaxFloors && whole.topZ <= q.lowMaxHeightM ? q.lowDistanceM : q.highDistanceM;
         b54.offer(d - need54, { required: need54, measured: d, where, locate });
       } else {
         const p = b50p;
         const w = e.rowWidthM!;
         // The exemption lifts bands (1) to (3) only. The 3 m from the centre line of a road under 6 m stays.
-        const need = b50Exempt.has(s)
-          ? (w < p.veryNarrowRoadBelowM ? p.veryNarrowFromCentreM - w / 2 : null)
-          : w < p.narrowRoadBelowM ? p.narrowFromCentreM - w / 2 : w <= p.midRoadUpToM ? w * p.midRoadFraction : p.wideFromBoundaryM;
+        const bands = w < p.narrowRoadBelowM ? p.narrowFromCentreM - w / 2 : w <= p.midRoadUpToM ? w * p.midRoadFraction : p.wideFromBoundaryM;
+        const need = b50Exempt.has(s) ? (w < p.veryNarrowRoadBelowM ? p.veryNarrowFromCentreM - w / 2 : null) : bands;
         if (need !== null) b50.offer(d - need, { required: need, measured: d, where: `${where}, road ${w} m wide`, locate });
+        // M55-41 asks the same bands of every building: it has no small-residential exemption.
+        m5541.offer(d - bands, { required: bands, measured: d, where: `${where}, road ${w} m wide`, locate });
       }
       const r = RULES.B55.params;
-      const need55 = s.topZ <= r.lowMaxHeightM ? r.lowDistanceM : r.highDistanceM;
+      const need55 = whole.topZ <= r.lowMaxHeightM ? r.lowDistanceM : r.highDistanceM;
       b55.offer(d - need55, { required: need55, measured: d, where, locate });
       if (needs334) m334.offer(d - RULES['M33-4'].params.distanceM, { required: RULES['M33-4'].params.distanceM, measured: d, where, locate });
     }
   }
   const b50Line = worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.');
   if (b50Exempt.size > 0) {
-    const exemptNote = `Exempt (small residential), UNVERIFIED: a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2} m² is not held to bands (1) to (3).`;
+    const exemptNote = `Exempt (small residential), UNVERIFIED: a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2} m² is not held to bands (1) to (3). M55-41 has no such exemption and is the binding line.`;
     b50Line.status = 'UNVERIFIED';
     if (b50.case === null) {
       b50Line.label = `${RULES.B50.label}: exempt (small residential), UNVERIFIED`;
@@ -402,19 +410,26 @@ export function check(input: CheckInput): CheckResult {
     }
   }
   lines.push(b50Line);
+  const m5541Line = worstLine('M55-41', RULES['M55-41'].label, m5541, '>=', 'No volumes.');
+  if (b50Exempt.size > 0) {
+    m5541Line.status = 'UNVERIFIED';
+    m5541Line.note += ' B50 exempts a small residential building here, M55-41 does not, and the stricter rule applies. UNVERIFIED: the bylaw exemption may override the national rule; not settled.';
+  }
+  lines.push(m5541Line);
   lines.push(worstLine('M55-50', RULES['M55-50'].label, m5550, '>=', 'The plot has no side or rear edge.'));
   lines.push(worstLine('B54', RULES.B54.label, b54, '>=', 'The plot has no side or rear edge.'));
   lines.push(worstLine('B55', RULES.B55.label, b55, '>=', 'No volumes.'));
   lines.push(worstLine('M33-4', RULES['M33-4'].label, m334, '>=', `No building reaches ${m331.highRiseFromM} m and the project is not extra-large.`));
 
-  // B49: height against twice the distance to the far side of each road, the road taken as an infinite line.
+  // B49: height against twice the distance to the far side of each road. The distance is to the
+  // road edge itself (the segment), never to the line through it, so it is never negative.
   const b49 = new Worst();
   const slope = RULES.B49.params.heightPerDistance;
   for (const s of solids) {
     const probes = [...sampleRingEdges(s.ring, EDGE_SAMPLE_STEP_M), ...sampleRingInterior(s.ring, INTERIOR_SAMPLES_PER_SIDE)];
     for (const e of roadEdges) {
       for (const q of probes) {
-        const allowed = slope * Math.max(0, leftDistance(q, e.a, e.b) + e.rowWidthM!);
+        const allowed = slope * (pointSegmentDistance(q, e.a, e.b) + e.rowWidthM!);
         b49.offer(allowed - s.topZ, { required: allowed, measured: s.topZ, where: `volume ${s.index} against the road on edge ${e.index} (${e.rowWidthM} m wide)`, locate: () => ({ kind: 'point', lonLat: lonLat([q]), z: s.topZ, volumeIndex: [s.index], edgeIndex: e.index }) });
       }
     }
