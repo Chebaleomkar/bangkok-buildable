@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyze, check, P4_TABLE, RULES, ZONES, type EngineInput, type RuleId, type ZoneId } from '../src';
-import { box, RECT_40x60, rectangle, ring } from './fixtures';
+import { analyze, check, P4_TABLE, RULES, ZONES, type EngineInput, type RuleId, type Volume, type ZoneId } from '../src';
+import { box, RECT_40x60, rectangle, ring, toXY } from './fixtures';
 
 const ok = (r: ReturnType<typeof analyze>) => {
   if (r.status !== 'ok') throw new Error(`expected ok, got ${r.status}`);
@@ -199,5 +199,55 @@ describe('rule table agrees with research/rules.json', () => {
         cellOf(key, 'condo', false), cellOf(key, 'hotel', false), cellOf(key, 'hotel', true), cellOf(key, 'commercial', false), cellOf(key, 'commercial', true), cellOf(key, 'office', true),
       ]);
     }
+  });
+});
+
+describe('checker lines say where and cite their clause', () => {
+  // 40 × 60 m plot, road on the south edge (edge 0).
+  const metres = toXY;
+  const run = (volumes: Volume[]) => {
+    const r = check({ ...RECT_40x60, volumes });
+    if (r.status !== 'checked') throw new Error('not checked');
+    return (id: string) => r.lines.find((l) => l.ruleId === id)!;
+  };
+
+  it('a setback line runs from the volume to the edge it is nearest', () => {
+    // 2 m from the east edge (edge 1), which must be 6 m under M33-4.
+    const line = run([box(10, 10, 38, 40, 0, 26.9)])('M33-4');
+    expect(line.result).toBe('FAIL');
+    expect(line.measured).toBeCloseTo(2, 3);
+    expect(line.where).toMatchObject({ kind: 'segment', volumeIndex: [0], edgeIndex: 1, z: 0 });
+    const [onVolume, onEdge] = line.where!.lonLat.map(metres);
+    expect(onVolume![0]).toBeCloseTo(38, 2);
+    expect(onEdge![0]).toBeCloseTo(40, 2);
+    expect(onEdge![1]).toBeCloseTo(onVolume![1]!, 2);
+  });
+
+  it('B49 points at the spot nearest the road, at the height of the volume top', () => {
+    // 6 m back from a 12 m road allows 36 m. A top at 39.7 m fails at the front face.
+    const line = run([box(6, 6, 34, 40, 0, 39.7)])('B49');
+    expect(line.result).toBe('FAIL');
+    expect(line.where).toMatchObject({ kind: 'point', z: 39.7, volumeIndex: [0], edgeIndex: 0 });
+    expect(metres(line.where!.lonLat[0]!)[1]).toBeCloseTo(6, 2);
+  });
+
+  it('the gap line joins the nearest points of the two buildings', () => {
+    const line = run([box(6, 10, 18, 40, 0, 26.9), box(21, 10, 34, 40, 0, 26.9)])('M33-3');
+    expect(line).toMatchObject({ result: 'FAIL', required: 6 });
+    expect(line.measured).toBeCloseTo(3, 3);
+    expect(line.where).toMatchObject({ kind: 'gap', volumeIndex: [0, 1] });
+    const [a, b] = line.where!.lonLat.map(metres);
+    expect([a![0], b![0]].map((x) => Math.round(x! * 100) / 100)).toEqual([18, 21]);
+    expect(a![1]).toBeCloseTo(b![1]!, 2);
+  });
+
+  it('carries the clause and the Thai text of the rule table, and nothing for lines that measure no place', () => {
+    const line = run([box(10, 10, 30, 40, 0, 26.9)]);
+    expect(line('M33-4')).toMatchObject({ clause: RULES['M33-4'].source.clause, thaiQuote: RULES['M33-4'].source.thai, sourceUrl: RULES['M33-4'].source.url });
+    expect(line('M33-4').thaiQuote).toBeTruthy();
+    expect(line('PLOT')).toMatchObject({ clause: null, thaiQuote: null });
+    expect(line('PLOT').where).toBeUndefined();
+    expect(line('P1').where).toBeUndefined();
+    expect(line('M33-3').where).toBeUndefined();
   });
 });

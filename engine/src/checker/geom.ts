@@ -45,6 +45,40 @@ export function segmentSegmentDistance(a: Vec2, b: Vec2, c: Vec2, d: Vec2): numb
   return Math.min(pointSegmentDistance(a, c, d), pointSegmentDistance(b, c, d), pointSegmentDistance(c, a, b), pointSegmentDistance(d, a, b));
 }
 
+function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
+  const ab = sub(b, a);
+  const len2 = dot(ab, ab);
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, dot(sub(p, a), ab) / len2));
+  return [a[0] + t * ab[0], a[1] + t * ab[1]];
+}
+
+/** The closest pair of points between a ring's boundary and a set of segments: [on the ring, on the segments]. */
+export function closestPair(ring: readonly Vec2[], segments: readonly (readonly [Vec2, Vec2])[]): [Vec2, Vec2] {
+  let best: [Vec2, Vec2] = [ring[0]!, segments[0]![0]];
+  let min = Infinity;
+  const offer = (onRing: Vec2, onSegment: Vec2) => {
+    const d = Math.hypot(onRing[0] - onSegment[0], onRing[1] - onSegment[1]);
+    if (d < min) {
+      min = d;
+      best = [onRing, onSegment];
+    }
+  };
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    for (const [c, d] of segments) {
+      const hit = properCrossing(a, b, c, d);
+      if (hit) offer(hit, hit);
+      offer(a, closestOnSegment(a, c, d));
+      offer(closestOnSegment(c, a, b), c);
+      offer(closestOnSegment(d, a, b), d);
+    }
+  }
+  return best;
+}
+
+export const ringSegments = (ring: readonly Vec2[]): [Vec2, Vec2][] => ring.map((p, i) => [p, ring[(i + 1) % ring.length]!]);
+
 /** Strictly inside by the even-odd rule. Points on the boundary may land either way. */
 export function pointInRing(p: Vec2, ring: readonly Vec2[]): boolean {
   let inside = false;
