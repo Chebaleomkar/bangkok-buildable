@@ -290,7 +290,7 @@ export default function App() {
         {explainFacts && (
           <details className="explain-disclosure">
             <summary>Explain this result</summary>
-            <ExplainPanel facts={explainFacts} showDesigns={tab === 'designs'} />
+            <ExplainPanel facts={explainFacts} showDesigns={tab === 'designs'} headless />
           </details>
         )}
         <Inputs

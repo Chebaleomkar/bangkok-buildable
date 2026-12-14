@@ -6,7 +6,7 @@ import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
 import { fmt, prose } from './format'
-import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
+import { shortName, STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
 type Analysed = Exclude<EngineResult, { status: 'invalid' }>
@@ -171,7 +171,7 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
   const atStoreyLimit = (h: number) => Math.abs(h - capHeightM) < 0.05
   const limitedBy =
     limitIds.length > 0
-      ? [...(bothFar ? [farBoth] : []), ...otherIds.map((id) => `${RULES[id].label} (${id})`)].join('; ')
+      ? [...(bothFar ? [farBoth] : []), ...otherIds.map((id) => `${shortName(id, RULES[id].label)} (${id})`)].join('; ')
       : capBinds ? 'the plan’s floor-area cap' : 'the setbacks and height plane'
   const copy = () => {
     const text = summaryText({
@@ -220,8 +220,8 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
               ? [
                   ...(bothFar ? [<span key="far" className="limit-rule">{farBoth}</span>] : []),
                   ...otherIds.map((id) => (
-                  <span key={id} className="limit-rule">
-                    <span className="rid">{id}</span> {RULES[id].label}
+                  <span key={id} className="limit-rule" title={RULES[id].label}>
+                    {shortName(id, RULES[id].label)} ({id})
                   </span>
                   )),
                 ]
@@ -232,8 +232,10 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
         </div>
       </dl>
       <p className="aside">
-        {!uncapped && b.gfaBindingRuleIds.includes('M33-2') ? (
-          <>Allowed is capped by road access ({RULES['M33-2'].label}, M33-2) at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>; the <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
+        {uncapped ? (
+          <>Both floor-area rules are switched off, so only the setbacks and the height plane limit the building.</>
+        ) : b.gfaBindingRuleIds.includes('M33-2') ? (
+          <>Allowed is capped by road access (M33-2) at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>; the <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
         ) : (
           <>Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
         )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}

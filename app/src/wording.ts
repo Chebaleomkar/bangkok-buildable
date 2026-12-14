@@ -14,3 +14,33 @@ export const STATUS_WORDS: Record<'CONFIRMED' | 'SINGLE-SOURCE' | 'UNVERIFIED' |
   UNVERIFIED: 'Our reading, not yet confirmed',
   ENGINE: 'Geometry check by this tool',
 }
+
+/**
+ * Short client names for rules, for prose and the headline ("road access (M33-2)"). The full label stays as the
+ * hover title. No numbers here: any figure comes from the engine.
+ */
+const SHORT_NAMES: Partial<Record<RuleId, string>> = {
+  P1: 'the zone’s floor area ratio',
+  P2: 'the open space ratio',
+  P2b: 'the planted-ground share',
+  P4: 'the permitted-use table',
+  P7: 'the road condition for large uses',
+  B49: 'the road height plane',
+  B50: 'the road setback',
+  B51: 'the corner cut-off',
+  'M55-50': 'the side setback',
+  'M55-33': 'open space by largest floor',
+  'B52(1)/(2)': 'open space by land area',
+  'B52(6)+B53': 'the front open space',
+  B54: 'the setback for openings',
+  B55: 'the clear space round the building',
+  'M33-2': 'road access',
+  'M33-3': 'the fire road',
+  'M33-4': 'the high-rise setback',
+  'M33-5': 'the plot’s floor area ratio cap',
+  'M33-6': 'the vacant-land share',
+  PK2: 'parking',
+  PK3: 'parking for large buildings',
+}
+
+export const shortName = (id: RuleId, label: string) => SHORT_NAMES[id] ?? label

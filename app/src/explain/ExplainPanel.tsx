@@ -8,6 +8,8 @@ type Props = {
   facts: ExplainFacts | null
   /** Add the per-design section. Pass true on the Designs tab. */
   showDesigns?: boolean
+  /** Leave out the heading, when the caller already names the panel (a disclosure summary). */
+  headless?: boolean
 }
 
 /** Waits for a pause in edits (a corner drag re-runs the engine many times) before asking the AI. */
@@ -17,7 +19,7 @@ const AI_DEBOUNCE_MS = 800
  * "Explain this result": the plain, rule-based explanation always; the AI wording only when the
  * server has a key, the user switches it on, and every number in the reply is the engine's.
  */
-export function ExplainPanel({ facts, showDesigns = false }: Props) {
+export function ExplainPanel({ facts, showDesigns = false, headless = false }: Props) {
   const [enabled, setEnabled] = useState(false)
   const [aiOn, setAiOn] = useState(false)
   const [ai, setAi] = useState<{ of: string; result: AiResult } | null>(null)
@@ -57,7 +59,7 @@ export function ExplainPanel({ facts, showDesigns = false }: Props) {
   return (
     <section className="explain" aria-live="polite">
       <div className="explain-head">
-        <h2>Explain this result</h2>
+        {!headless && <h2>Explain this result</h2>}
         {enabled && (
           <label className="explain-ai" title="Rewords the same facts with an AI model. Every number is checked against the engine's.">
             <input type="checkbox" checked={aiOn} onChange={(e) => setAiOn(e.target.checked)} /> AI wording (beta)

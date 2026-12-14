@@ -249,5 +249,3 @@ button.link.edges-more { margin-top: 6px; font-size: 12.5px; }
 .explain-disclosure { border-bottom: 1px solid var(--rule); }
 .explain-disclosure > summary { padding: 12px 28px; cursor: pointer; font-weight: 500; color: var(--accent); }
 .explain-disclosure > summary:hover { text-decoration: underline; }
-/* The summary line already names the panel; keep its own heading for screen readers only. */
-.explain-disclosure .explain-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
