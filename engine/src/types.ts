@@ -7,18 +7,19 @@ export type RuleStatus = 'CONFIRMED' | 'SINGLE-SOURCE' | 'UNVERIFIED';
 export type RuleKind = 'footprint-offset' | 'height-plane' | 'area-budget' | 'eligibility' | 'flag';
 
 export type RuleId =
-  | 'P1' | 'P2' | 'P3' | 'P4'
+  | 'P1' | 'P2' | 'P2b' | 'P3' | 'P3b' | 'P4' | 'P6' | 'P7'
   | 'B49' | 'M55-44' | 'M55-45/46'
   | 'B50' | 'M55-41' | 'B51'
   | 'M55-50' | 'M55-48' | 'M55-33'
-  | 'B52(1)/(2)' | 'B52(6) + B53' | 'B54' | 'B55'
-  | 'M33-1' | 'M33-2' | 'M33-3' | 'M33-4' | 'M33-5' | 'M33-6' | 'M33-7';
+  | 'B52(1)/(2)' | 'B52(6)+B53' | 'B54' | 'B55'
+  | 'M33-1' | 'M33-2' | 'M33-3' | 'M33-4' | 'M33-5' | 'M33-6' | 'M33-7' | 'M33-8'
+  | 'PK1' | 'PK2' | 'PK3';
 
 export interface RuleSource {
   document: string;
   clause: string;
   url: string;
-  /** Original Thai clause text as quoted in RULES.md. Null where RULES.md has no Thai text (MR 33: translation only). */
+  /** Original Thai clause text as quoted in RULES.md, or null where it quotes none. */
   thai: string | null;
 }
 
@@ -68,17 +69,20 @@ export interface Assumptions {
   /** Engine limit on envelope height when no rule stops it (B49 toggled off). */
   maxStoreys: number;
   /**
-   * M33-1 extra-large status (total floor area of 10,000 m2 or more) switches M33-4 on for every storey.
-   * 'auto' assumes a maximum-floor-area project and works it out from the plot.
+   * M33-4 applies to every storey of a high-rise (23 m or more) or extra-large (10,000 m2 or more) building (M33-1).
+   * 'auto' picks the envelope that holds the most floor area. 'standard' keeps the project under 10,000 m2.
    */
   sizeRegime: 'auto' | 'extra-large' | 'standard';
 }
+
+/** ASSUMPTION, not law: the narrowest floor the engine still counts as usable. Shown in the UI as an assumption. */
+export const MIN_USABLE_WIDTH_M_ASSUMPTION = 3;
 
 export const DEFAULT_ASSUMPTIONS: Assumptions = {
   groundFloorHeightM: 4.5,
   typicalFloorHeightM: 3.2,
   minUsableAreaM2: 30,
-  minUsableWidthM: 3,
+  minUsableWidthM: MIN_USABLE_WIDTH_M_ASSUMPTION,
   maxStoreys: 100,
   sizeRegime: 'auto',
 };
@@ -100,3 +104,13 @@ export interface PlotWarning {
 
 /** GeoJSON MultiPolygon coordinates: polygons of rings of closed lon/lat positions. */
 export type MultiPolygonCoords = LonLat[][][];
+
+/** Labels for the modelling assumptions, so the UI can list each one as an assumption and never as law. */
+export const ASSUMPTION_INFO: Readonly<Record<keyof Assumptions, { label: string; unit: string; kind: 'ASSUMPTION'; note: string }>> = {
+  groundFloorHeightM: { label: 'Ground floor height', unit: 'm', kind: 'ASSUMPTION', note: 'Floor to floor. Not a regulation value.' },
+  typicalFloorHeightM: { label: 'Typical floor height', unit: 'm', kind: 'ASSUMPTION', note: 'Floor to floor. Not a regulation value.' },
+  minUsableAreaM2: { label: 'Smallest usable floor', unit: 'm²', kind: 'ASSUMPTION', note: 'A storey smaller than this ends the envelope. Not a regulation value.' },
+  minUsableWidthM: { label: 'Minimum usable width', unit: 'm', kind: 'ASSUMPTION', note: 'A storey in which no circle of this diameter fits ends the envelope. Not a regulation value.' },
+  maxStoreys: { label: 'Storey limit', unit: 'storeys', kind: 'ASSUMPTION', note: 'Engine limit when no rule stops the height.' },
+  sizeRegime: { label: 'Project size regime', unit: '', kind: 'ASSUMPTION', note: "'auto' picks the envelope that holds the most floor area." },
+};

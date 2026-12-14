@@ -9,9 +9,16 @@ export interface Storey {
   index: number;
   baseZ: number;
   topZ: number;
-  /** M33-1 extra-large project: M33-4 applies to every storey. */
-  extraLarge: boolean;
+  buildingClass: BuildingClass;
 }
+
+/**
+ * Three rules depend on the whole building, not on the storey, so the envelope is computed for one class of building:
+ * - 'wide': a high-rise or extra-large building (M33-1). M33-4 keeps every storey 6 m from every edge.
+ * - 'low': under 23 m and under 10,000 m². M33-4 does not apply.
+ * - 'small-residential': at most 3 floors, 10 m and 1,000 m², residential. B50 bands (1) to (3) do not apply.
+ */
+export type BuildingClass = 'small-residential' | 'low' | 'wide';
 
 export type HeightClass = 'up-to-9m' | '9-to-23m' | '23m-and-over';
 
@@ -27,10 +34,12 @@ type EdgeDistanceRule = (edge: PlotEdge, storey: Storey) => number | null;
  * rule does not apply to that edge or storey.
  */
 export const EDGE_DISTANCE_RULES: Partial<Record<RuleId, EdgeDistanceRule>> = {
-  B50: (edge) => {
+  B50: (edge, storey) => {
     if (edge.rowWidthM === null) return null;
     const p = RULES.B50.params;
     const w = edge.rowWidthM;
+    // The exemption lifts bands (1) to (3). The 3 m from the centre line of a road under 6 m stays.
+    if (storey.buildingClass === 'small-residential') return w < p.veryNarrowRoadBelowM ? p.veryNarrowFromCentreM - w / 2 : null;
     // Under 10 m the distance runs from the road centre line; the plot line is taken as the road boundary.
     if (w < p.narrowRoadBelowM) return p.narrowFromCentreM - w / 2;
     if (w <= p.midRoadUpToM) return w * p.midRoadFraction;
@@ -50,8 +59,7 @@ export const EDGE_DISTANCE_RULES: Partial<Record<RuleId, EdgeDistanceRule>> = {
     const p = RULES.B55.params;
     return storey.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.highDistanceM;
   },
-  'M33-4': (_edge, storey) =>
-    storey.extraLarge || storey.topZ >= RULES['M33-1'].params.highRiseFromM ? RULES['M33-4'].params.distanceM : null,
+  'M33-4': (_edge, storey) => (storey.buildingClass === 'wide' ? RULES['M33-4'].params.distanceM : null),
 };
 
 export interface EdgeDemand {
