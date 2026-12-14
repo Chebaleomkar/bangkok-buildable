@@ -37,3 +37,14 @@
 - Engine notes and check lines must name edges by LETTER (A, B, … as the app shows, index 0 → A) and volumes by name ("tower", "podium", "slab 1"), never "edge 10" or "volume 0". Add this to the client-string test.
 - Unmodelled zone: when the plot's zone has no rows in rules.json (e.g. ส), analyze() returns a refusal {kind:'zone-not-modelled', zone, note}. No FAR, no envelope, no designs. The app shows the note.
 - **With both FAR rules switched off, areaStatement.farAllowed is null (shown as 'No cap'), never the zone value** — consistency with maxGfaM2 = Infinity — n/a.
+
+## Added after brief 09 (read reports/09-hardening.md first)
+- **Checker INFO lines:** for any line with result INFO / NOT_CHECKED, set `pass` to a value the app can't misread (prefer `pass: null`, typed `boolean | null`). Then update the one app consumer only if tsc forces it. Coordinate by telling the orchestrator the exact change; gm-builder-2 owns app/.
+- **Eval honesty:** don't change pre-registered expected values. Fix the eval HARNESS id mapping for "B52(6) + B53" (cases 6d and 8 use a spaced id). For the 1b, 6 and 8 rows that fail because of rulings 2 and B50-strict, add an `eval/RULINGS.md` note that explains each one, with the ruling and its source, so the report shows them as "expected to differ by ruling", not hidden.
+- **Low-rise-only plots:** still emit the M33-2 eligibility line (FAIL with the reason), so the eligibility panel and the regime agree.
+
+## Phase 2: designs that fit the demo plot (after the text items pass)
+Tower-on-podium and courtyard don't fit the demo plot (a 9–15 m wide footprint inside the 6 m M33-4 setback). Reviewers load the demo first. Make the generators adapt instead of giving up:
+- Tower: try a slender floor plate (≥ the 3 m usable width, sensible ≥ 12 m depth if possible) aligned to the long axis of the buildable area; the podium follows the low-rise setbacks.
+- Courtyard: if a ring can't fit, try a U or L shape around open space (name it "Courtyard (U-shape)").
+- Every result still passes the independent checker, or comes back as `fits:false` with a reason. Target: on the demo plot (I=31, condo) at least 3 of 4 typologies fit and pass, with no volume outside the plot.
