@@ -308,15 +308,18 @@ export function check(input: CheckInput): CheckResult {
   lines.push(makeLine('M33-1', `High-rise threshold: ${highRise ? 'high-rise' : 'not high-rise'}`, { required: m331.highRiseFromM, measured: heightM, unit: 'm', comparison: 'none', note: `High-rise from ${m331.highRiseFromM} m. Height is taken to the top of the highest volume.` }));
   lines.push(makeLine('M33-1', `Extra-large threshold: ${extraLarge ? 'extra-large' : 'not extra-large'}`, { required: m331.extraLargeFromM2, measured: Math.max(gfaM2, largestFloorM2), unit: 'm²', comparison: 'none', note: `Extra-large from ${m331.extraLargeFromM2} m² in total or on any one floor.` }));
 
-  // Distances to plot edges. Each volume is classed by its own top, as the envelope classes storeys.
+  // Distances to plot edges. M33-4 is classed by the top of the whole building a volume belongs to;
+  // the other rules by the volume's own top.
+  const topOf = (b: readonly Solid[]) => b.reduce((m, s) => Math.max(m, s.topZ), 0);
+  const buildingTop = new Map<Solid, number>();
+  for (const b of buildings) for (const s of b) buildingTop.set(s, topOf(b));
   const m5550 = new Worst();
   const b54 = new Worst();
   const b55 = new Worst();
   const b50 = new Worst();
   const m334 = new Worst();
-  let closestLowerPart: { d: number; s: Solid } | null = null;
   for (const s of solids) {
-    const needs334 = extraLarge || s.topZ >= m331.highRiseFromM;
+    const needs334 = extraLarge || buildingTop.get(s)! >= m331.highRiseFromM;
     for (const e of plot.edges) {
       const d = distance(s, e);
       const where = at(s, e);
@@ -337,19 +340,13 @@ export function check(input: CheckInput): CheckResult {
       const need55 = s.topZ <= r.lowMaxHeightM ? r.lowDistanceM : r.highDistanceM;
       b55.offer(d - need55, { required: need55, measured: d, where });
       if (needs334) m334.offer(d - RULES['M33-4'].params.distanceM, { required: RULES['M33-4'].params.distanceM, measured: d, where });
-      else if (highRise && (closestLowerPart === null || d < closestLowerPart.d)) closestLowerPart = { d, s };
     }
   }
   lines.push(worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.'));
   lines.push(worstLine('M55-50', RULES['M55-50'].label, m5550, '>=', 'The plot has no side or rear edge.'));
   lines.push(worstLine('B54', RULES.B54.label, b54, '>=', 'The plot has no side or rear edge.'));
   lines.push(worstLine('B55', RULES.B55.label, b55, '>=', 'No volumes.'));
-  const m334Line = worstLine('M33-4', RULES['M33-4'].label, m334, '>=', `No volume reaches ${m331.highRiseFromM} m and the project is not extra-large.`);
-  const lower = closestLowerPart as { d: number; s: Solid } | null;
-  if (lower && lower.d < RULES['M33-4'].params.distanceM - LENGTH_TOL_M) {
-    m334Line.note += ` Open question: volume ${lower.s.index} (top ${lower.s.topZ.toFixed(1)} m) is ${lower.d.toFixed(2)} m from the boundary. It is classed by its own height here, but M33-4 says every part of a high-rise building.`;
-  }
-  lines.push(m334Line);
+  lines.push(worstLine('M33-4', RULES['M33-4'].label, m334, '>=', `No building reaches ${m331.highRiseFromM} m and the project is not extra-large.`));
 
   // B49: height against twice the distance to the far side of each road, the road taken as an infinite line.
   const b49 = new Worst();
@@ -372,7 +369,6 @@ export function check(input: CheckInput): CheckResult {
   // Gaps between separate buildings.
   const m333 = new Worst();
   const m5548 = new Worst();
-  const topOf = (b: Solid[]) => b.reduce((m, s) => Math.max(m, s.topZ), 0);
   for (let i = 0; i < buildings.length; i++) {
     for (let j = i + 1; j < buildings.length; j++) {
       const [a, b] = [buildings[i]!, buildings[j]!];

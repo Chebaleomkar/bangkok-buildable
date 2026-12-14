@@ -9,8 +9,8 @@ export interface Storey {
   index: number;
   baseZ: number;
   topZ: number;
-  /** M33-1 extra-large project: M33-4 applies to every storey. */
-  extraLarge: boolean;
+  /** The building is a high-rise or extra-large (M33-1), so M33-4 applies to every storey of it. */
+  m334BuildingWide: boolean;
 }
 
 export type HeightClass = 'up-to-9m' | '9-to-23m' | '23m-and-over';
@@ -50,8 +50,7 @@ export const EDGE_DISTANCE_RULES: Partial<Record<RuleId, EdgeDistanceRule>> = {
     const p = RULES.B55.params;
     return storey.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.highDistanceM;
   },
-  'M33-4': (_edge, storey) =>
-    storey.extraLarge || storey.topZ >= RULES['M33-1'].params.highRiseFromM ? RULES['M33-4'].params.distanceM : null,
+  'M33-4': (_edge, storey) => (storey.m334BuildingWide ? RULES['M33-4'].params.distanceM : null),
 };
 
 export interface EdgeDemand {

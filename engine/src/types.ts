@@ -68,8 +68,8 @@ export interface Assumptions {
   /** Engine limit on envelope height when no rule stops it (B49 toggled off). */
   maxStoreys: number;
   /**
-   * M33-1 extra-large status (total floor area of 10,000 m2 or more) switches M33-4 on for every storey.
-   * 'auto' assumes a maximum-floor-area project and works it out from the plot.
+   * M33-4 applies to every storey of a high-rise (23 m or more) or extra-large (10,000 m2 or more) building (M33-1).
+   * 'auto' picks the envelope that holds the most floor area. 'standard' keeps the project under 10,000 m2.
    */
   sizeRegime: 'auto' | 'extra-large' | 'standard';
 }

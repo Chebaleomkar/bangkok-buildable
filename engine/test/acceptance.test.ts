@@ -99,12 +99,15 @@ describe('1. rectangle 40 × 60 m, one road edge (ROW 12 m), ย.10 (2013 plan),
   //   tops ≤ 9 m   (storeys 1–2): sides 2, rear 2, road 1.2 → 36 × 56.8 = 2,044.8
   //   tops 9–15 m  (storeys 3–4): sides 3, rear 3, road 1.2 → 34 × 55.8 = 1,897.2
   //   tops 15–23 m (storeys 5–6): sides 3, rear 3, road 2   → 34 × 55   = 1,870.0
-  //   tops ≥ 23 m  (storey 7 on): 6 all round               → 28 × 48   = 1,344.0
-  it('steps the footprint at 9 m and 23 m when the project is not extra-large', () => {
+  // Storey 7 tops out at 23.7 m. That would make the building a high-rise and put M33-4's 6 m on
+  // every storey below it (Ruling 1), so this envelope ends at storey 6. It holds 11,624 m², over the 10,000 m² limit.
+  it('steps the footprint at 9 m and stops below 23 m when the project is not extra-large', () => {
     const std = ok(analyze({ ...RECT_40x60, assumptions: { sizeRegime: 'standard' } }));
-    const expected = [2044.8, 2044.8, 1897.2, 1897.2, 1870, 1870, 1344];
+    const expected = [2044.8, 2044.8, 1897.2, 1897.2, 1870, 1870];
+    expect(std.slabs).toHaveLength(6);
     expected.forEach((a, i) => expect(Math.abs(std.slabs[i]!.areaM2 - a)).toBeLessThan(0.5));
-    expect(std.slabs.slice(0, 7).map((s) => s.heightClass)).toEqual(['up-to-9m', 'up-to-9m', '9-to-23m', '9-to-23m', '9-to-23m', '9-to-23m', '23m-and-over']);
+    expect(std.slabs.map((s) => s.heightClass)).toEqual(['up-to-9m', 'up-to-9m', '9-to-23m', '9-to-23m', '9-to-23m', '9-to-23m']);
+    expect(std.stoppedBy).toBe('high-rise-threshold');
     expect(std.sizeRegime.gfaHeldBelowExtraLarge).toBe(true);
     expect(std.budgets.maxGfaM2).toBe(10000);
     expect(std.budgets.gfaBindingRuleIds).toEqual(['M33-1']);
