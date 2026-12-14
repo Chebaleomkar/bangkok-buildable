@@ -18,6 +18,7 @@ export type SummaryFacts = {
 export function summaryText(f: SummaryFacts): string {
   const lines = [
     'Bangkok Buildable: what the 2013 Bangkok plan and building law allow on this plot',
+    `Prepared ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`,
     '',
     `Zone: ${f.zoneLabel}`,
     `Plot area: ${fmtArea(f.plotAreaM2)}`,
@@ -45,6 +46,10 @@ export function summaryText(f: SummaryFacts): string {
       `Checks: ${d.passCount} of ${d.testedCount} measured checks pass`,
     )
   }
-  lines.push('', 'Saleable area, yield, parking and cost rest on market assumptions. This is a feasibility estimate, not legal advice.')
+  lines.push(
+    '',
+    'Rules: Bangkok Comprehensive Plan 2013 (B.E. 2556), BMA building bylaw, MR 33/55. Some readings unverified; see the app.',
+    'Saleable area, yield, parking and cost rest on market assumptions. This is a feasibility estimate, not legal advice.',
+  )
   return lines.join('\n')
 }
