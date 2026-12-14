@@ -40,3 +40,4 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **M33-4 applies building-wide: once any part is ≥ 23 m (or the project is ≥ 10,000 m²), the podium also sits 6 m back** — RULES quotes "every outermost part of the building", and the engine had classed each storey separately — confirm with a Thai architect.
 - **Minimum usable floor-plate width is 3 m (an ASSUMPTION, shown in the UI, not law)** — strips thinner than that aren't buildable and would inflate the envelope — make it user-editable.
 - **The app imports the engine as source through a path alias; one install covers both** — one codebase, no publishing step — a proper workspace setup.
+- **The accuracy eval is written by a separate agent on a different model, from RULES.md alone, with its expected values committed before it reads any engine code** — an eval written by the engine's author would share its blind spots — more cases from real Bangkok permit drawings.
