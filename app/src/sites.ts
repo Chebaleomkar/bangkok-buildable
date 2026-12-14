@@ -151,7 +151,7 @@ export function createSiteLoader(onChange: (site: Site) => void, onStatus: (s: S
       onChange({ buildings: [...store.values()], highways: [...roads.values()] })
       onStatus({ state: 'ready', source: 'baked' })
     })
-    .catch(() => undefined)
+    .catch((e) => onStatus({ state: 'baked-error', message: e instanceof Error ? e.message : String(e) }))
   let timer: ReturnType<typeof setTimeout> | undefined
   let generation = 0
 
@@ -188,4 +188,7 @@ export type SiteStatus =
   | { state: 'idle' }
   | { state: 'loading' }
   | { state: 'ready'; source: 'baked' | 'live' }
+  /** A live top-up failed; whatever was loaded before is still shown. */
   | { state: 'error'; message: string }
+  /** The baked extract failed to load, so the site context has no buildings until a live fetch succeeds. */
+  | { state: 'baked-error'; message: string }
