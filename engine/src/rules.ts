@@ -40,7 +40,7 @@ export const RULES = {
     params: { permeableShare: 0.5 },
     appliesTo: 'Whole plot, every zone',
     status: 'CONFIRMED',
-    statusNote: 'Taking "open space" as the open space the rules require is UNVERIFIED. Planting is not modelled, so this is reported as a requirement and never as PASS or FAIL.',
+    statusNote: 'This tool takes "open space" to mean the open space the rules require (UNVERIFIED reading). Planting is not modelled, so this is shown as a requirement and never as PASS or FAIL.',
     source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๗–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค', url: PLAN_URL, thai: 'และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง' },
   },
   P3b: {
@@ -50,7 +50,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Whole project',
     status: 'UNVERIFIED',
-    statusNote: 'ASSUMPTION (ruling, 14 Dec): FAR counts every roofed floor, parking floors included. The gazette definition lists no exempt floors.',
+    statusNote: 'ASSUMPTION: FAR counts every roofed floor, parking floors included. The gazette definition lists no exempt floors, and no source was found that exempts parking.',
     source: { document: PLAN_GAZETTE, clause: 'ข้อ ๔', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมทุกชั้นของอาคารทุกหลังต่อพื้นที่ดินที่ใช้เป็นที่ตั้งอาคาร' },
   },
   P6: {
@@ -60,7 +60,7 @@ export const RULES = {
     params: { maxBonusPercent: 20 },
     appliesTo: 'Whole project',
     status: 'CONFIRMED',
-    statusNote: 'Not applied. The FAR cap shown is the base FAR. A bonus of up to +20% is possible with documented measures the engine does not model.',
+    statusNote: 'Not applied. The FAR cap shown is the base FAR. A bonus of up to +20% is possible with documented measures this tool does not model.',
     source: { document: PLAN_GAZETTE, clause: 'ข้อ ๕๑–๕๗', url: 'https://webportal.bangkok.go.th/public/user_files_editor/76/law/tk10.pdf', thai: 'ให้มีอัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดินรวมกันเพิ่มได้ไม่เกินร้อยละยี่สิบ' },
   },
   P3: {
@@ -89,7 +89,7 @@ export const RULES = {
     params: { heightPerDistance: 2 },
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'Whether "road width" means right of way or carriageway is UNVERIFIED; the engine uses right of way.',
+    statusNote: 'Whether "road width" means right of way or carriageway is UNVERIFIED. This tool uses right of way.',
     source: { document: BYLAW, clause: 'ข้อ ๔๙', url: BYLAW_URL, thai: 'ความสูงของอาคารไม่ว่าจากจุดหนึ่งจุดใด ต้องไม่เกิน ๒ เท่าของระยะราบ วัดจากจุดนั้นไปตั้งฉากกับแนวถนนด้านตรงข้ามของถนนสาธารณะที่อยู่ใกล้อาคารนั้นที่สุด' },
   },
   'M55-44': {
@@ -109,7 +109,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Plots with more than one road edge',
     status: 'CONFIRMED',
-    statusNote: 'Confirmed in MR 55. Whether the bylaw has an equal clause is UNVERIFIED, so v1 takes the minimum over all road edges (RULES C5).',
+    statusNote: 'Confirmed in MR 55. Whether the Bangkok bylaw has an equal clause is UNVERIFIED, so this tool takes the stricter reading: the 2:1 plane of every road edge.',
     source: { document: MR55, clause: 'ข้อ ๔๕, ข้อ ๔๖', url: MR55_URL, thai: 'ข้อ ๔๕, ข้อ ๔๖' },
   },
   B50: {
@@ -123,7 +123,7 @@ export const RULES = {
     },
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'Road width is taken as right of way (UNVERIFIED). The small-residential exemption is read strictly: a residential building of at most 3 floors and at most 10 m and at most 1,000 m² (the stricter reading of the "or"). It covers bands (1) to (3) only. MR 55 art. 41 (M55-41) has no such exemption and the stricter rule applies, so the checklist shows B50 as exempt and M55-41 as the binding line, and the envelope keeps the distance.',
+    statusNote: 'Exemption text confirmed (bylaw art. 50): a small residential building is not held to bands (1) to (3). This tool reads it strictly, as at most 3 floors and at most 10 m and at most 1,000 m². Whether the national rule M55-41, which has no exemption, overrides it is not settled. This tool applies the stricter rule, so the checklist shows B50 as exempt and M55-41 as the binding line. Road width is taken as right of way (UNVERIFIED).',
     source: { document: BYLAW, clause: 'ข้อ ๕๐', url: BYLAW_URL, thai: 'ข้อ ๕๐ … (๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ตั้งแต่ ๑๐ เมตรขึ้นไป แต่ไม่เกิน ๒๐ เมตร … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … เกิน ๒๐ เมตรขึ้นไป … อย่างน้อย ๒ เมตร' },
   },
   'M55-41': {
@@ -133,7 +133,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'The text is confirmed. It has no small-residential exemption, so a small residential building that B50 exempts still keeps this distance (ruling, 14 Dec). That outcome is UNVERIFIED: the bylaw exemption may override the national rule; not settled.',
+    statusNote: 'Text confirmed (MR 55 art. 41). It has no small-residential exemption, so a small residential building that B50 exempts is still held to this distance here. That outcome is UNVERIFIED: the bylaw exemption may override the national rule; not settled.',
     sameAs: 'B50',
     source: { document: MR55, clause: 'ข้อ ๔๑', url: MR55_URL, thai: 'ข้อ ๔๑' },
   },
@@ -153,7 +153,7 @@ export const RULES = {
     params: { lowMaxHeightM: 9, lowDistanceM: 2, midDistanceM: 3, highRiseFromM: 23 },
     appliesTo: 'Side and rear edges',
     status: 'CONFIRMED',
-    statusNote: 'The engine assumes walls with openings. The band is read at the height of the whole building, so every storey keeps the same distance (ruling, 14 Dec). From 23 m M33-4 governs; with M33-4 switched off the engine keeps the 3 m band.',
+    statusNote: 'This tool assumes walls with openings. The height band is that of the whole building, so every storey keeps the same distance. From 23 m M33-4 governs; with M33-4 switched off the 3 m band is kept.',
     source: { document: MR55, clause: 'ข้อ ๕๐', url: MR55_URL, thai: 'ข้อ ๕๐ … (๑) อาคารที่มีความสูงไม่เกิน ๙ เมตร … ไม่น้อยกว่า ๒ เมตร (๒) อาคารที่มีความสูงเกิน ๙ เมตร แต่ไม่ถึง ๒๓ เมตร … ไม่น้อยกว่า ๓ เมตร' },
   },
   'M55-48': {
@@ -163,7 +163,7 @@ export const RULES = {
     params: { lowMaxHeightM: 9, bothMidM: 6, lowFacingMidM: 5, bothLowM: 4 },
     appliesTo: 'Pairs of separate buildings, all under 23 m',
     status: 'CONFIRMED',
-    statusNote: 'The engine assumes facing walls with openings (the larger distances).',
+    statusNote: 'This tool assumes facing walls with openings (the larger distances).',
     source: { document: MR55, clause: 'ข้อ ๔๘', url: MR55_URL, thai: 'ข้อ ๔๘' },
   },
   'M55-33': {
@@ -191,7 +191,7 @@ export const RULES = {
     params: { appliesAboveFloors: 2, appliesAboveHeightM: 8, frontSpaceM: 6, frontSpaceOver3FloorsM: 12, tallAboveFloors: 3, perimeterFractionB52: 1 / 6, internalRoadM: 6, perimeterFractionB53: 1 / 8, maxFrontDistanceB53M: 20 },
     appliesTo: 'Buildings over 2 floors or 8 m',
     status: 'CONFIRMED',
-    statusNote: 'The checker tests the arithmetic only. The 6 m internal road of B52(6) is not modelled.',
+    statusNote: 'Only the arithmetic is tested. The 6 m internal road of B52(6) is not modelled.',
     source: { document: BYLAW, clause: 'ข้อ ๕๒ (๖), ข้อ ๕๓', url: BYLAW_URL, thai: 'ข้อ ๕๒ (๖) … ถ้าสูงเกิน ๓ ชั้น ให้มีที่ว่างกว้างไม่น้อยกว่า ๑๒ เมตร … ๑ ใน ๖ ของความยาวเส้นรอบรูปภายนอกอาคาร; ข้อ ๕๓ … ๑ ใน ๘ ส่วน … ไม่เกิน ๒๐ เมตร' },
   },
   B54: {
@@ -201,7 +201,7 @@ export const RULES = {
     params: { lowMaxFloors: 2, lowMaxHeightM: 9, lowDistanceM: 2, highDistanceM: 3 },
     appliesTo: 'Side and rear edges',
     status: 'CONFIRMED',
-    statusNote: 'Same numbers as M55-50, with an extra break at the third floor. The engine applies whichever is stricter, read at the height and floors of the whole building (ruling, 14 Dec).',
+    statusNote: 'Same numbers as M55-50, with an extra break at the third floor. The stricter of the two is applied, at the height and floor count of the whole building.',
     source: { document: BYLAW, clause: 'ข้อ 54', url: BYLAW_URL, thai: 'ข้อ 54 … ชั้น 2 ลงมาหรือสูงไม่เกิน 9 เมตร ต้องอยู่ห่างเขตที่ดินไม่น้อยกว่า 2 เมตร และสำหรับชั้น 3 ขึ้นไปหรือสูงเกิน 9 เมตร ต้องห่างไม่น้อยกว่า 3 เมตร' },
   },
   B55: {
@@ -211,7 +211,7 @@ export const RULES = {
     params: { lowMaxHeightM: 15, lowDistanceM: 1, highDistanceM: 2 },
     appliesTo: 'All edges',
     status: 'CONFIRMED',
-    statusNote: 'The band is read at the height of the whole building, so every storey keeps the same distance (ruling, 14 Dec).',
+    statusNote: 'The height band is that of the whole building, so every storey keeps the same distance.',
     source: { document: BYLAW, clause: 'ข้อ ๕๕', url: BYLAW_URL, thai: 'ข้อ ๕๕' },
   },
   'M33-1': {
@@ -284,7 +284,7 @@ export const RULES = {
     params: {},
     appliesTo: 'High-rise and extra-large buildings',
     status: 'CONFIRMED',
-    statusNote: 'Not modelled. The engine reports it as a reminder only.',
+    statusNote: 'Not modelled. Shown as a reminder only.',
     source: { document: MR33, clause: 'ข้อ ๒๙/๑, ข้อ ๒๙', url: MR33_URL, thai: 'สำหรับรถดับเพลิงอย่างน้อย ๑ คัน … ความกว้างไม่น้อยกว่า ๓.๐๐ เมตร ความยาวไม่น้อยกว่า ๑๐.๐๐ เมตร' },
   },
   P7: {
@@ -294,7 +294,7 @@ export const RULES = {
     params: { cond1FrontageM: 12, cond2FrontageM: 16, cond3FrontageM: 30, cond1WithinM: 200, cond2WithinM: 300, cond3WithinM: 500 },
     appliesTo: 'Uses the zone table marks 1, 2 or 3',
     status: 'CONFIRMED',
-    statusNote: 'The engine checks the right of way and a plot side of the same length on that road. The roads it must join and the distance of the plot from the road are not checked. Within 500 m of a station none of it applies.',
+    statusNote: 'This tool checks the right of way and a plot side of the same length on that road. The roads it must join and the distance of the plot from the road are not checked. Within 500 m of a station none of it applies.',
     source: { document: PLAN_GAZETTE, clause: 'ข้อ ๓๖', url: 'https://lawplayer.com/th/article/pythainlp_65c00507d91ad439/p0-0037', thai: 'ตั้งอยู่บนที่ดินแปลงใดแปลงหนึ่งซึ่งมีด้านใดด้านหนึ่งกว้างไม่น้อยกว่า ๑๒ เมตร ติดถนนสาธารณะซึ่งใช้เป็นทางเข้าออกที่มีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร ยาวต่อเนื่องกันโดยตลอดจนไปเชื่อมต่อกับถนนสาธารณะอื่น โดยด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร และอีกด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๘ เมตร และที่ดินแปลงนั้นตั้งอยู่ในระยะไม่เกิน ๒๐๐ เมตร จากริมเขตทางนั้น' },
   },
   PK1: {
@@ -323,7 +323,7 @@ export const RULES = {
     params: { largeBuildingM2PerCar: 120 },
     appliesTo: 'Large buildings (PK1)',
     status: 'CONFIRMED',
-    statusNote: 'Which floors count in the building area is UNVERIFIED. The engine uses the GFA.',
+    statusNote: 'Which floors count in the building area is UNVERIFIED. This tool uses the total floor area.',
     source: { document: BYLAW, clause: 'ข้อ ๘๔ (๑๖), ข้อ ๘๕', url: PARKING_URL, thai: '(๑๖) อาคารขนาดใหญ่ ให้มีที่จอดรถ ๑ คันต่อพื้นที่อาคาร ๑๒๐ ตารางเมตร หรือให้มีที่จอดรถตามจำนวนที่กำหนดของแต่ละประเภทของอาคารที่ใช้เป็นที่ประกอบกิจการในอาคารขนาดใหญ่นั้นรวมกัน ทั้งนี้ให้ถือที่จอดรถจำนวนที่มากกว่าเป็นเกณฑ์บังคับ' },
   },
 } as const satisfies Record<RuleId, RuleRecord>;

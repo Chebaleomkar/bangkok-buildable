@@ -1,7 +1,8 @@
 // Brief 09: the two rulings of 14 Dec, measured through the checker and the envelope.
 import { describe, expect, it } from 'vitest';
-import { analyze, check, type CheckInput } from '../src';
-import { box, RECT_40x60, slabVolumes } from './fixtures';
+import * as engine from '../src';
+import { analyze, check, generateDesigns, ruleCosts, type CheckInput, type EngineInput } from '../src';
+import { box, RECT_40x60, rectangle, ring, slabVolumes } from './fixtures';
 
 const checked = (r: ReturnType<typeof check>) => {
   if (r.status !== 'checked') throw new Error('not checked');
@@ -63,5 +64,258 @@ describe('ruling 2: M55-50, B54 and B55 read the height of the whole building', 
         expect(failed.map((l) => `${l.ruleId} at ${storeys} storeys, road ${rowWidthM} m`)).toEqual([]);
       }
     }
+  });
+});
+
+describe('client-facing text', () => {
+  // Every string the engine hands the app: the exported tables, and the results for a plot that
+  // works, one with no buildable area, a use that fails its conditions, and inputs that are rejected.
+  const strings: [string, string][] = [];
+  const collect = (value: unknown, path: string, seen = new Set<unknown>()) => {
+    if (typeof value === 'string') strings.push([path, value]);
+    if (typeof value !== 'object' || value === null || seen.has(value)) return;
+    seen.add(value);
+    // Links are addresses, not prose.
+    for (const [key, child] of Object.entries(value)) if (!/url$/i.test(key)) collect(child, `${path}.${key}`, seen);
+  };
+  const inputs: Record<string, EngineInput> = {
+    ok: { ...RECT_40x60, zone: 'พ.5' },
+    small: { ...RECT_40x60, plot: ring(rectangle(0, 0, 20, 30)), roads: [{ edgeIndex: 0, rowWidthM: 8 }] },
+    sliver: { ...RECT_40x60, plot: ring(rectangle(0, 0, 5, 80)) },
+    hotel: { ...RECT_40x60, zone: 'ย.8', buildingType: 'hotel', hotelRooms: 200, roads: [{ edgeIndex: 0, rowWidthM: 6 }] },
+    office: { ...RECT_40x60, zone: 'ย.5', buildingType: 'office' },
+    bowtie: { ...RECT_40x60, plot: ring([[0, 0], [40, 40], [40, 0], [0, 40]]) },
+    noRoad: { ...RECT_40x60, roads: [] },
+    badRoad: { ...RECT_40x60, roads: [{ edgeIndex: 9, rowWidthM: -1 }] },
+  };
+  collect(Object.fromEntries(Object.entries(engine).filter(([, v]) => typeof v !== 'function')), 'exports');
+  for (const [name, input] of Object.entries(inputs)) {
+    const analysis = analyze(input);
+    collect(analysis, `${name}.analyze`);
+    collect(generateDesigns(input, analysis), `${name}.designs`);
+    collect(ruleCosts(input), `${name}.costs`);
+    collect(check({ ...input, volumes: [box(1, 1, 12, 20, 0, 30), box(15, 1, 19, 20, 0, 7.7)] }), `${name}.check`);
+  }
+
+  it('never names an internal file, a brief or a ruling', () => {
+    expect(strings.length).toBeGreaterThan(2000);
+    const internal = /RULES\.md|PLAN\.md|DECISIONS|\.ts\b|\.json\b|\.md\b|\bbrief \d|\bruling\b|\bRULES C\d|\bv1\b|rule table/i;
+    expect(strings.filter(([, text]) => internal.test(text)).map(([path, text]) => `${path}: ${text}`)).toEqual([]);
+  });
+});
+
+describe('break-it sweep: every input gets a defined result and none throws', () => {
+  const base: EngineInput = { ...RECT_40x60, zone: 'พ.5' };
+  /** Runs every entry point. A throw anywhere fails the test. */
+  const all = (input: EngineInput) => {
+    const analysis = analyze(input);
+    const designs = generateDesigns(input, analysis);
+    const costs = ruleCosts(input);
+    const checkedSlabs = check({ ...input, volumes: analysis.status === 'ok' ? slabVolumes(analysis.slabs.slice(0, 2)) : [] });
+    return { analysis, designs, costs, checkedSlabs };
+  };
+  const codes = (r: ReturnType<typeof analyze>) => (r.status === 'invalid' ? r.errors.map((e) => e.code) : []);
+  const okOf = (r: ReturnType<typeof analyze>) => {
+    if (r.status !== 'ok') throw new Error(`expected ok, got ${r.status}`);
+    return r;
+  };
+  const circle = (n: number, radius: number, wobble = 0) => Array.from({ length: n }, (_, i) => {
+    const r = radius * (1 - (i % 2) * wobble);
+    return [r * Math.cos((2 * Math.PI * i) / n), r * Math.sin((2 * Math.PI * i) / n)] as const;
+  });
+
+  it('duplicate consecutive vertices are merged and the road stays on its edge', () => {
+    // Input edges: 0 (0,0)→(0,0) no length, 1 (0,0)→(40,0), 2 no length, 3 (40,0)→(40,60), 4, 5 no length, 6.
+    const plot = ring([[0, 0], [0, 0], [40, 0], [40, 0], [40, 60], [0, 60], [0, 60]]);
+    const { analysis, designs } = all({ ...base, plot, roads: [{ edgeIndex: 1, rowWidthM: 12 }] });
+    const r = okOf(analysis);
+    expect(r.plot.areaM2).toBeCloseTo(2400, 3);
+    expect(r.plot.edges.map((e) => [e.edgeIndex, e.kind])).toEqual([[1, 'road'], [3, 'side'], [4, 'side'], [6, 'side']]);
+    expect(r.slabs[0]!.areaM2).toBeCloseTo(okOf(analyze(base)).slabs[0]!.areaM2, 3);
+    expect(designs).toHaveLength(4);
+    // A road marked on an edge with no length is ignored with a warning; with no other road the result says so.
+    expect(codes(analyze({ ...base, plot, roads: [{ edgeIndex: 0, rowWidthM: 12 }] }))).toEqual(['no-road-edge']);
+    const both = okOf(analyze({ ...base, plot, roads: [{ edgeIndex: 0, rowWidthM: 12 }, { edgeIndex: 1, rowWidthM: 12 }] }));
+    expect(both.warnings.map((w) => w.code)).toEqual(['road-on-degenerate-edge']);
+  });
+
+  it('collinear vertices keep the area, and each piece of a split side is its own edge', () => {
+    const plot = ring([[0, 0], [10, 0], [20, 0], [40, 0], [40, 30], [40, 60], [0, 60]]);
+    const whole = [0, 1, 2].map((edgeIndex) => ({ edgeIndex, rowWidthM: 12 }));
+    const { analysis, designs } = all({ ...base, plot, roads: whole });
+    const r = okOf(analysis);
+    expect(r.plot.areaM2).toBeCloseTo(2400, 3);
+    expect(r.plot.edges).toHaveLength(7);
+    // With the road on all three pieces of the frontage the envelope is the plain rectangle's.
+    const plain = okOf(analyze(base));
+    expect(r.slabs.map((s) => s.areaM2)).toEqual(plain.slabs.map((s) => expect.closeTo(s.areaM2, 3)));
+    expect(designs.map((d) => d.check.summary.pass)).toEqual(generateDesigns(base, plain).map((d) => d.check.summary.pass));
+    // All points on one line: no area.
+    expect(codes(analyze({ ...base, plot: ring([[0, 0], [10, 0], [20, 0], [40, 0]]) }))).toEqual(['zero-area']);
+  });
+
+  it('a clockwise ring gives the same result as the counter-clockwise one, edge indices as drawn', () => {
+    // Clockwise: (0,0) → (0,60) → (40,60) → (40,0). Its edge 3 is (40,0)→(0,0), the frontage.
+    const cw = all({ ...base, plot: ring([[0, 0], [0, 60], [40, 60], [40, 0]]), roads: [{ edgeIndex: 3, rowWidthM: 12 }] });
+    const ccw = all(base);
+    const [a, b] = [okOf(cw.analysis), okOf(ccw.analysis)];
+    expect(a.plot.edges.find((e) => e.kind === 'road')).toMatchObject({ edgeIndex: 3, lengthM: expect.closeTo(40, 3) });
+    expect(a.slabs.map((s) => s.areaM2)).toEqual(b.slabs.map((s) => expect.closeTo(s.areaM2, 6)));
+    expect(a.budgets.maxGfaM2).toBeCloseTo(b.budgets.maxGfaM2, 6);
+    expect(cw.designs.map((d) => [d.id, d.fits, d.check.summary.pass, Math.round(d.check.summary.gfaM2)])).toEqual(ccw.designs.map((d) => [d.id, d.fits, d.check.summary.pass, Math.round(d.check.summary.gfaM2)]));
+    // A closed ring (first point repeated) is the same plot.
+    expect(okOf(analyze({ ...base, plot: [...base.plot, base.plot[0]!] })).plot.edges).toHaveLength(4);
+  });
+
+  it('a 2,000-vertex plot is simplified with a warning and stays fast', () => {
+    for (const [name, points, trueArea] of [['circle', circle(2000, 40), Math.PI * 1600], ['saw-tooth', circle(2000, 40, 0.1), null]] as const) {
+      const input: EngineInput = { ...base, plot: ring(points), roads: [{ edgeIndex: 0, rowWidthM: 12 }, { edgeIndex: 700, rowWidthM: 20 }] };
+      const t0 = performance.now();
+      const { analysis, designs, checkedSlabs } = all(input);
+      const elapsed = performance.now() - t0;
+      const r = okOf(analysis);
+      expect(r.plot.edges.length, name).toBeLessThanOrEqual(32);
+      const warning = r.warnings.find((w) => w.code === 'simplified-outline')!;
+      expect(warning.message, name).toMatch(/The outline has 2000 corners\. It was simplified to \d+, moving the boundary by at most \d+\.\d\d m/);
+      // Both road edges survive with their own indices and lengths.
+      expect(r.plot.edges.filter((e) => e.kind === 'road').map((e) => [e.edgeIndex, e.rowWidthM]).sort((p, q) => p[0]! - q[0]!), name).toEqual([[0, 12], [700, 20]]);
+      // The road edges are the drawn ones, end to end: the circle's chord is 2 × 40 × sin(π ÷ 2000) = 0.126 m.
+      if (trueArea !== null) for (const e of r.plot.edges.filter((x) => x.kind === 'road')) expect(e.lengthM, name).toBeCloseTo(2 * 40 * Math.sin(Math.PI / 2000), 3);
+      if (trueArea !== null) expect(Math.abs(r.plot.areaM2 - trueArea) / trueArea, name).toBeLessThan(0.02);
+      expect(designs, name).toHaveLength(4);
+      expect(checkedSlabs.status, name).toBe('checked');
+      console.log(`2,000-vertex ${name}: ${r.plot.edges.length} corners after simplifying, analyze + designs + costs + check ${elapsed.toFixed(0)} ms. ${warning.message}`);
+      expect(elapsed, name).toBeLessThan(3000);
+    }
+  });
+
+  it('a plot of up to 32 corners is never simplified', () => {
+    const r = okOf(analyze({ ...base, plot: ring(circle(32, 40)) }));
+    expect(r.plot.edges).toHaveLength(32);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('a plot across the antimeridian, or anywhere outside the projection, is refused with the reason', () => {
+    const far: Record<string, [number, number][]> = {
+      antimeridian: [[179.9999, 10], [-179.9999, 10], [-179.9999, 10.0002], [179.9999, 10.0002]],
+      'longitude 180': [[180, 10], [180, 10.0002], [179.9998, 10.0002], [179.9998, 10]],
+      'north pole': [[0, 90], [90, 90], [180, 90], [-90, 90]],
+      Boston: [[-70, 40], [-69.9996, 40], [-69.9996, 40.0004], [-70, 40.0004]],
+      'null island': [[0, 0], [0.0004, 0], [0.0004, 0.0004], [0, 0.0004]],
+    };
+    for (const [name, plot] of Object.entries(far)) {
+      const { analysis, designs, costs, checkedSlabs } = all({ ...base, plot });
+      expect(codes(analysis), name).toEqual(['bad-coordinate']);
+      expect(analysis.status === 'invalid' && analysis.errors[0]!.message, name).toContain('between 93°E and 105°E');
+      expect([designs, costs, checkedSlabs.status], name).toEqual([[], [], 'invalid']);
+    }
+    // Chiang Mai and Hat Yai are inside the window.
+    for (const [lon, lat] of [[98.98, 18.79], [100.47, 7.01]]) {
+      expect(analyze({ ...base, plot: [[lon!, lat!], [lon! + 0.0004, lat!], [lon! + 0.0004, lat! + 0.0005], [lon!, lat! + 0.0005]] }).status).toBe('ok');
+    }
+  });
+
+  it('a 1 m² plot has no buildable area, with warnings, and four designs that say they do not fit', () => {
+    const { analysis, designs, costs } = all({ ...base, plot: ring(rectangle(0, 0, 1, 1)) });
+    expect(analysis.status).toBe('no-buildable-area');
+    if (analysis.status !== 'no-buildable-area') return;
+    expect(analysis.plot.areaM2).toBeCloseTo(1, 4);
+    expect(analysis.warnings.map((w) => w.code)).toEqual(['tiny-plot', 'sliver-plot']);
+    expect(analysis.message).toContain('too small or too narrow');
+    expect(analysis.budgets.maxGfaM2).toBeCloseTo(10, 4);
+    expect(designs.map((d) => [d.fits, d.volumes.length, d.check.summary.pass])).toEqual(Array(4).fill([false, 0, false]));
+    expect(costs.every((c) => Number.isFinite(c.volumeDeltaM3))).toBe(true);
+  });
+
+  it('a 200,000 m² plot is computed like any other', () => {
+    // 400 × 500 m, 12 m road. FAR 10 → 2,000,000 m². 6 m all round: 388 × 488 = 189,344 m² on the ground.
+    const { analysis, designs } = all({ ...base, plot: ring(rectangle(0, 0, 400, 500)) });
+    const r = okOf(analysis);
+    expect(r.plot.areaM2).toBeCloseTo(200000, 2);
+    expect(r.budgets.maxGfaM2).toBeCloseTo(2000000, 1);
+    expect(r.sizeRegime.extraLarge).toBe(true);
+    expect(r.slabs[0]!.areaM2).toBeCloseTo(388 * 488, 1);
+    // B49 on a 12 m road: storey k tops at 4.5 + 3.2(k − 1) and keeps top ÷ 2 − 12 m from the road line.
+    expect(r.slabs[49]!.areaM2).toBeCloseTo(388 * (500 - 6 - ((4.5 + 3.2 * 49) / 2 - 12)), 1);
+    expect(r.stoppedBy).toBe('max-storeys');
+    expect(designs).toHaveLength(4);
+    expect(designs[3]!.check.summary.pass).toBe(true);
+    for (const d of designs) expect(d.check.summary.gfaM2).toBeLessThanOrEqual(2000000 + 1e-6);
+  });
+
+  it('a road on every edge: no side rules apply, and B49 closes in from all four sides', () => {
+    const { analysis, designs } = all({ ...base, roads: [0, 1, 2, 3].map((edgeIndex) => ({ edgeIndex, rowWidthM: 12 })) });
+    const r = okOf(analysis);
+    for (const id of ['M55-50', 'B54'] as const) expect(r.appliedRules.find((a) => a.rule.id === id)!.applies).toBe(false);
+    // 6 m all round (M33-4): 28 × 48 = 1,344 m². Storey 18 tops at 58.9 m and keeps 58.9 ÷ 2 − 12 = 17.45 m from each road,
+    // leaving 40 − 34.9 = 5.1 m. Storey 19 tops at 62.1 m and would leave 40 − 2 × 19.05 = 1.9 m, under the minimum usable width.
+    expect(r.slabs[0]!.areaM2).toBeCloseTo(1344, 3);
+    expect(r.slabs).toHaveLength(18);
+    expect(r.slabs[17]!.areaM2).toBeCloseTo(5.1 * 25.1, 1);
+    expect(designs).toHaveLength(4);
+    // Four 6 m roads: every corner is cut off by B51.
+    const narrow = okOf(analyze({ ...base, roads: [0, 1, 2, 3].map((edgeIndex) => ({ edgeIndex, rowWidthM: 6 })) }));
+    expect(narrow.appliedRules.find((a) => a.rule.id === 'B51')!.applies).toBe(true);
+  });
+
+  it('a right of way of zero, below zero, or not a number is refused, naming the edge', () => {
+    for (const rowWidthM of [0, -5, NaN, Infinity, '12' as unknown as number, undefined as unknown as number]) {
+      const { analysis, designs, costs, checkedSlabs } = all({ ...base, roads: [{ edgeIndex: 0, rowWidthM }] });
+      expect(analysis, String(rowWidthM)).toMatchObject({ status: 'invalid', errors: [{ code: 'bad-road', edgeIndex: 0 }] });
+      expect([designs, costs, checkedSlabs.status]).toEqual([[], [], 'invalid']);
+    }
+    for (const roads of [[null], [{ edgeIndex: 9, rowWidthM: 12 }], [{ edgeIndex: 0.5, rowWidthM: 12 }], [{}]] as unknown as EngineInput['roads'][]) {
+      expect(codes(all({ ...base, roads }).analysis), JSON.stringify(roads)).toEqual(['bad-road']);
+    }
+    expect(codes(all({ ...base, roads: null as unknown as EngineInput['roads'] }).analysis)).toEqual(['no-road-edge']);
+    // Extreme but valid widths compute.
+    for (const rowWidthM of [0.001, 1e9]) expect(all({ ...base, roads: [{ edgeIndex: 0, rowWidthM }] }).analysis.status).toBe('ok');
+  });
+
+  it('NaN, infinite, missing or non-numeric coordinates are refused', () => {
+    const bad: unknown[] = [
+      [[100.56, 13.73], [NaN, 13.73], [100.561, 13.731]],
+      [[100.56, 13.73], [100.561, Infinity], [100.561, 13.731]],
+      [[100.56, 13.73], ['a', 'b'], [100.561, 13.731]],
+      [[100.56, 13.73], null, [100.561, 13.731]],
+      [[100.56], [100.561, 13.73], [100.561, 13.731]],
+      null,
+      'plot',
+    ];
+    for (const plot of bad) {
+      const { analysis, designs, costs, checkedSlabs } = all({ ...base, plot: plot as EngineInput['plot'] });
+      expect(codes(analysis), JSON.stringify(plot)).toEqual(['bad-coordinate']);
+      expect([designs, costs, checkedSlabs.status]).toEqual([[], [], 'invalid']);
+    }
+    expect(codes(analyze({ ...base, plot: [] }))).toEqual(['too-few-points']);
+  });
+
+  it('assumptions that would loop or give NaN are refused: zero, negative or NaN floor heights, a storey limit out of range, an unknown use', () => {
+    const wrong: Partial<EngineInput>[] = [
+      { assumptions: { typicalFloorHeightM: 0 } },
+      { assumptions: { typicalFloorHeightM: -3 } },
+      { assumptions: { groundFloorHeightM: NaN } },
+      { assumptions: { maxStoreys: 1e6 } },
+      { assumptions: { maxStoreys: 2.5 } },
+      { assumptions: { minUsableWidthM: -1 } },
+      { assumptions: { sizeRegime: 'huge' as 'auto' } },
+      { buildingType: 'casino' as 'condo' },
+    ];
+    for (const over of wrong) {
+      const { analysis, designs, costs, checkedSlabs } = all({ ...base, ...over });
+      expect(codes(analysis), JSON.stringify(over)).toEqual(['bad-input']);
+      expect([designs, costs, checkedSlabs.status]).toEqual([[], [], 'invalid']);
+    }
+    expect(codes(analyze({ ...base, zone: 'ย.99' as 'ย.10' }))).toEqual(['unknown-zone']);
+  });
+
+  it('the checker refuses a volume it cannot measure, and generateDesigns never throws on a mismatched analysis', () => {
+    const volumes = [{ polygon: ring(rectangle(5, 5, 20, 20)), baseZ: 0, topZ: NaN }, { polygon: [[NaN, 1]] as unknown as EngineInput['plot'], baseZ: 0, topZ: 5 }, { polygon: ring(rectangle(5, 5, 20, 20)), baseZ: 9, topZ: 3 }];
+    const result = check({ ...base, volumes });
+    expect(result).toMatchObject({ status: 'invalid', errors: [{ code: 'bad-volume', volumeIndex: 0 }, { code: 'bad-volume', volumeIndex: 1 }, { code: 'bad-volume', volumeIndex: 2 }] });
+    // An analysis of one plot handed in with another plot's input.
+    const other = { ...base, plot: ring(rectangle(0, 0, 9, 9)) };
+    expect(() => generateDesigns(other, analyze(base))).not.toThrow();
+    expect(() => generateDesigns({ ...base, roads: [] }, analyze(base))).not.toThrow();
   });
 });

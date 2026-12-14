@@ -3,7 +3,7 @@
 // code, and nothing else (test/isolation.test.ts enforces this).
 import { parsePlot, type Plot, type PlotEdge } from '../plot';
 import { IS_RESIDENTIAL, P4_TABLE, RULES, ZONES, type P4Band } from '../rules';
-import { DEFAULT_ASSUMPTIONS, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
+import { DEFAULT_ASSUMPTIONS, inputError, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
 import {
   leftDistance,
   pointInRing,
@@ -293,10 +293,12 @@ export function check(input: CheckInput): CheckResult {
   if (!(input.zone in ZONES)) {
     return { status: 'invalid', errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
   }
+  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
+  const wrong = inputError(input.buildingType, assumptions);
+  if (wrong) return { status: 'invalid', errors: [wrong] };
   const parsed = parsePlot(input.plot, input.roads ?? []);
   if (!parsed.ok) return { status: 'invalid', errors: parsed.errors };
   const plot = parsed.plot;
-  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
   const { solids, errors } = parseVolumes(input.volumes ?? [], plot, assumptions);
   if (errors.length > 0) return { status: 'invalid', errors };
 

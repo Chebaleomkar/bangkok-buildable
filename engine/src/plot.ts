@@ -6,6 +6,12 @@ import type { LonLat, PlotError, PlotWarning, RoadEdge, Vec2 } from './types';
 /** Points closer than this are the same point. */
 const SAME_POINT_M = 1e-3;
 const ZERO_AREA_M2 = 1e-3;
+/**
+ * The engine measures in UTM zone 47N, centred on 99°E. Within this window, which holds all of
+ * Thailand, lengths are within about 0.4% of true. Outside it the projection is not a usable ruler.
+ */
+const FRAME_LON = [93, 105] as const;
+const FRAME_LAT = [0, 30] as const;
 /** PLAN.md §7: warn under this area. */
 export const TINY_PLOT_M2 = 200;
 /** Warn when the mean width (2 × area ÷ perimeter) is under this. */
@@ -86,12 +92,59 @@ function findSelfIntersection(ring: readonly Vec2[]): Vec2 | null {
   return null;
 }
 
-export function parsePlot(input: readonly LonLat[], roads: readonly RoadEdge[]): ParsedPlot {
+/** ASSUMPTION, not law: an outline with more corners than this is simplified, with a warning, so the engine stays responsive. */
+export const MAX_PLOT_VERTICES = 32;
+const SIMPLIFY_START_M = 0.02;
+
+/**
+ * Douglas-Peucker on a closed ring: drops corners that lie within `tolerance` of the line between
+ * the corners kept either side. `fixed` corners are always kept. Returns the indices kept, in order.
+ */
+function simplifyRing(ring: readonly Vec2[], fixed: ReadonlySet<number>, tolerance: number): number[] {
+  const n = ring.length;
+  const keep = new Uint8Array(n);
+  let far = 0;
+  for (let i = 1; i < n; i++) if (dist(ring[i]!, ring[0]!) > dist(ring[far]!, ring[0]!)) far = i;
+  keep[0] = 1;
+  keep[far] = 1;
+  for (const i of fixed) keep[i] = 1;
+  const anchors: number[] = [];
+  for (let i = 0; i < n; i++) if (keep[i]) anchors.push(i);
+  const stack: [number, number][] = anchors.map((from, k) => [from, k + 1 < anchors.length ? anchors[k + 1]! : anchors[0]! + n]);
+  while (stack.length > 0) {
+    const [from, to] = stack.pop()!;
+    const a = ring[from % n]!;
+    const b = ring[to % n]!;
+    const length = dist(a, b);
+    let worst = -1;
+    let reach = tolerance;
+    for (let i = from + 1; i < to; i++) {
+      const p = ring[i % n]!;
+      const d = length < SAME_POINT_M ? dist(p, a) : Math.abs(cross(a, b, p)) / length;
+      if (d > reach) {
+        reach = d;
+        worst = i;
+      }
+    }
+    if (worst < 0) continue;
+    keep[worst % n] = 1;
+    stack.push([from, worst], [worst, to]);
+  }
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(i);
+  return out;
+}
+
+export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge[]): ParsedPlot {
+  const roads = Array.isArray(roadInput) ? roadInput : [];
   const errors: PlotError[] = [];
   const warnings: PlotWarning[] = [];
 
   if (!Array.isArray(input) || input.some((p) => !Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90)) {
     return { ok: false, errors: [{ code: 'bad-coordinate', message: 'Every plot point must be a finite [longitude, latitude] pair.' }] };
+  }
+  if (input.some((p) => p[0] < FRAME_LON[0] || p[0] > FRAME_LON[1] || p[1] < FRAME_LAT[0] || p[1] > FRAME_LAT[1])) {
+    return { ok: false, errors: [{ code: 'bad-coordinate', message: `The plot must lie between ${FRAME_LON[0]}°E and ${FRAME_LON[1]}°E and between ${FRAME_LAT[0]}°N and ${FRAME_LAT[1]}°N. This tool measures in the map projection for Bangkok and is not accurate elsewhere.` }] };
   }
   const closed = input.length > 1 && input[0]![0] === input[input.length - 1]![0] && input[0]![1] === input[input.length - 1]![1];
   const open = closed ? input.slice(0, -1) : input.slice();
@@ -121,19 +174,11 @@ export function parsePlot(input: readonly LonLat[], roads: readonly RoadEdge[]):
   // Points on one line double back on themselves, which would otherwise read as a crossing.
   const far = ringIn.reduce((best, p) => (dist(p, ringIn[0]!) > dist(best, ringIn[0]!) ? p : best));
   if (ringIn.every((p) => Math.abs(cross(ringIn[0]!, far, p)) / dist(far, ringIn[0]!) < SAME_POINT_M)) return zeroArea;
-  const crossing = findSelfIntersection(ringIn);
-  if (crossing) {
-    return {
-      ok: false,
-      errors: [{ code: 'self-intersection', message: 'The plot outline crosses itself.', at: frame.toLonLat(crossing) }],
-    };
-  }
-
-  if (Math.abs(area) < ZERO_AREA_M2) return zeroArea;
-
   const roadByInputEdge = new Map<number, number>();
   for (const road of roads) {
-    if (!Number.isInteger(road.edgeIndex) || road.edgeIndex < 0 || road.edgeIndex >= open.length) {
+    if (typeof road !== 'object' || road === null) {
+      errors.push({ code: 'bad-road', message: 'A road must give a plot edge index and a width in metres.', edgeIndex: -1 });
+    } else if (!Number.isInteger(road.edgeIndex) || road.edgeIndex < 0 || road.edgeIndex >= open.length) {
       errors.push({ code: 'bad-road', message: `Road edge index ${road.edgeIndex} is not an edge of the plot.`, edgeIndex: road.edgeIndex });
     } else if (!Number.isFinite(road.rowWidthM) || road.rowWidthM <= 0) {
       errors.push({ code: 'bad-road', message: `Road width on edge ${road.edgeIndex} must be a positive number of metres.`, edgeIndex: road.edgeIndex });
@@ -141,10 +186,52 @@ export function parsePlot(input: readonly LonLat[], roads: readonly RoadEdge[]):
       roadByInputEdge.set(road.edgeIndex, road.rowWidthM);
     }
   }
+  let outline = kept;
+  if (kept.length > MAX_PLOT_VERTICES) {
+    // The two ends of a road edge stay, so the edge keeps its index and its road.
+    const fixed = new Set<number>();
+    kept.forEach((k, i) => {
+      if (roadByInputEdge.has(k.inputIndex)) fixed.add(i).add((i + 1) % kept.length);
+    });
+    let tolerance = SIMPLIFY_START_M;
+    let indices = simplifyRing(ringIn, fixed, tolerance);
+    const few = (ix: number[]) => ix.length <= MAX_PLOT_VERTICES || ix.length <= fixed.size + 2;
+    while (!few(indices)) {
+      tolerance *= 2;
+      indices = simplifyRing(ringIn, fixed, tolerance);
+    }
+    // The doubling overshoots, so close in on the smallest tolerance that gets under the limit.
+    let tooSmall = tolerance / 2;
+    for (let i = 0; i < 8 && tolerance > SIMPLIFY_START_M; i++) {
+      const mid = (tooSmall + tolerance) / 2;
+      const tried = simplifyRing(ringIn, fixed, mid);
+      if (few(tried)) {
+        tolerance = mid;
+        indices = tried;
+      } else {
+        tooSmall = mid;
+      }
+    }
+    outline = indices.map((i) => kept[i]!);
+    const simple = outline.map((k) => k.p);
+    warnings.push({ code: 'simplified-outline', message: `The outline has ${kept.length} corners. It was simplified to ${outline.length}, moving the boundary by at most ${tolerance.toFixed(2)} m and the area from ${Math.abs(area).toFixed(1)} to ${Math.abs(signedArea(simple)).toFixed(1)} m². Every result is for the simplified outline.` });
+  }
+  // A crossing is looked for in the outline the engine will use. Simplifying first keeps a very
+  // detailed outline fast: the search compares every pair of edges.
+  const crossing = findSelfIntersection(outline.map((k) => k.p));
+  if (crossing) {
+    return {
+      ok: false,
+      errors: [{ code: 'self-intersection', message: 'The plot outline crosses itself.', at: frame.toLonLat(crossing) }],
+    };
+  }
   if (errors.length > 0) return { ok: false, errors };
 
-  let edges: PlotEdge[] = kept.map((k, i) => {
-    const b = kept[(i + 1) % kept.length]!.p;
+  const outlineArea = signedArea(outline.map((k) => k.p));
+  if (Math.abs(outlineArea) < ZERO_AREA_M2) return zeroArea;
+
+  let edges: PlotEdge[] = outline.map((k, i) => {
+    const b = outline[(i + 1) % outline.length]!.p;
     const width = roadByInputEdge.get(k.inputIndex);
     roadByInputEdge.delete(k.inputIndex);
     return { index: k.inputIndex, a: k.p, b, lengthM: dist(k.p, b), kind: width === undefined ? 'side' : 'road', rowWidthM: width ?? null };
@@ -152,9 +239,9 @@ export function parsePlot(input: readonly LonLat[], roads: readonly RoadEdge[]):
   for (const lost of roadByInputEdge.keys()) {
     warnings.push({ code: 'road-on-degenerate-edge', message: `Edge ${lost} has no length, so its road setting was ignored.` });
   }
-  if (area < 0) edges = edges.reverse().map((e) => ({ ...e, a: e.b, b: e.a }));
+  if (outlineArea < 0) edges = edges.reverse().map((e) => ({ ...e, a: e.b, b: e.a }));
 
-  const areaM2 = Math.abs(area);
+  const areaM2 = Math.abs(outlineArea);
   const perimeterM = edges.reduce((sum, e) => sum + e.lengthM, 0);
   if (areaM2 < TINY_PLOT_M2) {
     warnings.push({ code: 'tiny-plot', message: `The plot is ${areaM2.toFixed(0)} m², under ${TINY_PLOT_M2} m². Results are indicative only.` });

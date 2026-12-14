@@ -54,7 +54,7 @@ export interface DesignOptions {
 /** The lines that measure geometry: containment, setbacks, the height plane and spacing between buildings. */
 export const GEOMETRIC_CHECK_IDS: readonly (RuleId | 'PLOT')[] = ['PLOT', 'B49', 'B50', 'M55-41', 'B51', 'M55-50', 'B54', 'B55', 'M33-4', 'M33-3', 'M55-48'];
 
-const typology = (key: keyof typeof TYPOLOGY_ASSUMPTIONS, label: string, unit: string): AssumptionValue => ({ key, label, value: TYPOLOGY_ASSUMPTIONS[key], unit, kind: 'ASSUMPTION', source: 'Design assumption (brief 04). Not law.', range: null });
+const typology = (key: keyof typeof TYPOLOGY_ASSUMPTIONS, label: string, unit: string): AssumptionValue => ({ key, label, value: TYPOLOGY_ASSUMPTIONS[key], unit, kind: 'ASSUMPTION', source: 'Design assumption. Not law.', range: null });
 
 /** The assumptions behind the massings, for the UI to list. The minimum usable width is here by Ruling 2. */
 export const DESIGN_ASSUMPTIONS: readonly AssumptionValue[] = [
@@ -92,7 +92,7 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const ctx = siteContext(plot, frame, a, analysis.zone, input.buildingType, Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2), exclusive);
 
   const market = resolveMarket(input.buildingType, options.market);
-  const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Engine assumption (Ruling 2). Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
+  const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Modelling assumption. Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
   const storeyTop = (n: number) => a.groundFloorHeightM + (n - 1) * a.typicalFloorHeightM;
 
   const build = (id: DesignId, massing: Massing): Design | null => {

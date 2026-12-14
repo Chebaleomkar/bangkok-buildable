@@ -6,6 +6,7 @@ import { parsePlot, type Plot } from './plot';
 import { GEOMETRIC_RULE_IDS, IS_RESIDENTIAL, RULE_IDS, RULES, ZONES } from './rules';
 import {
   DEFAULT_ASSUMPTIONS,
+  inputError,
   type Assumptions,
   type BuildingType,
   type LonLat,
@@ -160,6 +161,9 @@ function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: fals
   if (!(input.zone in ZONES)) {
     return { ok: false, errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
   }
+  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
+  const wrong = inputError(input.buildingType, assumptions);
+  if (wrong) return { ok: false, errors: [wrong] };
   const parsed = parsePlot(input.plot, input.roads ?? []);
   if (!parsed.ok) return parsed;
   if (!parsed.plot.edges.some((e) => e.kind === 'road')) {
@@ -171,7 +175,7 @@ function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: fals
       plot: parsed.plot,
       warnings: parsed.warnings,
       enabled: new Set(input.enabledRules ?? RULE_IDS),
-      assumptions: { ...DEFAULT_ASSUMPTIONS, ...input.assumptions },
+      assumptions,
     },
   };
 }
