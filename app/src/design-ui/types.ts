@@ -25,7 +25,8 @@ export interface Assumption {
 
 export interface AreaView {
   plotAreaM2: number
-  farAllowed: number
+  /** null when both FAR rules are switched off. */
+  farAllowed: number | null
   farUsed: number
   maxGfaM2: number
   gfaM2: number

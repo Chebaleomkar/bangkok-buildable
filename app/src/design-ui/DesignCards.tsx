@@ -1,4 +1,4 @@
-import { fmtArea, fmtBahtRange, fmtInt, fmtRatio } from './format'
+import { fmtArea, fmtBahtRange, fmtFarAllowed, fmtInt, fmtRatio, prose } from './format'
 import type { DesignView } from './types'
 
 type Props = {
@@ -35,7 +35,7 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
   const scale = Math.min((ELEV_H - 12) / tallest, (ELEV_W - 8) / widest)
   const rows: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
     { label: 'Gross floor area', cell: (d) => fmtArea(d.area.gfaM2) },
-    { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtRatio(d.area.farAllowed)}</span></> },
+    { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtFarAllowed(d.area.farAllowed)}</span></> },
     { label: 'Height', cell: (d) => `${d.area.heightM.toFixed(1)} m, ${d.area.floors} fl` },
     { label: 'Saleable area', cell: (d) => orNone(d.area.saleableM2, fmtArea) },
     { label: 'Yield', cell: (d) => orNone(d.area.yield.value, fmtInt) },
@@ -63,7 +63,7 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                     <Elevation design={d} scale={scale} />
                     <span className="dui-option-name">{d.name}</span>
                     <span className={d.pass ? 'dui-passcount' : 'dui-passcount has-fail'}>
-                      {d.pass ? (d.fits ? 'Passes every measured check' : 'Passes its measured checks') : `Fails ${failing} of ${d.testedCount} measured checks`}
+                      {d.volumes.length === 0 ? 'Not placed on this plot' : d.pass ? (d.fits ? 'Passes every measured check' : 'Passes its measured checks') : `Fails ${failing} of ${d.testedCount} measured checks`}
                     </span>
                     {unmeasured.length > 0 && (
                       <span className="dui-unmeasured" title={unmeasured.map((l) => `${l.label} (${l.ruleId})`).join('\n')}>
@@ -72,7 +72,7 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                     )}
                     {!d.fits && (
                       <span className="dui-poorfit">
-                        Doesn't fit this plot well{d.notes[0] ? `: ${d.notes[0]}` : ''}
+                        Doesn't fit this plot well{d.notes[0] ? `: ${prose(d.notes[0])}` : ''}
                       </span>
                     )}
                   </button>

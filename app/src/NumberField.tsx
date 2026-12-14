@@ -47,7 +47,7 @@ export function NumberField({ value, min, max, step, label, placeholder, onCommi
       />
       <small>m</small>
       <small className={invalid ? 'field-range is-invalid' : 'field-range'} role={invalid ? 'alert' : undefined}>
-        {invalid ? `Enter ${range}` : range}
+        {invalid || text.trim() === '' ? `Enter ${range}` : range}
       </small>
     </span>
   )

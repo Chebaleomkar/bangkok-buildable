@@ -9,3 +9,6 @@ export const fmt = (n: number, digits = 0) => {
   }
   return n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
+
+/** Engine prose carries raw numbers ("10000 m²"): group any run of five or more digits the way fmt does. */
+export const prose = (text: string) => text.replace(/\b\d{5,}\b/g, (n) => fmt(Number(n)))

@@ -3,7 +3,7 @@ import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type En
 import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
-import { fmt } from './format'
+import { fmt, prose } from './format'
 import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
@@ -216,7 +216,7 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
         <p className="alert">No switched-on rule limits the height, so the envelope stops at the {r.assumptions.maxStoreys}-storey model limit.</p>
       )}
       {r.warnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
-      <p className="aside">{r.sizeRegime.explanation}</p>
+      <p className="aside">{prose(r.sizeRegime.explanation)}</p>
     </section>
   )
 }
@@ -231,7 +231,7 @@ function Budget({ r }: { r: Analysed }) {
     <section>
       <h2>Floor area</h2>
       <div className="bars">
-        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label.toLowerCase()})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
+        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
       <p className="verdict">
@@ -407,7 +407,7 @@ function Floors({ r }: { r: Analysed }) {
       <div className="floors-scroll">
         <table className="floors">
           <thead>
-            <tr><th>Storey</th><th>Top</th><th>Floor plate</th><th>Running total</th></tr>
+            <tr><th>Storey</th><th>Top (m)</th><th>Floor plate (m²)</th><th>Running total (m²)</th></tr>
           </thead>
           <tbody>
             {rows.map((row) => (
@@ -431,7 +431,7 @@ function FloorRow({ row, capHere, capM2 }: { row: Analysed['floorTable'][number]
       )}
       <tr className={row.withinGfaCap ? undefined : 'over'}>
         <td>{row.storey}</td>
-        <td>{fmt(row.topZ, 1)} m</td>
+        <td>{fmt(row.topZ, 1)}</td>
         <td>{fmt(row.areaM2)}</td>
         <td>{fmt(row.cumulativeAreaM2)}</td>
       </tr>
