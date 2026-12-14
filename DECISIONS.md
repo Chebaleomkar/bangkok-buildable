@@ -41,3 +41,4 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **Minimum usable floor-plate width is 3 m (an ASSUMPTION, shown in the UI, not law)** — strips thinner than that aren't buildable and would inflate the envelope — make it user-editable.
 - **The app imports the engine as source through a path alias; one install covers both** — one codebase, no publishing step — a proper workspace setup.
 - **The accuracy eval is written by a separate agent on a different model, from RULES.md alone, with its expected values committed before it reads any engine code** — an eval written by the engine's author would share its blind spots — more cases from real Bangkok permit drawings.
+- **Parallel work is split by directory: each lane has one writer, one branch and one worktree, tracked in briefs/LANES.md** — more sessions finish faster only if they never edit the same files — a CI merge queue.
