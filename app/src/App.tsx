@@ -18,6 +18,8 @@ import type { SunMoment } from './design-ui/sun'
 
 export type Tab = 'rules' | 'designs'
 
+export type MoveNote = 'crossing' | 'reverted' | 'stuck'
+
 export type Gate = 'no-plot' | 'unmodelled-zone' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
 
 export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
@@ -47,6 +49,8 @@ export default function App() {
   const [drawCorners, setDrawCorners] = useState<number | null>(null)
   const [isDemo, setIsDemo] = useState(false)
   const [crossing, setCrossing] = useState<Pt | null>(null)
+  /** What the message under the plot says about the marked point. */
+  const [moveNote, setMoveNote] = useState<MoveNote>('crossing')
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
   const [enabled, setEnabled] = useState<ReadonlySet<RuleId>>(() => new Set(RULE_IDS))
   const [heights, setHeights] = useState<HeightsDraft | null>(null)
@@ -190,12 +194,14 @@ export default function App() {
     const hit = res.status === 'invalid' ? res.errors.find((e) => e.code === 'self-intersection') : undefined
     if (!hit || hit.code !== 'self-intersection') return
     setCrossing([hit.at[0], hit.at[1]])
+    setMoveNote('crossing')
     clearTimeout(crossingTimer.current)
     crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
   }
 
-  const onRevert = (at: Pt) => {
+  const onRevert = (at: Pt, putBack: boolean) => {
     setCrossing(at)
+    setMoveNote(putBack ? 'reverted' : 'stuck')
     clearTimeout(crossingTimer.current)
     crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
   }
@@ -286,7 +292,7 @@ export default function App() {
           ring={ring}
           roads={plot.roads}
           isDemo={isDemo}
-          crossing={crossing !== null}
+          moveNote={crossing !== null ? moveNote : null}
           gate={gate}
           buildingType={buildingType}
           zone={zone}

@@ -12,7 +12,8 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import { degenerateCorner, openRing, pointInRing, type Pt } from './geo'
+import { openRing, pointInRing, type Pt } from './geo'
+import { settleOutline } from './settleOutline'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
@@ -52,8 +53,8 @@ type Props = {
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
-  /** A reshape ended degenerate (a corner on another edge) and was put back; `at` is the offending corner. */
-  onRevert: (at: Pt) => void
+  /** A reshape ended degenerate (a corner on another edge); `at` is the offending corner. `putBack` is true only once the store holds the earlier outline again. */
+  onRevert: (at: Pt, putBack: boolean) => void
   /** A reshape drag (a corner or the whole outline) started (true) or ended (false). */
   onDragging: (active: boolean) => void
   onEdgeClick: (edge: number) => void
@@ -132,8 +133,12 @@ export function MapView(props: Props) {
     const release = () => {
       dragged = null
       cb.current.onDragging(false)
+      // Terra Draw does not always raise 'finish' after a clamped drag, so settle here too, once its own
+      // pointer handlers have run.
+      setTimeout(settle, 0)
     }
-    window.addEventListener('pointerup', release)
+    // Capture phase, so a handler that stops propagation cannot hide the release from us.
+    window.addEventListener('pointerup', release, true)
     map.on('mousemove', (e) => {
       const ring = cb.current.plot
       if (dragged === null || !ring || e.originalEvent.buttons !== 1) return
@@ -153,6 +158,19 @@ export function MapView(props: Props) {
     let plotId: string | number | null = null
     /** The outline before the current reshape, restored if the reshape ends degenerate. */
     let lastGood: Pt[] | null = null
+
+    /** After a reshape: keep a sound outline as the new lastGood, or put a degenerate one back. Idempotent. */
+    const settle = () => {
+      if (!draw || plotId === null || cb.current.mode !== 'editing') return
+      const s = settleOutline(draw, plotId, lastGood)
+      if (s.kind === 'sound') lastGood = s.ring
+      else if (s.kind === 'reverted') {
+        plotId = s.id
+        draw.selectFeature(plotId)
+        emit()
+        cb.current.onRevert(s.at, true)
+      } else if (s.kind === 'stuck') cb.current.onRevert(s.at, false)
+    }
 
     const guard = (f: GeoJSONStoreFeatures) => {
       const res = ValidateNotSelfIntersecting(f)
@@ -230,20 +248,7 @@ export function MapView(props: Props) {
       draw.on('finish', (id, ctx) => {
         if (ctx.mode === 'select' && id === plotId) {
           cb.current.onDragging(false)
-          // Terra Draw clamps a crossing drag to its last valid position, which can leave a corner lying on
-          // another edge. Put the outline back as it was before the drag.
-          const f = draw!.getSnapshotFeature(plotId)
-          const ring = f ? polygonOf(f) : null
-          const bad = ring ? degenerateCorner(ring) : null
-          if (bad && lastGood) {
-            draw!.deselectFeature(plotId)
-            draw!.updateFeatureGeometry(plotId, { type: 'Polygon', coordinates: [[...lastGood, lastGood[0]]] })
-            draw!.selectFeature(plotId)
-            emit()
-            cb.current.onRevert(bad)
-          } else if (ring) {
-            lastGood = ring
-          }
+          setTimeout(settle, 0)
           return
         }
         if (ctx.mode !== 'polygon' || ctx.action !== 'draw') return
@@ -320,7 +325,7 @@ export function MapView(props: Props) {
     })
 
     return () => {
-      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointerup', release, true)
       handleRef.current = null
       draw?.stop()
       map.remove()

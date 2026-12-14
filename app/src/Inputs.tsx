@@ -4,7 +4,7 @@ import type { DrawMode } from './MapView'
 import type { RoadMark } from './plotModel'
 import { CONTEXT_RADIUS_M, type SiteStatus } from './sites'
 import type { ZoneReading } from './zone'
-import type { Gate, HeightsDraft } from './App'
+import type { Gate, HeightsDraft, MoveNote } from './App'
 import { toUtm, type Pt } from './geo'
 import { edgeName } from './theme'
 import { fmt } from './format'
@@ -20,7 +20,7 @@ type Props = {
   ring: Pt[] | null
   roads: ReadonlyMap<number, RoadMark>
   isDemo: boolean
-  crossing: boolean
+  moveNote: MoveNote | null
   gate: Gate
   buildingType: BuildingType
   zone: ZoneReading
@@ -65,6 +65,12 @@ function edgeLength(ring: Pt[], i: number) {
   return Math.hypot(bx - ax, by - ay)
 }
 
+const MOVE_TEXT: Record<MoveNote, string> = {
+  crossing: 'Edges may not cross. That move was rejected; the crossing is marked on the map.',
+  reverted: 'That move left a corner on another edge, so the plot was put back as it was before the drag. The corner is marked on the map.',
+  stuck: 'That move left a corner on another edge, and the plot could not be put back. Drag the marked corner away from the edge, or redraw the plot.',
+}
+
 export function Inputs(p: Props) {
   // Once a road is marked, only road edges are listed; the rest are a click away (or on the map).
   const [showAllEdges, setShowAllEdges] = useState(false)
@@ -92,7 +98,7 @@ export function Inputs(p: Props) {
           {PLOT_HINT[p.mode]}
           {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
         </p>
-        {p.crossing && <p className="alert">Edges may not cross or touch. That move was rejected and the plot put back as it was; the problem point is marked on the map.</p>}
+        {p.moveNote && <p className="alert">{MOVE_TEXT[p.moveNote]}</p>}
         {p.isDemo && hasPlot && (
           <p className="aside">
             Illustrative plot (OSM footprint), not a surveyed lot. Edge I faces Sukhumvit Road and edge K faces Soi Sukhumvit 17, both behind service lanes: which edge is the legal frontage depends on land lines we don't have.
