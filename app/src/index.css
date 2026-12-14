@@ -95,7 +95,6 @@ input[type='number']:placeholder-shown { border-color: var(--accent); border-sty
 .assumptions label { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
 .results { position: relative; }
-.results.greyed { opacity: 0.45; filter: grayscale(1); }
 .empty { margin: 0; padding: 28px; color: var(--muted); font-size: 15px; }
 .outcome .figures { margin-top: 0; }
 

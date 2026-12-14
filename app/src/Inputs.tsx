@@ -92,7 +92,7 @@ export function Inputs(p: Props) {
           {PLOT_HINT[p.mode]}
           {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
         </p>
-        {p.crossing && <p className="alert">Edges may not cross. That move was rejected; the crossing is marked on the map.</p>}
+        {p.crossing && <p className="alert">Edges may not cross or touch. That move was rejected and the plot put back as it was; the problem point is marked on the map.</p>}
         {p.isDemo && hasPlot && (
           <p className="aside">
             Illustrative plot (OSM footprint), not a surveyed lot. Edge I faces Sukhumvit Road and edge K faces Soi Sukhumvit 17, both behind service lanes: which edge is the legal frontage depends on land lines we don't have.
