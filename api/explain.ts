@@ -1,10 +1,11 @@
 /**
- * POST /api/explain: words the engine's facts in plain English through an LLM. GET reports whether
- * a key is configured. The key and provider come from server env vars only. Without a key both
- * methods answer 501 { enabled: false }, so the app never shows the AI option.
+ * POST /api/explain: rewords the app's plain, rule-based explanation in warmer English through an LLM.
+ * The model only rephrases that text; the facts go along for reference. GET reports whether a key is
+ * configured. The key and provider come from server env vars only. Without a key both methods answer
+ * 501 { enabled: false }, so the app never shows the AI option.
  *
  * Self-contained on purpose: no npm packages and no imports from app/ or engine/, because Vercel
- * builds this folder on its own. The browser checks every number in the reply (app/src/explain/ground.ts).
+ * builds this folder on its own. The browser checks the reply (app/src/explain/ground.ts).
  */
 
 export interface ExplainEnv {
@@ -12,42 +13,109 @@ export interface ExplainEnv {
   EXPLAIN_API_KEY?: string
   EXPLAIN_MODEL?: string
   EXPLAIN_BASE_URL?: string
+  /** Comma-separated origins allowed to POST, besides localhost and 127.0.0.1. */
+  EXPLAIN_ALLOWED_ORIGINS?: string
 }
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
-/** The facts object is about 12 KB on the demo plot. Anything far larger is not ours. */
+/** The facts are about 9 KB and the text about 4 KB on the demo plot. Anything far larger is not ours. */
 const MAX_BODY_BYTES = 64 * 1024
-const MAX_TOKENS = 8000
+/** Anthropic's adaptive thinking shares this budget. */
+const ANTHROPIC_MAX_TOKENS = 8000
+/** A rewrite of the demo text is about 1,100 tokens; the rest is room for a little reasoning. */
+const OPENAI_MAX_TOKENS = 2000
+const TEMPERATURE = 0.3
 /** The current Claude Sonnet (claude-api skill, models table). */
 const ANTHROPIC_DEFAULT_MODEL = 'claude-sonnet-5-5'
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
+const GROQ_URL = 'https://api.groq.com/openai/v1'
+const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b'
+const PRODUCTION_ORIGIN = 'https://bangkok-buildable-delta.vercel.app'
 
 export const SYSTEM_PROMPT =
-  'You explain zoning results to a Bangkok property developer. Use ONLY the facts JSON. Never introduce a number that isn\'t in the facts. Cite rule names as given. Plain English, short paragraphs.'
+  'You rewrite a zoning explanation for a Bangkok property developer. You only rephrase the text you are given: you never interpret it, and you never add, drop or change a fact.'
 
 const INSTRUCTIONS = [
-  'Write the explanation under these headings, each on its own line starting with "## ", in this order:',
-  '## What you can build',
-  '## Why this height and shape',
-  '## What would change it',
-  '## What this does not check',
-  'Add "## The designs" last only if the facts list designs, with one paragraph per design: why it passes or fails, and its main trade-off against the others.',
-  'Copy every number exactly as the facts write it in a "text" field, with its unit. Do not round, add, subtract or compare numbers into new ones. Write rule IDs and zone labels exactly as given.',
-  'Where a rule status is UNVERIFIED, say it is unverified.',
+  'Rewrite the explanation below in warmer, clearer English for a property developer.',
+  '- Keep the same sections: the same "## " headings, word for word, in the same order.',
+  '- Keep every number with its unit exactly as written. Keep every rule name and every rule ID (such as B49, M33-4, P1 or A3) exactly as written, and the zone label with its plan year.',
+  '- Do not add claims, numbers, causes, reasons or advice the text does not state. Do not combine numbers into new ones. Where the text gives no reason (for a trade-off, a limit or a verdict), give none.',
+  '- When the text says a rule "costs" an area or a height, that is how much the rule takes away from the envelope. It is not a limit. Keep that meaning.',
+  '- Keep labels such as "unverified", "not modelled" and "not checked".',
+  '- Write plain prose, or bullet points that start with "- ". No other Markdown: no bold, italics, tables or horizontal rules. No field names, code or JSON.',
+  'The facts JSON after the text is for reference only, to check what a number means. Never quote its field names, and add nothing from it.',
 ].join('\n')
 
-type Provider = { kind: 'anthropic'; key: string; model: string; baseUrl: string } | { kind: 'openai-compatible'; key: string; model: string; baseUrl: string }
+export type Provider =
+  | { kind: 'anthropic'; key: string; model: string; baseUrl: string }
+  | { kind: 'openai-compatible'; name: 'openai-compatible' | 'groq'; key: string; model: string; baseUrl: string }
 
 /** Null when the AI path is off: no key, an unknown provider, or an OpenAI-compatible provider without a model or URL. */
 export function readProvider(env: ExplainEnv): Provider | null {
   const key = env.EXPLAIN_API_KEY?.trim()
   if (!key) return null
-  const kind = (env.EXPLAIN_PROVIDER?.trim() || 'anthropic') as Provider['kind']
+  const name = env.EXPLAIN_PROVIDER?.trim() || 'anthropic'
   const model = env.EXPLAIN_MODEL?.trim()
-  if (kind === 'anthropic') return { kind, key, model: model || ANTHROPIC_DEFAULT_MODEL, baseUrl: env.EXPLAIN_BASE_URL?.trim() || ANTHROPIC_URL }
-  if (kind === 'openai-compatible' && model && env.EXPLAIN_BASE_URL?.trim()) return { kind, key, model, baseUrl: env.EXPLAIN_BASE_URL.trim().replace(/\/+$/, '') }
+  const baseUrl = env.EXPLAIN_BASE_URL?.trim().replace(/\/+$/, '')
+  if (name === 'anthropic') return { kind: 'anthropic', key, model: model || ANTHROPIC_DEFAULT_MODEL, baseUrl: baseUrl || ANTHROPIC_URL }
+  if (name === 'groq') return { kind: 'openai-compatible', name, key, model: model || GROQ_DEFAULT_MODEL, baseUrl: baseUrl || GROQ_URL }
+  if (name === 'openai-compatible' && model && baseUrl) return { kind: 'openai-compatible', name, key, model, baseUrl }
   return null
+}
+
+/** Browsers send Origin on every POST. Outside a browser it can be forged, so the limiter is the real defence. */
+export function originAllowed(origin: string | null, env: ExplainEnv): boolean {
+  if (!origin) return false
+  let url: URL
+  try {
+    url = new URL(origin)
+  } catch {
+    return false
+  }
+  if ((url.hostname === 'localhost' || url.hostname === '127.0.0.1') && (url.protocol === 'http:' || url.protocol === 'https:')) return true
+  const allowed = (env.EXPLAIN_ALLOWED_ORIGINS?.trim() || PRODUCTION_ORIGIN).split(',').map((o) => o.trim().replace(/\/+$/, ''))
+  return allowed.includes(url.origin)
+}
+
+export type Verdict = 'ok' | 'ip-limit' | 'daily-limit'
+export interface Limiter {
+  take(ip: string): Verdict
+}
+
+/**
+ * Per-IP sliding window plus a global cap per UTC day. In memory, so it holds per function instance
+ * only: a cold start or a second instance starts from zero. Best effort, not a spend cap.
+ */
+export function createLimiter({ perIp = 10, windowMs = 10 * 60_000, daily = 500 } = {}, now: () => number = Date.now): Limiter {
+  const hits = new Map<string, number[]>()
+  let day = ''
+  let dayCount = 0
+  return {
+    take(ip) {
+      const t = now()
+      const today = new Date(t).toISOString().slice(0, 10)
+      if (today !== day) {
+        day = today
+        dayCount = 0
+      }
+      if (hits.size > 5000) for (const [k, ts] of hits) if (ts[ts.length - 1] <= t - windowMs) hits.delete(k)
+      const recent = (hits.get(ip) ?? []).filter((x) => x > t - windowMs)
+      if (recent.length >= perIp) return 'ip-limit'
+      if (dayCount >= daily) return 'daily-limit'
+      recent.push(t)
+      hits.set(ip, recent)
+      dayCount++
+      return 'ok'
+    },
+  }
+}
+
+export interface ExplainRequest {
+  method: string
+  body: string | null
+  origin: string | null
+  ip: string
 }
 
 export interface Reply {
@@ -55,28 +123,41 @@ export interface Reply {
   body: Record<string, unknown>
 }
 
-export async function handle(method: string, rawBody: string | null, env: ExplainEnv, fetchImpl: Fetch = fetch): Promise<Reply> {
+export async function handle(req: ExplainRequest, env: ExplainEnv, limiter: Limiter, fetchImpl: Fetch = fetch): Promise<Reply> {
   const provider = readProvider(env)
   if (!provider) return { status: 501, body: { enabled: false } }
-  if (method === 'GET') return { status: 200, body: { enabled: true, provider: provider.kind, model: provider.model } }
-  if (method !== 'POST') return { status: 405, body: { error: 'Use GET or POST.' } }
+  const name = provider.kind === 'anthropic' ? provider.kind : provider.name
+  if (req.method === 'GET') return { status: 200, body: { enabled: true, provider: name, model: provider.model } }
+  if (req.method !== 'POST') return { status: 405, body: { error: 'Use GET or POST.' } }
+  if (!originAllowed(req.origin, env)) return { status: 403, body: { error: 'Origin not allowed.' } }
 
-  if (!rawBody || rawBody.length > MAX_BODY_BYTES) return { status: 413, body: { error: 'Body missing or too large.' } }
-  let facts: unknown
+  if (!req.body || req.body.length > MAX_BODY_BYTES) return { status: 413, body: { error: 'Body missing or too large.' } }
+  let parsed: { facts?: unknown; source?: unknown }
   try {
-    facts = (JSON.parse(rawBody) as { facts?: unknown }).facts
+    parsed = JSON.parse(req.body) as typeof parsed
   } catch {
     return { status: 400, body: { error: 'Body is not JSON.' } }
   }
-  if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return { status: 400, body: { error: 'Expected { facts: {...} }.' } }
+  const { facts, source } = parsed ?? {}
+  if (!facts || typeof facts !== 'object' || Array.isArray(facts) || typeof source !== 'string' || !source.trim()) {
+    return { status: 400, body: { error: 'Expected { facts: {...}, source: "..." }.' } }
+  }
 
-  const user = `${INSTRUCTIONS}\n\nFacts JSON:\n${JSON.stringify(facts)}`
+  const verdict = limiter.take(req.ip)
+  if (verdict !== 'ok') return { status: 429, body: { error: verdict === 'ip-limit' ? 'Too many requests from this address. Try again in a few minutes.' : 'The daily AI limit is reached. Try again tomorrow.' } }
+
   try {
-    const text = provider.kind === 'anthropic' ? await callAnthropic(provider, user, fetchImpl) : await callOpenAiCompatible(provider, user, fetchImpl)
+    const text = await rewrite(provider, source, facts, fetchImpl)
     return text ? { status: 200, body: { text, model: provider.model } } : { status: 502, body: { error: 'The model returned no text.' } }
   } catch (e) {
     return { status: 502, body: { error: e instanceof Error ? e.message : String(e) } }
   }
+}
+
+/** One model call: the rule-based text to rephrase, with the facts for reference. */
+export function rewrite(provider: Provider, source: string, facts: object, fetchImpl: Fetch = fetch): Promise<string | null> {
+  const user = `${INSTRUCTIONS}\n\nThe explanation:\n\n${source}\n\nFacts JSON, for reference only:\n${JSON.stringify(facts)}`
+  return provider.kind === 'anthropic' ? callAnthropic(provider, user, fetchImpl) : callOpenAiCompatible(provider, user, fetchImpl)
 }
 
 async function callAnthropic(p: Provider, user: string, fetchImpl: Fetch): Promise<string | null> {
@@ -91,7 +172,7 @@ async function callAnthropic(p: Provider, user: string, fetchImpl: Fetch): Promi
     },
     body: JSON.stringify({
       model: p.model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: ANTHROPIC_MAX_TOKENS,
       system: SYSTEM_PROMPT,
       output_config: { effort: 'medium' },
       fallbacks: 'default',
@@ -106,13 +187,25 @@ async function callAnthropic(p: Provider, user: string, fetchImpl: Fetch): Promi
   return text.trim() || null
 }
 
+/**
+ * Groq's reasoning models think before they answer. Rephrasing needs little of that, and the thinking
+ * shares max_tokens with the answer. gpt-oss takes no `reasoning_format`; qwen can switch reasoning off.
+ */
+function groqReasoning(model: string): Record<string, unknown> {
+  if (model.startsWith('openai/gpt-oss')) return { reasoning_effort: 'low', include_reasoning: false }
+  if (model.startsWith('qwen/')) return { reasoning_effort: 'none' }
+  return {}
+}
+
 async function callOpenAiCompatible(p: Provider, user: string, fetchImpl: Fetch): Promise<string | null> {
   const res = await fetchImpl(`${p.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
     body: JSON.stringify({
       model: p.model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: OPENAI_MAX_TOKENS,
+      temperature: TEMPERATURE,
+      ...(p.kind === 'openai-compatible' && p.name === 'groq' ? groqReasoning(p.model) : {}),
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: user },
@@ -123,14 +216,19 @@ async function callOpenAiCompatible(p: Provider, user: string, fetchImpl: Fetch)
   const msg = (await res.json()) as { choices?: { finish_reason?: string; message?: { content?: string | null } }[] }
   const choice = msg.choices?.[0]
   if (choice?.finish_reason && choice.finish_reason !== 'stop') throw new Error(`Model stopped: ${choice.finish_reason}`)
-  return choice?.message?.content?.trim() || null
+  // Only the answer: never a `reasoning` field, and no <think> block a model may put in the content.
+  return choice?.message?.content?.replace(/^\s*<think>[\s\S]*?<\/think>/, '').trim() || null
 }
 
 /** Vercel's Node runtime passes `process.env`; this file declares the one field it reads. */
 declare const process: { env: ExplainEnv }
 
+const limiter = createLimiter()
+
 const respond = async (request: Request) => {
-  const reply = await handle(request.method, request.method === 'POST' ? await request.text() : null, process.env)
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown'
+  const body = request.method === 'POST' ? await request.text() : null
+  const reply = await handle({ method: request.method, body, origin: request.headers.get('origin'), ip }, process.env, limiter)
   return Response.json(reply.body, { status: reply.status, headers: { 'cache-control': 'no-store' } })
 }
 

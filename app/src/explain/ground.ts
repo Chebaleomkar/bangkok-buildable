@@ -116,3 +116,24 @@ export function ground(reply: string, facts: unknown): GroundResult {
   if (word) ungrounded.push(word[0])
   return ungrounded.length === 0 ? { ok: true, checked: found.length } : { ok: false, checked: found.length, ungrounded }
 }
+
+/** Rule and gap IDs as the app writes them: P1, P3b, PK1, B49, M33-4, M55-50, A1 … D8. */
+const RULE_IDS = /\b(?:M\d+-\d+|PK\d+|P\d+[a-z]?|[A-D]\d+)\b/g
+/** camelCase or snake_case names, JSON keys and braces: the facts' field names leaking into the prose. */
+const IDENTIFIER = /\b[a-z]+(?:[A-Z][a-z0-9]*)+\b|\b[a-z]+_[a-z0-9_]+\b|"[A-Za-z_]\w*"\s*:|[{}]/g
+const HEADING = /^#{1,3}\s+(.+?)\s*$/gm
+
+const headings = (text: string) => [...text.matchAll(HEADING)].map((m) => m[1].replace(/\*\*/g, '').trim().toLowerCase())
+
+/**
+ * A rewrite of the rule-based text may only rephrase it. Returns what it changed beyond wording: a rule
+ * ID the text never names, a field name or JSON, or sections that differ from the text's. Empty is good.
+ */
+export function wordingProblems(reply: string, source: string): string[] {
+  const known = new Set(source.match(RULE_IDS) ?? [])
+  const problems = [...new Set(reply.match(RULE_IDS) ?? [])].filter((id) => !known.has(id)).map((id) => `rule ID ${id} is not in the text`)
+  problems.push(...[...new Set(reply.match(IDENTIFIER) ?? [])].map((x) => `field name or code: ${x}`))
+  const [got, want] = [headings(reply), headings(source)]
+  if (got.join('|') !== want.join('|')) problems.push('the sections differ from the text')
+  return problems
+}
