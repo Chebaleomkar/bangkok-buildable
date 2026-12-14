@@ -162,7 +162,7 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
           <p className="alert">{r.message}</p>
           {r.emptiedBy.length > 0 && (
             <div className="actions">
-              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)}>Switch off {id}</button>)}
+              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)}>Switch off {id}, {RULES[id].label.toLowerCase()}</button>)}
             </div>
           )}
         </>
@@ -191,7 +191,7 @@ function Budget({ r }: { r: Analysed }) {
     <section>
       <h2>Floor area</h2>
       <div className="bars">
-        <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />
+        <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label.toLowerCase()})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
       <p className="verdict">
