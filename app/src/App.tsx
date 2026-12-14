@@ -16,9 +16,11 @@ import type { SunMoment } from './design-ui/sun'
 
 export type Tab = 'rules' | 'designs'
 
-export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'ready'
+export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
 
 export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
+/** Floor heights as the fields hold them: null while a field holds no valid number. */
+export type HeightsDraft = { [K in keyof FloorHeights]: FloorHeights[K] | null }
 
 const NO_SOLIDS: SolidSlab[] = []
 
@@ -35,7 +37,7 @@ export default function App() {
   const [crossing, setCrossing] = useState<Pt | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
   const [enabled, setEnabled] = useState<ReadonlySet<RuleId>>(() => new Set(RULE_IDS))
-  const [heights, setHeights] = useState<FloorHeights | null>(null)
+  const [heights, setHeights] = useState<HeightsDraft | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [costs, setCosts] = useState<Costs | null>(null)
   const [engineError, setEngineError] = useState<string | null>(null)
@@ -86,7 +88,9 @@ export default function App() {
       ? 'no-road'
       : roads.some(([, r]) => !(r.widthM !== null && r.widthM > 0))
         ? 'no-width'
-        : 'ready'
+        : heights && (heights.groundFloorHeightM === null || heights.typicalFloorHeightM === null)
+          ? 'bad-height'
+          : 'ready'
 
   const input = useMemo<EngineInput | null>(() => {
     if (gate !== 'ready' || !ring) return null
@@ -96,7 +100,7 @@ export default function App() {
       zone: zone.zone,
       buildingType,
       enabledRules: [...enabled],
-      assumptions: heights ?? undefined,
+      assumptions: (heights as FloorHeights | null) ?? undefined,
     }
   }, [gate, ring, roads, zone.zone, buildingType, enabled, heights])
 

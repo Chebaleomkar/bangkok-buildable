@@ -21,7 +21,8 @@ type Props = {
 const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
   'no-plot': 'Draw a plot to see what can be built on it.',
   'no-road': 'Mark at least one road edge. The envelope depends on which side faces the road and how wide it is.',
-  'no-width': 'Enter the width of every marked road to see the envelope.',
+  'no-width': 'Enter the right-of-way width of every marked road, within the range shown, to see the envelope.',
+  'bad-height': 'Enter both floor heights within the range shown to see the envelope.',
 }
 
 const m2 = (n: number) => `${fmt(n)} m²`

@@ -3,7 +3,7 @@ import type { DrawMode } from './MapView'
 import type { RoadMark } from './plotModel'
 import type { SiteStatus } from './sites'
 import type { ZoneReading } from './zone'
-import type { FloorHeights, Gate } from './App'
+import type { Gate, HeightsDraft } from './App'
 import { toUtm, type Pt } from './geo'
 import { edgeName } from './theme'
 import { fmt } from './format'
@@ -20,7 +20,7 @@ type Props = {
   gate: Gate
   buildingType: BuildingType
   zone: ZoneReading
-  heights: FloorHeights | null
+  heights: HeightsDraft | null
   defaults: Assumptions | null
   hiddenCount: number
   siteStatus: SiteStatus
@@ -32,7 +32,7 @@ type Props = {
   onToggleRoad(edge: number): void
   onWidth(edge: number, widthM: number | null): void
   onBuildingType(t: BuildingType): void
-  onHeights(h: FloorHeights): void
+  onHeights(h: HeightsDraft): void
 }
 
 const TYPES: { id: BuildingType; label: string }[] = [
@@ -159,11 +159,11 @@ export function Inputs(p: Props) {
         <div className="assumptions">
           <label>
             <span>Ground floor, floor to floor</span>
-            <NumberField value={heights.groundFloorHeightM} min={2.5} max={8} step={0.1} label="Ground floor, floor to floor, metres" onCommit={(v) => v !== null && p.onHeights({ ...heights, groundFloorHeightM: v })} />
+            <NumberField value={heights.groundFloorHeightM} min={2.5} max={8} step={0.1} label="Ground floor, floor to floor, metres" onCommit={(v) => p.onHeights({ ...heights, groundFloorHeightM: v })} />
           </label>
           <label>
             <span>Typical floor, floor to floor</span>
-            <NumberField value={heights.typicalFloorHeightM} min={2.5} max={6} step={0.1} label="Typical floor, floor to floor, metres" onCommit={(v) => v !== null && p.onHeights({ ...heights, typicalFloorHeightM: v })} />
+            <NumberField value={heights.typicalFloorHeightM} min={2.5} max={6} step={0.1} label="Typical floor, floor to floor, metres" onCommit={(v) => p.onHeights({ ...heights, typicalFloorHeightM: v })} />
           </label>
         </div>
         {p.defaults && (
