@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
-import type { Layer, PickingInfo } from '@deck.gl/core'
+import { WebMercatorViewport, type Layer, type PickingInfo } from '@deck.gl/core'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -68,6 +68,10 @@ type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boole
 
 const polygonOf = (f: GeoJSONStoreFeatures): Pt[] | null =>
   f.geometry.type === 'Polygon' ? openRing(f.geometry.coordinates[0] as Pt[]) : null
+
+/** The camera fit keeps the envelope this far inside the map's edges, and never zooms out past FIT_MIN_ZOOM. */
+const FIT_MARGIN_PX = 40
+const FIT_MIN_ZOOM = 14
 
 /** How far along the station line, from the plot, its label sits. */
 const STATION_LABEL_FROM_PLOT_M = 35
@@ -532,16 +536,25 @@ export function MapView(props: Props) {
   }, [buildings, beforeId])
 
   // The first envelope for a new plot can reach well above the plot's framing (QA: 228 m cut off at the top).
-  // Zoom out, never in, until its height spans at most 45% of the map, once the plot's own fit has settled.
+  // Once the plot's own fit has settled, zoom out (never in) until every slab's top ring projects inside the
+  // map with a margin. The projection is deck.gl's, the same camera model the overlay draws with.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !fitPending.current || solids.length === 0) return
     fitPending.current = false
-    const topM = Math.max(...solids.map((s) => s.topZ))
+    const points = solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
     const fit = () => {
-      const pitch = (map.getPitch() * Math.PI) / 180
-      const metresPerPx = (topM * Math.sin(pitch)) / (0.45 * map.getContainer().clientHeight)
-      const zoom = Math.log2((78271.517 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / metresPerPx)
+      const { clientWidth: width, clientHeight: height } = map.getContainer()
+      const c = map.getCenter()
+      const inside = (zoom: number) => {
+        const vp = new WebMercatorViewport({ width, height, longitude: c.lng, latitude: c.lat, zoom, pitch: map.getPitch(), bearing: map.getBearing() })
+        return points.every((p) => {
+          const [x, y] = vp.project(p)
+          return x >= FIT_MARGIN_PX && x <= width - FIT_MARGIN_PX && y >= FIT_MARGIN_PX && y <= height - FIT_MARGIN_PX
+        })
+      }
+      let zoom = map.getZoom()
+      while (!inside(zoom) && zoom > FIT_MIN_ZOOM) zoom -= 0.25
       if (zoom < map.getZoom()) map.easeTo({ zoom, duration: 700 })
     }
     if (map.isMoving()) map.once('moveend', fit)
