@@ -29,7 +29,7 @@ Read the first section first. Those are the gaps that could mislead a client int
 | B4 | Roof equipment | Height is to the top of the highest volume. | Law does not count equipment structures on the roof toward height, so the tool may lose a little. | MR 55 ข้อ ๔๔ (added by MR 68, 2020) |
 | B5 | Small homes | Exemption from the road setback applies only if a home meets floors, height **and** area limits. | The words say "floors or height, and area", so some small homes are shown stricter than the law. No effect on towers. | Bylaw art. 50 |
 | B6 | Zone straddling | If a plot crosses a zone edge, the tool uses the stricter zone for the whole plot. | The law may treat the parts separately. Zone edges are also traced to ±20 m. | RULES §1; plan zone sheets |
-| B7 | Concave plots and the 2:1 plane | Treats each road edge as an infinite line. | Errs strict on concave plots. | Bylaw art. 49 |
+| B7 | Concave plots and the 2:1 plane | **Fixed 14 Dec:** the plane is now measured to the edge segment, not an infinite line. Kept here so the history is clear. | None now. | Bylaw art. 49 |
 
 ## C. Approximated, with a note shown
 
