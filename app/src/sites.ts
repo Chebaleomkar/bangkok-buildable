@@ -10,6 +10,9 @@ export type Building = { id: number; ring: Pt[]; height: number; source: HeightS
 export type Highway = { id: number; path: Pt[]; name: string | null; lanes: number | null; oneway: boolean }
 export type Site = { buildings: Building[]; highways: Highway[] }
 
+/** How far around the plot the context line counts mapped buildings. */
+export const CONTEXT_RADIUS_M = 500
+
 const DRIVABLE = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$/
 
 type Tags = Record<string, string>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { DEFAULT_ASSUMPTIONS, RULES, type Assumptions, type BuildingType } from '@engine'
 import type { DrawMode } from './MapView'
 import type { RoadMark } from './plotModel'
-import type { SiteStatus } from './sites'
+import { CONTEXT_RADIUS_M, type SiteStatus } from './sites'
 import type { ZoneReading } from './zone'
 import type { Gate, HeightsDraft } from './App'
 import { toUtm, type Pt } from './geo'
@@ -28,7 +28,8 @@ type Props = {
   defaults: Assumptions | null
   hiddenCount: number
   siteStatus: SiteStatus
-  buildingCount: number
+  /** Mapped buildings near the plot; null before a plot is drawn. */
+  buildingCount: number | null
   onDraw(): void
   onDemo(): void
   onClear(): void
@@ -195,7 +196,11 @@ export function Inputs(p: Props) {
           </p>
         )}
         <p className="aside">
-          Context: {fmt(p.buildingCount)} OpenStreetMap buildings
+          {p.buildingCount === null
+            ? 'Context: OpenStreetMap buildings around Asok'
+            : p.buildingCount === 0
+              ? `No mapped buildings within ${CONTEXT_RADIUS_M} m of this plot`
+              : `Context: ${fmt(p.buildingCount)} OpenStreetMap buildings within ${CONTEXT_RADIUS_M} m of the plot`}
           {p.siteStatus.state === 'loading' ? ', loading more…' : p.siteStatus.state === 'error' ? `; live update failed (${p.siteStatus.message})` : ''}.
           {p.hiddenCount > 0 && ` Existing buildings on the plot are hidden (${p.hiddenCount}).`}
         </p>

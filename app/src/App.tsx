@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { analyze, RULE_IDS, RULES, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
-import { areaM2, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
+import { areaM2, bboxOf, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
 import { createEngineClient } from './workerClient'
-import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
+import { CONTEXT_RADIUS_M, createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
 import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
@@ -160,6 +160,12 @@ export default function App() {
     const hidden = new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])
     return site.buildings.filter((b) => !hidden.has(b.id))
   }, [site.buildings, hiddenKey])
+  /** Mapped buildings near the plot (a corner within CONTEXT_RADIUS_M of its bounding box), for the context line. */
+  const nearbyCount = useMemo(() => {
+    if (!ring) return null
+    const box = bboxOf(ring, CONTEXT_RADIUS_M)
+    return visibleBuildings.filter((b) => b.ring.some(([x, y]) => x >= box.west && x <= box.east && y >= box.south && y <= box.north)).length
+  }, [ring, visibleBuildings])
 
   const onReject = (candidate: Pt[] | null) => {
     if (!candidate) return
@@ -247,7 +253,7 @@ export default function App() {
           defaults={result && result.status !== 'invalid' ? result.assumptions : null}
           hiddenCount={hiddenCount}
           siteStatus={siteStatus}
-          buildingCount={visibleBuildings.length}
+          buildingCount={nearbyCount}
           onDraw={() => {
             setIsDemo(false)
             handle.current?.startDrawing()
