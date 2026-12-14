@@ -10,9 +10,11 @@ Run this on every production deploy. It takes about 25 minutes by hand. Expected
    - Limited by "Floor area ratio 10 : 1 (P1; also M33-5)".
    - B49 cost 51,597 m² / 92.8 m; M33-4 cost 32,733 m² / 9.6 m.
    - Station: auto, 58 m to Asok, ticked.
-   - Designs: Twin slabs 16,544 m² / 35 floors / 113.3 m; Max floor area 24,918 m² / 25 floors / 81.3 m.
+   - Designs: Tower on podium (slender) 10,022 m² / 30 floors / 97.3 m; Twin slabs 15,442 / 29 / 94.1 m; Courtyard (L-shape) 8,822 / 12 / 39.7 m; Max floor area 24,918 / 25 / 81.3 m.
+   - All four read "Passes the N checks we measure". Every volume is inside the plot and ≥ 6.0 m from the boundary (design PLOT row: 0.00 m, Pass). Σ plate × storeys = card GFA.
    - The camera shows the whole envelope.
 4. Explain this result (demo): the same numbers as step 3; open space 748; ground coverage ≤ 1,744; the not-checked list has no duplicates; sentences are capitalised; no first person.
+3b. Other demo roads: K only at 12 m gives 21 storeys / 68.5 m / 14,708 m², designs 4,360 / 6,733 / 7,995 / 14,708. A only at 12 m gives 52 / 167.7 m / 29,028, designs 8,428 / 9,242 / 8,442 / 24,697. All pass; all inside the plot.
 5. Corner plot, I = 31 and K = 12: 21 storeys, 68.5 m, 14,708 m².
 6. Hand checks:
    - 40×60 plot, 12 m road on a 40 m edge: 2,400.0 m², 38 storeys, 122.9 m, 33,942 m². Storeys 1/20/38 = 1,344/934/127 m². Open space 720/720/403.
@@ -28,7 +30,8 @@ Run this on every production deploy. It takes about 25 minutes by hand. Expected
     - The headline says "No floor-area cap".
     - No ∞, NaN, Infinity or undefined anywhere.
     - Cards say "No cap (FAR rules off)".
-    - Max floor area exceeds 24,918 once the engine fix lands.
+    - Max floor area grows to 49,462 and shows "Fails 2 of the 18 checks" plus the "You switched off P1 and M33-5…" note.
+    - Tower and Courtyard show "Doesn't fit this plot well" (20% / 18% of 50,128) once each. Twin slabs shows "No cap (FAR rules off)".
 11. Inputs:
     - Road width "", abc, −5, 0.1, 1000 and 0 are all refused, and no stale width is kept.
     - Floor heights outside 2.5–8 m (ground) and 2.5–6 m (typical) are refused with a message.
