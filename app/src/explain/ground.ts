@@ -125,13 +125,23 @@ const HEADING = /^#{1,3}\s+(.+?)\s*$/gm
 
 const headings = (text: string) => [...text.matchAll(HEADING)].map((m) => m[1].replace(/\*\*/g, '').trim().toLowerCase())
 
+/** The app is English only, for readers who do not know the rule codes or maths symbols (Omkar, 15 Dec). */
+const UNREADABLE: [RegExp, string][] = [
+  [/[\u0E00-\u0E7F]+/g, 'Thai text'],
+  [/\b(?:P\d|M\d{2}-\d+|B\d{2}|MR ?\d+)\b/g, 'rule code'],
+  [/[≤≥÷×]/g, 'symbol'],
+]
+
 /**
- * A rewrite of the rule-based text may only rephrase it. Returns what it changed beyond wording: a rule
- * ID the text never names, a field name or JSON, or sections that differ from the text's. Empty is good.
+ * A rewrite of the rule-based text may only rephrase it, in plain English. Returns what it did beyond
+ * that: Thai text, a rule code or a maths symbol, a rule ID the text never names, a field name or JSON,
+ * or sections that differ from the text's. Empty is good.
  */
 export function wordingProblems(reply: string, source: string): string[] {
+  const problems = UNREADABLE.flatMap(([re, what]) => [...new Set(reply.match(re) ?? [])].map((x) => `${what}: ${x}`))
   const known = new Set(source.match(RULE_IDS) ?? [])
-  const problems = [...new Set(reply.match(RULE_IDS) ?? [])].filter((id) => !known.has(id)).map((id) => `rule ID ${id} is not in the text`)
+  const coded = new Set(reply.match(UNREADABLE[1][0]) ?? [])
+  problems.push(...[...new Set(reply.match(RULE_IDS) ?? [])].filter((id) => !known.has(id) && !coded.has(id)).map((id) => `rule ID ${id} is not in the text`))
   problems.push(...[...new Set(reply.match(IDENTIFIER) ?? [])].map((x) => `field name or code: ${x}`))
   const [got, want] = [headings(reply), headings(source)]
   if (got.join('|') !== want.join('|')) problems.push('the sections differ from the text')

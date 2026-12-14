@@ -11,12 +11,12 @@ The model only rephrases. The browser sends `{ facts, source }`:
 - `source` is the rule-based explanation (`app/src/explain/ruleBased.ts`) as text, with `## ` headings.
 - `facts` is the engine's facts object (`app/src/explain/facts.ts`), sent for reference.
 
-The prompt asks the model to rewrite `source` in warmer, clearer English. It must keep every number, rule name and rule ID, and keep the same sections. It must add no claims, numbers or causes, and use no field names.
+The prompt asks the model to rewrite `source` in warmer, clearer English. It must keep every number and rule name, and keep the same sections. It must add no claims, numbers or causes, and use no field names. The app is English only, so the reply must also leave out rule codes (such as `B49` or `M33-4`) and Thai text, and spell out the symbols ≤, ≥, ÷ and ×.
 
 The browser checks the reply in `checkReply` (`app/src/explain/llm.ts`) and shows it only if both checks pass:
 
 1. Every number in the reply is one the engine produced (`ground` in `app/src/explain/ground.ts`).
-2. The reply changed only the wording (`wordingProblems` in the same file). Every rule ID in it appears in `source`. It has no camelCase or snake_case names, JSON keys or braces. Its `## ` headings are the same as the source's, in the same order.
+2. The reply changed only the wording, in plain English (`wordingProblems` in the same file). It has no Thai characters, no rule codes matching `P1`, `M33-4`, `B49` or `MR 33`, and none of the symbols ≤, ≥, ÷ and ×. Any other rule ID in it, such as a gap ID like `A2`, appears in `source`. It has no camelCase or snake_case names, JSON keys or braces. Its `## ` headings are the same as the source's, in the same order.
 
 If either check fails, the panel shows the plain text with a note.
 
@@ -72,7 +72,7 @@ To switch the AI path off, delete the key line from `.env` and restart `vercel d
 
 ## Compare models
 
-`app/scripts/explain-groq-eval.mts` calls Groq directly, without the endpoint or its limits. It rewrites four plots with each model and runs every reply through `checkReply`. It prints a table and saves the replies to a JSON file in the OS temp folder. The four plots are the demo plot, edge K at 12 m, a 26 × 80 m plot in ย.10 (2013 plan) on a 6 m road, and the demo plot with both floor-area rules off. It reads `GROQ_API_KEY` from `.env.local` at the repo root, or from the file that `EXPLAIN_ENV_FILE` names. It spaces calls 65 seconds apart for the free tier's limit. Use `--dry` to print the four texts without calling Groq.
+`app/scripts/explain-groq-eval.mts` calls Groq directly, without the endpoint or its limits. It rewrites four plots with each model and runs every reply through `checkReply`. It prints a table and saves the replies to a JSON file in the OS temp folder. `--rescore <file>` re-checks saved replies against the current guard without calling Groq. The four plots are the demo plot, edge K at 12 m, a 26 × 80 m plot in ย.10 (2013 plan) on a 6 m road, and the demo plot with both floor-area rules off. It reads `GROQ_API_KEY` from `.env.local` at the repo root, or from the file that `EXPLAIN_ENV_FILE` names. It spaces calls 65 seconds apart for the free tier's limit. Use `--dry` to print the four texts without calling Groq.
 
 ## Deploying
 

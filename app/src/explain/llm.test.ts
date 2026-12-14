@@ -9,14 +9,14 @@ const facts = demoFacts()
 const allowed = facts.allowed.maxGfaM2!.text
 
 const faithful = `## What you can build
-The plan allows ${allowed} on this ${facts.plot.areaM2.text} plot in ${facts.zone}. The envelope holds ${facts.fits.envelopeAreaM2.text}.
+The plan allows ${allowed} on this ${facts.plot.areaM2.text} plot. The envelope holds ${facts.fits.envelopeAreaM2.text}.
 
 ## Why this height and shape
-- B49 costs at least ${facts.shapers[0].floorAreaM2.text}.
-- M33-4 keeps 6 m from other land.
+- The road height plane costs at least ${facts.shapers[0].floorAreaM2.text}.
+- The high-rise setback keeps 6 m from other land.
 
 ## What this does not check
-The fire road (A1).`
+The fire road.`
 
 describe('the AI reply', () => {
   it('is kept when every number is grounded, and split into the sections', () => {
@@ -24,7 +24,7 @@ describe('the AI reply', () => {
     expect(r.kind).toBe('ready')
     if (r.kind !== 'ready') return
     expect(r.doc.sections.map((s) => s.id)).toEqual(['build', 'why', 'limits'])
-    expect(r.doc.sections[1].paragraphs).toEqual([`B49 costs at least ${facts.shapers[0].floorAreaM2.text}.`, 'M33-4 keeps 6 m from other land.'])
+    expect(r.doc.sections[1].paragraphs).toEqual([`The road height plane costs at least ${facts.shapers[0].floorAreaM2.text}.`, 'The high-rise setback keeps 6 m from other land.'])
   })
 
   it('is withheld when one number is invented, and names it', () => {

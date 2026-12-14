@@ -39,7 +39,8 @@ export const SYSTEM_PROMPT =
 const INSTRUCTIONS = [
   'Rewrite the explanation below in warmer, clearer English for a property developer.',
   '- Keep the same sections: the same "## " headings, word for word, in the same order.',
-  '- Keep every number with its unit exactly as written. Keep every rule name and every rule ID (such as B49, M33-4, P1 or A3) exactly as written, and the zone label with its plan year.',
+  '- Keep every number with its unit exactly as written, and every rule by its plain name.',
+  '- Write English only, for a reader who knows no rule codes and no maths symbols. Leave out rule codes (such as B49, M33-4, P1 or MR 33) and any Thai text. Write "at most", "at least", "divided by" and "by" instead of the symbols ≤, ≥, ÷ and ×.',
   '- Do not add claims, numbers, causes, reasons or advice the text does not state. Do not combine numbers into new ones. Where the text gives no reason (for a trade-off, a limit or a verdict), give none.',
   '- When the text says a rule "costs" an area or a height, that is how much the rule takes away from the envelope. It is not a limit. Keep that meaning.',
   '- Keep labels such as "unverified", "not modelled" and "not checked".',
