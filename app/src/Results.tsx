@@ -25,6 +25,8 @@ const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
   'bad-height': 'Enter both floor heights within the range shown to see the envelope.',
 }
 
+const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unchecked: 'Not checked' } as const
+
 const m2 = (n: number) => `${fmt(n)} m²`
 
 export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
@@ -326,11 +328,13 @@ function Eligibility({ r }: { r: Analysed }) {
     <section>
       <h2>Eligibility</h2>
       <ul className="checks">
-        {r.eligibility.map((e) => {
-          const state = !e.pass ? 'fail' : e.unverifiedAllowed ? 'unverified' : 'pass'
+        {r.eligibility.map((e, i) => {
+          // A part the engine does not check, or a use allowed without a sourced row, is never shown as a pass.
+          const state = !e.pass ? 'fail' : e.notChecked ? 'unchecked' : e.unverifiedAllowed ? 'unverified' : 'pass'
           return (
-            <li key={e.ruleId} className={`check check-${state}`}>
-              <span className="check-mark">{state === 'pass' ? 'Pass' : state === 'fail' ? 'Fail' : 'Unverified'}</span>
+            // A rule can return several lines (P7 has three), so the id alone is not a unique key.
+            <li key={`${e.ruleId}#${i}`} className={`check check-${state}`}>
+              <span className="check-mark">{CHECK_LABEL[state]}</span>
               <span className="rid">{e.ruleId}</span>
               <p>{e.requirement}</p>
               <p className="aside">{e.finding}</p>

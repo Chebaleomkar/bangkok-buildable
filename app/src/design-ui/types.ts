@@ -83,6 +83,8 @@ export interface DesignView {
   notes: readonly string[]
   volumes: readonly ViewVolume[]
   area: AreaView
+  /** The generator's own judgement: false when the typology doesn't suit this plot (too little floor area, say). */
+  fits: boolean
   /** The checker's verdict. The generator's own `fits` flag is not shown as one. */
   pass: boolean
   lines: readonly FindingLine[]

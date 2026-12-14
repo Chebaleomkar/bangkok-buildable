@@ -42,6 +42,8 @@ export default function App() {
   const [costs, setCosts] = useState<Costs | null>(null)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
+  /** null until the user sets it: the engine then gets false, and the road step says so. */
+  const [nearStation, setNearStation] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('rules')
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
@@ -101,8 +103,9 @@ export default function App() {
       buildingType,
       enabledRules: [...enabled],
       assumptions: (heights as FloorHeights | null) ?? undefined,
+      nearStation: nearStation ?? false,
     }
-  }, [gate, ring, roads, zone.zone, buildingType, enabled, heights])
+  }, [gate, ring, roads, zone.zone, buildingType, enabled, heights, nearStation])
 
   useEffect(() => {
     const c = clients.current
@@ -185,7 +188,8 @@ export default function App() {
   const designsState = input ? costs?.designs ?? null : null
   // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
   const designViews = useMemo(
-    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)) : []),
+    // Designs that don't suit the plot go last, so the default pick is one that does.
+    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)).sort((a, b) => Number(b.fits) - Number(a.fits)) : []),
     [designsState],
   )
   const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
@@ -226,6 +230,8 @@ export default function App() {
           onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
           onBuildingType={setBuildingType}
           onHeights={setHeights}
+          nearStation={nearStation}
+          onNearStation={setNearStation}
         />
         <div className="tabs" role="tablist" aria-label="Results">
           <button type="button" role="tab" aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
