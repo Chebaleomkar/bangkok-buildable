@@ -272,42 +272,37 @@
   "designs": [
     {
       "id": "tower-podium",
-      "name": "Tower on podium",
-      "summary": "One slender tower set back where the height limit from the road allows the most height, on a low podium toward the road.",
-      "fits": false,
-      "pass": false,
-      "failed": [
-        {
-          "id": "PLOT",
-          "label": "stays inside the plot"
-        }
-      ],
+      "name": "Tower on podium (slender)",
+      "summary": "One slender tower along the long side of the buildable area, on a low podium. The plot is too narrow for a 600 m² plate.",
+      "fits": true,
+      "pass": true,
+      "failed": [],
       "gfaM2": {
         "id": "design.tower-podium.gfa",
-        "value": 0,
+        "value": 10022,
         "unit": "m²",
-        "text": "0 m²"
+        "text": "10,022 m²"
       },
       "heightM": {
         "id": "design.tower-podium.height",
-        "value": 0,
+        "value": 97.3,
         "unit": "m",
-        "text": "0.0 m"
+        "text": "97.3 m"
       },
       "floors": {
         "id": "design.tower-podium.floors",
-        "value": 0,
+        "value": 30,
         "unit": "storeys",
-        "text": "0 storeys"
+        "text": "30 storeys"
       },
       "farUsed": {
         "id": "design.tower-podium.far",
-        "value": 0,
+        "value": 4.02,
         "unit": "",
-        "text": "FAR 0.00"
+        "text": "FAR 4.02"
       },
-      "yieldText": "0 Condo units",
-      "note": "No tower fits: no storey at or above 23 m has room for a 600 m² rectangular plate inside the setbacks. Nothing is drawn."
+      "yieldText": "137 Condo units",
+      "note": "The plot has no room for a 600 m² plate, so the tower is slender. Its height is held to 10 times its narrow side, a design assumption."
     },
     {
       "id": "twin-slabs",
@@ -318,69 +313,64 @@
       "failed": [],
       "gfaM2": {
         "id": "design.twin-slabs.gfa",
-        "value": 16544,
+        "value": 15442,
         "unit": "m²",
-        "text": "16,544 m²"
+        "text": "15,442 m²"
       },
       "heightM": {
         "id": "design.twin-slabs.height",
-        "value": 113.3,
+        "value": 94.1,
         "unit": "m",
-        "text": "113.3 m"
+        "text": "94.1 m"
       },
       "floors": {
         "id": "design.twin-slabs.floors",
-        "value": 35,
+        "value": 29,
         "unit": "storeys",
-        "text": "35 storeys"
+        "text": "29 storeys"
       },
       "farUsed": {
         "id": "design.twin-slabs.far",
-        "value": 6.64,
+        "value": 6.2,
         "unit": "",
-        "text": "FAR 6.64"
+        "text": "FAR 6.20"
       },
-      "yieldText": "227 Condo units",
-      "note": "Two slabs of 35 storeys, each 25.3 × 9.3 m, end to end along plot edge K."
+      "yieldText": "212 Condo units",
+      "note": "Two slabs of 29 storeys, each 30.3 × 8.8 m, end to end along plot edge K."
     },
     {
       "id": "courtyard",
-      "name": "Courtyard block",
-      "summary": "A perimeter ring of 8 to 12 floors round an open yard that counts as open space.",
-      "fits": false,
-      "pass": false,
-      "failed": [
-        {
-          "id": "PLOT",
-          "label": "stays inside the plot"
-        }
-      ],
+      "name": "Courtyard (L-shape)",
+      "summary": "Wings of 8 to 12 floors on two sides of a yard that is open on the rest and counts as open space. The plot is too narrow for a closed ring.",
+      "fits": true,
+      "pass": true,
+      "failed": [],
       "gfaM2": {
         "id": "design.courtyard.gfa",
-        "value": 0,
+        "value": 8822,
         "unit": "m²",
-        "text": "0 m²"
+        "text": "8,822 m²"
       },
       "heightM": {
         "id": "design.courtyard.height",
-        "value": 0,
+        "value": 39.7,
         "unit": "m",
-        "text": "0.0 m"
+        "text": "39.7 m"
       },
       "floors": {
         "id": "design.courtyard.floors",
-        "value": 0,
+        "value": 12,
         "unit": "storeys",
-        "text": "0 storeys"
+        "text": "12 storeys"
       },
       "farUsed": {
         "id": "design.courtyard.far",
-        "value": 0,
+        "value": 3.54,
         "unit": "",
-        "text": "FAR 0.00"
+        "text": "FAR 3.54"
       },
-      "yieldText": "0 Condo units",
-      "note": "No courtyard block fits: at 8 storeys there is no room for a rectangular ring of 8 m wings round a 6 m yard inside the setbacks. Nothing is drawn."
+      "yieldText": "121 Condo units",
+      "note": "A closed ring does not fit, so the block is an L: a wing 76.6 × 8.8 m with a return wing at one end reaching 7.1 m past it, 12 storeys. The yard between them, 67.8 × 7.1 m, is open on two sides and counts as open space."
     },
     {
       "id": "max-area",
@@ -414,7 +404,7 @@
         "text": "FAR 10.00"
       },
       "yieldText": "342 Condo units",
-      "note": "The whole allowed footprint on each of 25 storeys, stepping back under the B49 plane."
+      "note": "The whole allowed footprint on each of 25 storeys, stepping back under the height limit from the road."
     }
   ]
 }

@@ -69,8 +69,8 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
     return (
       <div className="results">
         <section>
-          <h2>Plot rejected</h2>
-          {result.errors.map((e, i) => <p key={i} className="alert">{e.message}</p>)}
+          <h2>{result.refusal ? 'Zone not modelled' : 'Plot rejected'}</h2>
+          {result.refusal ? <p className="alert">{result.refusal.note}</p> : result.errors.map((e, i) => <p key={i} className="alert">{e.message}</p>)}
         </section>
       </div>
     )

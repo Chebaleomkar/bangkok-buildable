@@ -34,6 +34,7 @@ function toLines(lines: readonly CheckLine[]): FindingLine[] {
       unit: l.unit,
       comparison: l.comparison,
       result: l.result,
+      notChecked: l.notChecked === true,
       status: l.status,
       sourceUrl: l.sourceUrl,
       clause: l.clause,

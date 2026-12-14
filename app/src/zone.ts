@@ -1,7 +1,7 @@
 import { booleanIntersects } from '@turf/boolean-intersects'
 import { booleanWithin } from '@turf/boolean-within'
 import { polygon } from '@turf/helpers'
-import { ZONES, type ZoneId } from '@engine'
+import { ZONES, zoneRefusal, type ZoneId } from '@engine'
 import raw from '../../research/zone.geojson?raw'
 import type { Pt } from './geo'
 
@@ -47,13 +47,13 @@ export function readZone(ring: Pt[] | null): ZoneReading {
   if (home) {
     const z = home.properties.zone
     if (!isModelled(z)) {
-      return { ...base, label: describe(home), sourceUrl: home.properties.source_url[0], blocked: `This plot is in ${z} (2013 plan), which is not modelled. ${MODELLED}, ${NOTHING}` }
+      return { ...base, label: describe(home), sourceUrl: home.properties.source_url[0], blocked: zoneRefusal(z).note }
     }
     return { zone: z, label: describe(home), sourceUrl: home.properties.source_url[0], blocked: null, warning: null }
   }
   const modelled = hits.filter((f) => isModelled(f.properties.zone))
   if (modelled.length === 0) {
-    return { ...base, blocked: `This plot is in ${hits[0].properties.zone} (2013 plan), which is not modelled. ${MODELLED}, ${NOTHING}` }
+    return { ...base, blocked: zoneRefusal(hits[0].properties.zone).note }
   }
   const strictest = modelled.reduce((a, b) => (ZONES[b.properties.zone as ZoneId].far < ZONES[a.properties.zone as ZoneId].far ? b : a))
   const names = [...new Set(hits.map((f) => `${f.properties.zone} (2013 plan)`))]

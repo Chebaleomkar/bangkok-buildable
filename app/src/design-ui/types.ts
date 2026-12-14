@@ -55,6 +55,8 @@ export interface FindingLine {
   unit: string
   comparison: '>=' | '<=' | 'none'
   result: LineResult
+  /** An INFO line for a requirement the checker does not measure (the engine's flag). */
+  notChecked: boolean
   status: RuleStatus
   sourceUrl: string | null
   clause: string | null

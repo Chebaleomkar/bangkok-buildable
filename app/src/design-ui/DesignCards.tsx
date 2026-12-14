@@ -29,10 +29,11 @@ function Elevation({ design, scale }: { design: DesignView; scale: number }) {
   )
 }
 
-/** Parts the checker did not measure (an INFO or NOT_CHECKED line with no measured value): a pass never covers them.
- * INFO lines with a value, such as the high-rise threshold, are classifications, not gaps. */
-const unmeasuredOf = (d: DesignView) =>
-  d.lines.filter((l) => l.result !== 'PASS' && l.result !== 'FAIL' && l.result !== 'N/A' && l.measured === null).map((l) => l.label)
+/** Parts the checker does not measure (the engine's notChecked flag): a pass never covers them. Other INFO lines,
+ * such as the high-rise threshold, are classifications, not gaps. */
+const unmeasuredOf = (d: DesignView) => d.lines.filter((l) => l.notChecked).map((l) => l.label)
+
+const whatIfOf = (d: DesignView) => d.notes.find((n) => n.startsWith('You switched off'))
 
 /** One card per option, stacked, so all options fit the side panel without scrolling sideways. */
 export function DesignCards({ designs, selectedId, onSelect }: Props) {
@@ -73,6 +74,8 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                       ? 'Not placed on this plot'
                       : `${d.pass ? `Passes the ${d.testedCount} checks we measure` : `Fails ${failing} of the ${d.testedCount} checks we measure`}${lists[i].length ? `; ${lists[i].length} not measured` : ''}`}
                   </span>
+                  {/* The engine's what-if note: the user switched off a floor-area cap, so the Fail is expected. */}
+                  {whatIfOf(d) && <span className="dui-whatif">{prose(whatIfOf(d)!)}</span>}
                   {!d.fits && d.notes[0] && <span className="dui-poorfit">{placed ? `Doesn't fit this plot well: ${prose(d.notes[0])}` : prose(d.notes[0])}</span>}
                   {placed && (
                     <span className="dui-figs">

@@ -138,3 +138,4 @@
 .dui-card > .dui-unmeasured { padding: 0 10px 10px 118px; }
 .dui-unmeasured summary { cursor: pointer; }
 .dui-unmeasured ul { margin: 4px 0 0; padding-left: 16px; }
+.dui-whatif { display: block; margin-top: 4px; padding: 4px 8px; border-left: 3px solid var(--dui-accent); background: var(--dui-tint); font-size: 12px; line-height: 1.4; color: var(--dui-ink); white-space: normal; }
