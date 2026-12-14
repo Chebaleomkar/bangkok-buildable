@@ -1,5 +1,6 @@
 // Brief 09: the two rulings of 14 Dec, measured through the checker and the envelope.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import * as engine from '../src';
 import { analyze, check, generateDesigns, ruleCosts, type CheckInput, type EngineInput } from '../src';
 import { box, RECT_40x60, rectangle, ring, slabVolumes } from './fixtures';
@@ -317,5 +318,115 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     const other = { ...base, plot: ring(rectangle(0, 0, 9, 9)) };
     expect(() => generateDesigns(other, analyze(base))).not.toThrow();
     expect(() => generateDesigns({ ...base, roads: [] }, analyze(base))).not.toThrow();
+  });
+});
+
+describe('P7: the parts that are not computed never read as a pass', () => {
+  const hotel: EngineInput = { ...RECT_40x60, zone: 'พ.5', buildingType: 'hotel', hotelRooms: 200 };
+
+  it('analyze marks them NOT_CHECKED and the checker marks them INFO', () => {
+    const r = analyze(hotel);
+    if (r.status !== 'ok') throw new Error(r.status);
+    const p7 = r.eligibility.filter((l) => l.ruleId === 'P7');
+    expect(p7.map((l) => [l.result, l.finding])).toEqual([
+      ['PASS', '40.0 m of frontage on such a road'],
+      ['NOT_CHECKED', 'Connecting roads: not checked'],
+      ['NOT_CHECKED', expect.stringMatching(/^Plot within \d+ m of road: not checked$/)],
+    ]);
+    // No line anywhere says it was not checked and also says PASS.
+    for (const l of r.eligibility) if (/not checked/i.test(l.finding)) expect(l.result).toBe('NOT_CHECKED');
+    const checked = check({ ...hotel, volumes: [box(6, 6, 34, 26, 0, 20)] });
+    if (checked.status !== 'checked') throw new Error('invalid');
+    expect(checked.lines.filter((l) => l.ruleId === 'P7').map((l) => l.result)).toEqual(['PASS', 'INFO', 'INFO']);
+    for (const l of checked.lines) if (/not checked/i.test(l.label)) expect(['INFO', 'N/A'], l.ruleId).toContain(l.result);
+  });
+
+  it('every eligibility result agrees with its pass flag', () => {
+    for (const zone of ['ย.8', 'ย.9', 'ย.10', 'พ.5'] as const) {
+      for (const buildingType of ['condo', 'hotel', 'office', 'commercial'] as const) {
+        const r = analyze({ ...RECT_40x60, zone, buildingType, roads: [{ edgeIndex: 0, rowWidthM: 8 }] });
+        if (r.status === 'invalid') throw new Error('invalid');
+        for (const l of r.eligibility) expect(l.pass, `${zone} ${buildingType} ${l.ruleId}`).toBe(l.result !== 'FAIL');
+      }
+    }
+  });
+
+  it('a condo has no P7 line in any zone, on any road, in analyze or in the checker', () => {
+    for (const zone of ['ย.8', 'ย.9', 'ย.10', 'พ.5'] as const) {
+      for (const rowWidthM of [6, 12, 30]) {
+        const input: EngineInput = { ...RECT_40x60, zone, buildingType: 'condo', roads: [{ edgeIndex: 0, rowWidthM }] };
+        const r = analyze(input);
+        if (r.status === 'invalid') throw new Error('invalid');
+        expect(r.eligibility.filter((l) => l.ruleId === 'P7'), `${zone} ${rowWidthM}`).toEqual([]);
+        const checked = check({ ...input, volumes: [box(6, 6, 34, 26, 0, 20)] });
+        expect(checked.status === 'checked' && checked.lines.some((l) => l.ruleId === 'P7'), `${zone} ${rowWidthM}`).toBe(false);
+      }
+    }
+  });
+});
+
+describe('B49 measures to the road edge, never to the line through it (ruling)', () => {
+  const demo = (JSON.parse(readFileSync(new URL('../../research/demo-plot.geojson', import.meta.url), 'utf8')) as { features: { geometry: { coordinates: [number, number][][] } }[] }).features[0]!.geometry.coordinates[0]!;
+  const okOf = (r: ReturnType<typeof analyze>) => {
+    if (r.status !== 'ok') throw new Error(r.status);
+    return r;
+  };
+  /** Storeys whose top is at most 2 × (road width + the setback already kept) lose nothing to B49. */
+  const uncut = (r: ReturnType<typeof okOf>, rowWidthM: number, setbackM: number) => r.slabs.filter((s) => s.topZ <= 2 * (rowWidthM + setbackM));
+
+  it('QA repro 1: the demo plot with a 12 m road on edge A only keeps its full footprint up to 36 m', () => {
+    // The line through edge A runs across this concave plot. Measured to the line, storeys 1 to 3 came out at 902, 867 and 829 m².
+    const r = okOf(analyze({ plot: demo, roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' }));
+    const ground = r.slabs[0]!.areaM2;
+    expect(ground).toBeGreaterThan(1016);
+    expect(ground).toBeLessThan(1018);
+    // M33-4 already keeps 6 m, so B49 (top ÷ 2 − 12 m) first bites above 36 m: ten storeys, the tenth topping at 33.3 m.
+    const free = uncut(r, 12, 6);
+    expect(free).toHaveLength(10);
+    for (const s of free) {
+      expect(s.areaM2, `storey ${s.storey}`).toBeCloseTo(ground, 6);
+      expect(s.setbacks.flatMap((d) => d.ruleIds), `storey ${s.storey}`).not.toContain('B49');
+    }
+    expect(r.slabs[10]!.areaM2).toBeLessThan(ground);
+    expect(r.slabs[10]!.setbacks.find((d) => d.edgeIndex === 0)).toMatchObject({ distanceM: 36.5 / 2 - 12, ruleIds: ['B49'] });
+  });
+
+  it('QA repro 2: with a 12 m road on every edge the ground floor is the setback footprint, not 306 m²', () => {
+    const roads = demo.slice(0, -1).map((_, edgeIndex) => ({ edgeIndex, rowWidthM: 12 }));
+    const r = okOf(analyze({ plot: demo, roads, zone: 'พ.5', buildingType: 'condo' }));
+    const oneRoad = okOf(analyze({ plot: demo, roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' }));
+    // 6 m from every edge either way (M33-4), so the two ground floors are the same shape.
+    expect(r.slabs[0]!.areaM2).toBeCloseTo(oneRoad.slabs[0]!.areaM2, 6);
+    for (const s of uncut(r, 12, 6)) expect(s.areaM2, `storey ${s.storey}`).toBeCloseTo(r.slabs[0]!.areaM2, 6);
+    // At 36.5 m every edge keeps 6.25 m. QA's independent model (nearest road segment, 0.5 m grid) gives 967 m².
+    expect(Math.abs(r.slabs[10]!.areaM2 - 967)).toBeLessThan(10);
+  });
+
+  // An L: the road is the inner edge (40,20) → (20,20). The arm x < 20, y > 20 lies behind the line through it.
+  const L: EngineInput = { plot: ring([[0, 0], [40, 0], [40, 20], [20, 20], [20, 60], [0, 60]]), roads: [{ edgeIndex: 2, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' };
+
+  it('a volume behind the line through the road edge is measured to the edge', () => {
+    // Nearest point of the road edge to the box (5..15, 40..55) is its end (20,20): √(5² + 20²) = 20.62 m. Allowed 2 × (20.62 + 12) = 65.23 m.
+    const line = (topZ: number) => {
+      const c = check({ ...L, volumes: [box(5, 40, 15, 55, 0, topZ)] });
+      if (c.status !== 'checked') throw new Error('invalid');
+      return c.lines.find((l) => l.ruleId === 'B49')!;
+    };
+    expect(line(30)).toMatchObject({ result: 'PASS', required: expect.closeTo(2 * (Math.hypot(5, 20) + 12), 6), measured: 30 });
+    expect(line(65)).toMatchObject({ result: 'PASS' });
+    expect(line(66)).toMatchObject({ result: 'FAIL', required: expect.closeTo(65.231, 2) });
+  });
+
+  it('the envelope of the L keeps the arm behind the line, and passes the checker on B49 at every storey', () => {
+    const r = okOf(analyze(L));
+    expect(uncut(r, 12, 6).length).toBeGreaterThanOrEqual(10);
+    for (const s of uncut(r, 12, 6)) expect(s.areaM2).toBeCloseTo(r.slabs[0]!.areaM2, 6);
+    const c = check({ ...L, volumes: slabVolumes(r.slabs) });
+    if (c.status !== 'checked') throw new Error('invalid');
+    expect(c.lines.find((l) => l.ruleId === 'B49')).toMatchObject({ result: 'PASS' });
+    // A storey pushed up by one more floor height at the top fails: the checker is not simply lenient.
+    const top = r.slabs[r.slabs.length - 1]!;
+    const raised = check({ ...L, volumes: [...slabVolumes(r.slabs), ...slabVolumes([{ ...top, baseZ: top.topZ, topZ: top.topZ + 3.2 }])] });
+    expect(raised.status === 'checked' && raised.lines.find((l) => l.ruleId === 'B49')!.result).toBe('FAIL');
   });
 });

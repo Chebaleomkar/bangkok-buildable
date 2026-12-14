@@ -30,8 +30,10 @@ export interface Design {
   summary: string;
   /**
    * The generator's own claim that the typology was placed inside the envelope at or above its
-   * minimum size. False means it does not fit: `volumes` is empty, `notes` says why, and the check
+   * minimum size. False with no volumes means it does not fit: `notes` says why, and the check
    * holds one failing 'PLOT' line labelled "does not fit" so the design never reads as a pass.
+   * False with volumes means a poor fit: it holds under a quarter of what the plot can hold, and
+   * `notes[0]` starts "Doesn't fit this plot well:". Its check is the real one.
    * Whether a placed design passes is `check.summary.pass`, never this flag.
    */
   fits: boolean;
@@ -52,6 +54,10 @@ export interface DesignOptions {
 }
 
 /** The lines that measure geometry: containment, setbacks, the height plane and spacing between buildings. */
+/** Ruling: a typology that holds less than this share of what the plot can hold is marked as a poor fit. Not law. */
+const POOR_FIT_SHARE = 0.25;
+const fmt0 = (x: number) => Math.round(x).toLocaleString('en-US');
+
 export const GEOMETRIC_CHECK_IDS: readonly (RuleId | 'PLOT')[] = ['PLOT', 'B49', 'B50', 'M55-41', 'B51', 'M55-50', 'B54', 'B55', 'M33-4', 'M33-3', 'M55-48'];
 
 const typology = (key: keyof typeof TYPOLOGY_ASSUMPTIONS, label: string, unit: string): AssumptionValue => ({ key, label, value: TYPOLOGY_ASSUMPTIONS[key], unit, kind: 'ASSUMPTION', source: 'Design assumption. Not law.', range: null });
@@ -95,6 +101,9 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Modelling assumption. Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
   const storeyTop = (n: number) => a.groundFloorHeightM + (n - 1) * a.typicalFloorHeightM;
 
+  // What the plot can hold: the floor area cap, or the whole envelope where that is less.
+  const capacityM2 = Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2, analysis.status === 'ok' ? analysis.slabs.reduce((sum, s) => sum + s.areaM2, 0) : 0);
+
   const build = (id: DesignId, massing: Massing): Design | null => {
     const volumes = massing.parts.map((part): DesignVolume => ({
       polygon: part.ring.map((p) => plot.frame.toLonLat(p)),
@@ -121,8 +130,14 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
       result.summary.pass = false;
       result.summary.failedRuleIds = ['PLOT'];
     }
+    // A typology that holds little of what the plot can hold is shown, and marked as a poor fit.
+    const gfaM2 = result.summary.gfaM2;
+    const poorFit = id !== 'max-area' && reason === null && massing.fits && gfaM2 < POOR_FIT_SHARE * capacityM2
+      ? `Doesn't fit this plot well: it holds ${fmt0(gfaM2)} m², ${fmt0((gfaM2 / capacityM2) * 100)}% of the ${fmt0(capacityM2)} m² this plot can hold. ${massing.notes[0] ?? ''}`.trim()
+      : null;
+    const notes = rejected ? [rejected, ...massing.notes] : poorFit ? [poorFit, ...massing.notes.slice(1)] : massing.notes;
     return {
-      id, ...TITLES[id], fits: massing.fits && reason === null, notes: rejected ? [rejected, ...massing.notes] : massing.notes, parameters: massing.parameters, volumes: reason === null ? volumes : [],
+      id, ...TITLES[id], fits: massing.fits && reason === null && poorFit === null, notes, parameters: massing.parameters, volumes: reason === null ? volumes : [],
       check: { lines: result.lines, summary: result.summary },
       areaStatement: areaStatement({ summary: result.summary, budgets: analysis.budgets, zone: analysis.zone, buildingType: input.buildingType, market: market.inputs, assumptions: [...market.assumptions, minWidth], hotelRooms: input.hotelRooms }),
     };

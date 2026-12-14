@@ -3,7 +3,7 @@
 import type { Plot } from '../plot';
 import { RULES } from '../rules';
 import type { Assumptions, RuleId, Vec2 } from '../types';
-import { b49LineDistance, b51Triangles, edgeDemands, heightClass, type BuildingClass, type EdgeDemand, type HeightClass } from './distances';
+import { b49Distance, b51Triangles, edgeDemands, heightClass, type BuildingClass, type EdgeDemand, type HeightClass } from './distances';
 import { createFootprintCutter, type FootprintCutter, type Region } from './footprint';
 
 export interface LocalSlab {
@@ -69,29 +69,26 @@ function heightBands(plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, b
 function stack(cutter: FootprintCutter, plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, band: HeightBand): LocalEnvelope {
   const roadEdges = enabled.has('B49') ? plot.edges.filter((e) => e.kind === 'road') : [];
   const halfWidth = Math.max(0, a.minUsableWidthM / 2 - FIT_SLACK_M);
-  const distances = band.demands.map((d) => d.distanceM);
-  const coreDistances = distances.map((d) => d + halfWidth);
   const slabs: LocalSlab[] = [];
 
   for (let index = 1; index <= band.toStoreys; index++) {
     const topZ = storeyTop(index, a);
-    const lines = roadEdges.map((edge) => ({ edge, inside: b49LineDistance(edge, topZ)! }));
-    const region = cutter.cutHalfPlanes(cutter.setback(distances), lines);
-    if (region.areaM2 < a.minUsableAreaM2) return { slabs, stoppedBy: 'no-usable-floor' };
-    // A circle of the minimum width fits exactly when the same cut, pushed in by its radius, leaves something.
-    const core = cutter.cutHalfPlanes(cutter.setback(coreDistances), lines.map((l) => ({ edge: l.edge, inside: l.inside + halfWidth })));
-    if (core.areaM2 <= 0) return { slabs, stoppedBy: 'no-usable-floor' };
-
     const demands = band.demands.map((d) => ({ ...d, ruleIds: [...d.ruleIds] }));
-    for (const line of lines) {
-      const demand = demands.find((d) => d.edgeIndex === line.edge.index)!;
-      if (line.inside > demand.distanceM + 1e-9) {
-        demand.distanceM = line.inside;
+    for (const edge of roadEdges) {
+      const demand = demands.find((d) => d.edgeIndex === edge.index)!;
+      const b49 = b49Distance(edge, topZ)!;
+      if (b49 > demand.distanceM + 1e-9) {
+        demand.distanceM = b49;
         demand.ruleIds = ['B49'];
-      } else if (line.inside > 0 && Math.abs(line.inside - demand.distanceM) <= 1e-9) {
+      } else if (b49 > 0 && Math.abs(b49 - demand.distanceM) <= 1e-9) {
         demand.ruleIds.push('B49');
       }
     }
+    const distances = demands.map((d) => d.distanceM);
+    const region = cutter.setback(distances);
+    if (region.areaM2 < a.minUsableAreaM2) return { slabs, stoppedBy: 'no-usable-floor' };
+    // A circle of the minimum width fits exactly when the same setbacks, pushed in by its radius, leave something.
+    if (cutter.setback(distances.map((d) => d + halfWidth)).areaM2 <= 0) return { slabs, stoppedBy: 'no-usable-floor' };
     slabs.push({ storey: index, baseZ: index === 1 ? 0 : storeyTop(index - 1, a), topZ, heightClass: heightClass(topZ), region, demands });
   }
   return { slabs, stoppedBy: band.ceiling };

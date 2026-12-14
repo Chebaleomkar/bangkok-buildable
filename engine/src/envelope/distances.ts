@@ -89,13 +89,14 @@ export function edgeDemands(plot: Plot, building: Building, enabled: ReadonlySet
 }
 
 /**
- * B49 for one road edge: a storey with top z must keep this far inside the line through the edge.
+ * B49 for one road edge: a storey with top z must keep this far from the road edge.
  * Height ≤ 2 × (distance to the far side of the road) and the far side is one road width out.
- * The road is the infinite line through the edge, so this is a half-plane, not a segment buffer.
+ * The distance is measured to the edge itself, as for every other setback, so the forbidden
+ * zone is the round-capped buffer of the edge and never reaches behind it on a concave plot.
  */
-export function b49LineDistance(edge: PlotEdge, topZ: number): number | null {
+export function b49Distance(edge: PlotEdge, topZ: number): number | null {
   if (edge.rowWidthM === null) return null;
-  return topZ / RULES.B49.params.heightPerDistance - edge.rowWidthM;
+  return Math.max(0, topZ / RULES.B49.params.heightPerDistance - edge.rowWidthM);
 }
 
 /**

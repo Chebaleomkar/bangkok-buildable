@@ -38,17 +38,6 @@ function segmentBuffer(edge: PlotEdge, d: number, segmentsAtA: number, segmentsA
   return ring;
 }
 
-/** Every point less than `inside` metres inside the line through the edge, out to `reach` metres. */
-function halfPlane(edge: PlotEdge, inside: number, reach: number): Vec2[] {
-  const { a, b } = edge;
-  const ux = (b[0] - a[0]) / edge.lengthM;
-  const uy = (b[1] - a[1]) / edge.lengthM;
-  const nx = -uy;
-  const ny = ux;
-  const at = (along: number, across: number): Vec2 => [a[0] + ux * along + nx * across, a[1] + uy * along + ny * across];
-  return [at(-reach, -reach), at(edge.lengthM + reach, -reach), at(edge.lengthM + reach, inside), at(-reach, inside)];
-}
-
 export interface Region {
   /** Outer rings and holes in local metres. Holes are clockwise. */
   rings: Vec2[][];
@@ -71,8 +60,6 @@ export function clipRegion(region: Region, polygon: readonly Vec2[]): Region {
 export interface FootprintCutter {
   /** Plot minus the buffer of every edge at its distance, minus any fixed shapes. */
   setback(distances: readonly number[]): Region;
-  /** Region minus the half-planes of the given edges. */
-  cutHalfPlanes(region: Region, cuts: readonly { edge: PlotEdge; inside: number }[]): Region;
 }
 
 export function createFootprintCutter(plot: Plot, fixedShapes: readonly Vec2[][]): FootprintCutter {
@@ -84,9 +71,6 @@ export function createFootprintCutter(plot: Plot, fixedShapes: readonly Vec2[][]
     const turn = (edge.b[0] - edge.a[0]) * (next.b[1] - next.a[1]) - (edge.b[1] - edge.a[1]) * (next.b[0] - next.a[0]);
     return turn < 0 ? CAP_SEGMENTS_REFLEX : CAP_SEGMENTS_CONVEX;
   });
-  const reach = 4 * plot.ring.reduce((m, p) => Math.max(m, Math.hypot(p[0], p[1])), 1) + 100;
-  // The lowest point of the plot above each edge line: a half-plane below it removes nothing.
-  const lowestInside = new Map<PlotEdge, number>();
   const cache = new Map<string, Region>();
 
   return {
@@ -104,21 +88,6 @@ export function createFootprintCutter(plot: Plot, fixedShapes: readonly Vec2[][]
         cache.set(key, region);
       }
       return region;
-    },
-    cutHalfPlanes(region, cuts) {
-      const clips: Paths64 = [];
-      for (const { edge, inside } of cuts) {
-        let lowest = lowestInside.get(edge);
-        if (lowest === undefined) {
-          const nx = -(edge.b[1] - edge.a[1]) / edge.lengthM;
-          const ny = (edge.b[0] - edge.a[0]) / edge.lengthM;
-          lowest = Math.min(...plot.ring.map((p) => (p[0] - edge.a[0]) * nx + (p[1] - edge.a[1]) * ny));
-          lowestInside.set(edge, lowest);
-        }
-        if (inside > lowest) clips.push(toPath(halfPlane(edge, inside, reach)));
-      }
-      if (clips.length === 0 || region.rings.length === 0) return region;
-      return toRegion(difference(region.rings.map(toPath), clips, FillRule.NonZero));
     },
   };
 }

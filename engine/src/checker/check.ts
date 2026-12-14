@@ -421,14 +421,15 @@ export function check(input: CheckInput): CheckResult {
   lines.push(worstLine('B55', RULES.B55.label, b55, '>=', 'No volumes.'));
   lines.push(worstLine('M33-4', RULES['M33-4'].label, m334, '>=', `No building reaches ${m331.highRiseFromM} m and the project is not extra-large.`));
 
-  // B49: height against twice the distance to the far side of each road, the road taken as an infinite line.
+  // B49: height against twice the distance to the far side of each road. The distance is to the
+  // road edge itself (the segment), never to the line through it, so it is never negative.
   const b49 = new Worst();
   const slope = RULES.B49.params.heightPerDistance;
   for (const s of solids) {
     const probes = [...sampleRingEdges(s.ring, EDGE_SAMPLE_STEP_M), ...sampleRingInterior(s.ring, INTERIOR_SAMPLES_PER_SIDE)];
     for (const e of roadEdges) {
       for (const q of probes) {
-        const allowed = slope * Math.max(0, leftDistance(q, e.a, e.b) + e.rowWidthM!);
+        const allowed = slope * (pointSegmentDistance(q, e.a, e.b) + e.rowWidthM!);
         b49.offer(allowed - s.topZ, { required: allowed, measured: s.topZ, where: `volume ${s.index} against the road on edge ${e.index} (${e.rowWidthM} m wide)`, locate: () => ({ kind: 'point', lonLat: lonLat([q]), z: s.topZ, volumeIndex: [s.index], edgeIndex: e.index }) });
       }
     }

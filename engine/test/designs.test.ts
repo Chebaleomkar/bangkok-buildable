@@ -12,7 +12,11 @@ function expectSound(designs: Design[], label: string) {
   expect(designs.map((d) => d.id), label).toEqual(['tower-podium', 'twin-slabs', 'courtyard', 'max-area']);
   for (const d of designs) {
     // A design is either placed, or it has no volumes and says it does not fit. Nothing is ever drawn outside the plot.
-    if (!d.fits) {
+    if (!d.fits && d.volumes.length > 0) {
+      // A poor fit is shown with its real check and says so first.
+      expect(d.notes[0], `${label} ${d.id}`).toMatch(/^Doesn't fit this plot well: it holds [\d,]+ m², \d+% of the [\d,]+ m² this plot can hold\./);
+      expect(d.id).not.toBe('max-area');
+    } else if (!d.fits) {
       expect(d.volumes, `${label} ${d.id}: not fitting, so nothing is drawn`).toEqual([]);
       expect(d.check.summary, `${label} ${d.id}: an empty design must not read as a pass`).toMatchObject({ pass: false, failedRuleIds: ['PLOT'] });
       expect(d.check.lines[0]!.label).toMatch(/does not fit on this plot|could not be checked/);
@@ -24,7 +28,7 @@ function expectSound(designs: Design[], label: string) {
       expect(v.topZ).toBeGreaterThan(v.baseZ);
       expect(Number.isInteger(v.floors) && v.floors >= 1).toBe(true);
     }
-    expect(geometricFails(d), `${label} ${d.id}: marked as fitting`).toEqual([]);
+    expect(geometricFails(d), `${label} ${d.id}: placed`).toEqual([]);
     // Volumes that share a level must not overlap in plan: their areas add up to the area they cover together.
     const ground = d.volumes.filter((v) => v.baseZ === 0);
     expect(ground.reduce((s, v) => s + v.footprintM2, 0), `${label} ${d.id}: overlap at ground`).toBeCloseTo(d.check.summary.groundCoverageM2, 1);
@@ -119,10 +123,15 @@ describe('2. concave plots', () => {
   // The plot reviewers load first: 13 corners, concave, about 87 × 28 m, skew to its short road edge.
   // Inside M33-4's 6 m the footprint is 9 to 15 m wide. A 600 m² plate no longer than twice its
   // width needs 17.3 m, and a ring of 8 m wings round a 6 m yard needs 22 m, so neither fits.
-  for (const [name, edgeIndex, rowWidthM] of [['edge I (Sukhumvit) at 31 m', 8, 31], ['edge K at 12 m', 10, 12]] as const) {
+  const demoRoads = [
+    ['edge I (Sukhumvit) at 31 m only', [{ edgeIndex: 8, rowWidthM: 31 }]],
+    ['edge K at 12 m only', [{ edgeIndex: 10, rowWidthM: 12 }]],
+    ['edge I at 31 m and edge K at 12 m', [{ edgeIndex: 8, rowWidthM: 31 }, { edgeIndex: 10, rowWidthM: 12 }]],
+  ] as const;
+  for (const [name, roads] of demoRoads) {
     it(`the demo plot with the road on ${name}: nothing outside the plot, no setback FAIL, and what does not fit says so`, () => {
       const geo = JSON.parse(readFileSync(new URL('../../research/demo-plot.geojson', import.meta.url), 'utf8')) as { features: { geometry: { type: string; coordinates: LonLat[][] } }[] };
-      const input: EngineInput = { plot: geo.features[0]!.geometry.coordinates[0]!, roads: [{ edgeIndex, rowWidthM }], zone: 'พ.5', buildingType: 'condo' };
+      const input: EngineInput = { plot: geo.features[0]!.geometry.coordinates[0]!, roads: [...roads], zone: 'พ.5', buildingType: 'condo' };
       const designs = designsFor(input);
       expectSound(designs, name);
       const d = byId(designs);
@@ -132,6 +141,8 @@ describe('2. concave plots', () => {
       // Two slabs end to end along the 87 m side, which no frame aligned to the short road edge can hold.
       expect(d['twin-slabs']).toMatchObject({ fits: true, check: { summary: { pass: true, buildingCount: 2 } } });
       expect(d['twin-slabs'].check.summary.gfaM2).toBeGreaterThan(6000);
+      // Every volume of every design lies inside the envelope storey by storey: the checker's setback lines all pass.
+      for (const design of designs) expect(geometricFails(design), design.id).toEqual(design.volumes.length === 0 ? ['PLOT'] : []);
       expect(d['max-area'].check.summary.pass).toBe(true);
       expect(d['max-area'].check.summary.gfaM2).toBeGreaterThanOrEqual(d['twin-slabs'].check.summary.gfaM2);
     });
@@ -291,5 +302,41 @@ describe('6. performance', () => {
     console.log(`generateDesigns, 12 vertices: median ${wide.toFixed(1)} ms with 60 m roads, ${narrow.toFixed(1)} ms with 18 m roads`);
     expect(wide).toBeLessThan(150);
     expect(narrow).toBeLessThan(150);
+  });
+});
+
+describe('a typology that holds under a quarter of what the plot can hold is marked as a poor fit (ruling)', () => {
+  it('is shown with its volumes and its real check, fits false, and the note says how little it holds', () => {
+    let seed = 99;
+    const random = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const zones = Object.keys(ZONES) as (keyof typeof ZONES)[];
+    let poor = 0;
+    for (let n = 0; n < 60; n++) {
+      const vertices = 4 + Math.floor(random() * 9);
+      const scale = 20 + random() * 70;
+      const points: XY[] = Array.from({ length: vertices }, (_, i) => {
+        const angle = ((i + random() * 0.6) / vertices) * 2 * Math.PI;
+        const radius = scale * (0.45 + random() * 0.55);
+        return [radius * Math.cos(angle), radius * Math.sin(angle)] as const;
+      });
+      const input: EngineInput = { plot: points.map(toLonLat), roads: [{ edgeIndex: 0, rowWidthM: 6 + Math.floor(random() * 30) }], zone: zones[Math.floor(random() * zones.length)]!, buildingType: 'condo' };
+      const analysis = analyze(input);
+      if (analysis.status !== 'ok') continue;
+      const capacity = Math.min(analysis.budgets.maxGfaM2, analysis.slabs.reduce((sum, s) => sum + s.areaM2, 0));
+      for (const d of generateDesigns(input, analysis).slice(0, 3)) {
+        if (d.volumes.length === 0) continue;
+        const share = d.check.summary.gfaM2 / capacity;
+        expect(d.fits, `case ${n} ${d.id} holds ${(share * 100).toFixed(1)}%`).toBe(share >= 0.25);
+        if (!d.fits) {
+          poor++;
+          expect(d.notes[0]).toContain("Doesn't fit this plot well:");
+          expect(d.notes[0]).toContain(`${Math.round(share * 100)}% of the ${Math.round(capacity).toLocaleString('en-US')} m²`);
+        }
+      }
+    }
+    expect(poor).toBeGreaterThan(0);
   });
 });

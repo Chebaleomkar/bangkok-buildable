@@ -153,7 +153,7 @@ describe('P7: the road behind use conditions 1 to 3', () => {
     expect(checked(check({ ...RECT_40x60, zone: 'พ.5', volumes: [box(6, 6, 34, 26, 0, 33.3)] })).lines.some((l) => l.ruleId === 'P7')).toBe(false);
     const r = ok(analyze({ ...RECT_40x60, zone: 'พ.5', buildingType: 'hotel', hotelRooms: 200 }));
     const lines = r.eligibility.filter((l) => l.ruleId === 'P7');
-    expect(lines.map((l) => [l.pass, l.notChecked ?? false])).toEqual([[true, false], [true, true], [true, true]]);
+    expect(lines.map((l) => l.result)).toEqual(['PASS', 'NOT_CHECKED', 'NOT_CHECKED']);
   });
 });
 
