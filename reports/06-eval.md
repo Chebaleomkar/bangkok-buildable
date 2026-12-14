@@ -2,7 +2,9 @@
 
 ## Status
 
-Done. 94 of 97 checks pass (96.9%) over 19 runs on 8 cases. One disagreement is an engine gap against RULES.md: B50's small-residential exemption is not applied, so the checker fails a building that RULES.md exempts. It produces two of the failed rows. The third failed row is an eval tolerance problem. A 0.09 m² arc-discretisation error per storey adds up across 25 storeys. Every other number, including every footprint, height, GFA, open-space budget and categorical result, matches the hand derivation to 4 decimals.
+Done. Of the 97 checks pre-registered in the expected-values commit, 94 pass (96.9%), over 19 runs on 8 cases. With the one post-hoc check (8b) added after the first run, 94 of 98 pass (95.9%).
+
+There are two disagreements. The first is a known deviation of the engine from RULES.md: B50's small-residential exemption is not encoded, so the checker fails buildings RULES.md exempts. Reports/03-engine.md records this as a deliberate decision. It produces three failed rows (8 twice, 8b once). The second is an eval tolerance error. A 0.09 m² arc-discretisation difference per storey adds up across the storeys that keep the arc. Every other number, including every footprint, height, GFA, open-space budget and categorical result, matches the hand derivation to 4 decimals.
 
 - Branch `eval`. Expected values were committed in `355036e815731be678d834082d5a0a9629d9cb2d` before the engine was run or any implementation file was read.
 - The engine under test is the `engine/` tree at `b9ab1de`, which is also the engine on `origin/main` at `a0f0695` (merged before the final run).
@@ -128,33 +130,42 @@ Modelling choices I pinned before running (none of them are law):
 | 8 | B52(6) + B53 result | PASS | PASS |  |  | PASS |
 | 8 | M33-2 not failed | not-FAIL | not-FAIL |  |  | PASS |
 | 8 | overall pass | true | false |  |  | FAIL |
+| 8b | B50 not failed (exempt under both readings) | not-FAIL | FAIL |  |  | FAIL |
 
-94/97 checks pass (96.9%)
+94/98 checks pass (95.9%)
 
 `abs` and `rel` are the absolute and relative error. The tolerances are 0.5 m² for areas, 0.05 m for distances and heights, 0.001 for FAR, exact for storey numbers and categories.
 
 ## Disagreements and verdicts
 
-### 1. Case 8: B50 exemption not applied (engine gap against RULES.md; 2 rows)
+### 1. Cases 8 and 8b: B50 exemption not encoded (known engine deviation from RULES.md; 3 rows)
 
-Case 8 is a 20 × 30 m plot on an 8 m road in ย.10 (2013 plan). The building is a condo of 3 floors, 10.9 m and 966 m², placed 1.5 m from the road line. RULES.md B50 reads: "Exempt: residential buildings ≤ 3 floors or ≤ 10 m **and** ≤ 1,000 m²." This building is residential, has 3 floors and is 966 m², so B50 does not apply. The checker reports `B50 FAIL required 2 measured 1.5`, using the < 10 m band (6 m from the centre line), and `summary.pass` is false. Every other line passes.
+Case 8 is a 20 × 30 m plot on an 8 m road in ย.10 (2013 plan). The building is a condo of 3 floors, 10.9 m and 966 m², placed 1.5 m from the road line. RULES.md B50 reads: "Exempt: residential buildings ≤ 3 floors or ≤ 10 m **and** ≤ 1,000 m²." The checker reports `B50 FAIL required 2 measured 1.5`, using the < 10 m band (6 m from the centre line), and `summary.pass` is false. Every other line passes.
 
-Verdict: the engine is wrong against RULES.md. The omission is deliberate and documented. `engine/src/rules.ts:91` statusNote says "The exemption for small residential buildings is not applied." The error is conservative, because it never lets an illegal building pass, but it fails a legal small condo. There is one real ambiguity. RULES.md quotes no Thai text for the exemption, so whether "residential" covers อาคารอยู่อาศัยรวม (condo) is not settled by a primary source. The routing question for the orchestrator: apply the exemption, or keep it off and make the checker line say "exemption not modelled" rather than FAIL.
+Case 8's building is exempt only through the "≤ 3 floors" limb, because it is 10.9 m. RULES.md B54 resolves a floors-or-metres "or" the stricter way, and under that reading case 8 is not exempt and the engine is right. So I added case 8b after the first run, labelled POST-HOC in `expected.mjs`. It uses the same footprint at 9.6 m with 3 floors, which is exempt under either reading. The engine still reports B50 FAIL (required 2, measured 1.5). That settles it: the engine does not apply the exemption at all.
 
-Minimal repro, in local metres from the origin above:
+Verdict: engine bug against RULES.md, and a known one. Reports/03-engine.md lines 163 and 190 record "The exemption for small residential buildings is not applied" as a deliberate stricter choice. Its reason is that "the three building types here are all in the list of buildings B50 covers", but the exemption is about small residential buildings, which a condo is. `engine/src/rules.ts:91` carries the same note as a statusNote. The error is conservative, because it never passes an illegal building, but it fails a legal small condo. One ambiguity remains. RULES.md quotes no Thai text for the exemption, so whether "residential" covers อาคารอยู่อาศัยรวม (condo) is not settled by a primary source.
+
+Minimal repro (case 8b; lon/lat are the UTM 47N metres above, inverse-projected):
 
 ```js
-check({ plot: ring([[0,0],[20,0],[20,30],[0,30]]), roads: [{ edgeIndex: 0, rowWidthM: 8 }],
-  zone: 'ย.10', buildingType: 'condo',
-  volumes: [{ polygon: ring([[3,1.5],[17,1.5],[17,24.5],[3,24.5]]), baseZ: 0, topZ: 10.9, floors: 3 }] })
-// B50 FAIL (required 2, measured 1.5). RULES.md B50 exempts it: residential, 3 floors, 966 m2.
+check({
+  plot: [[100.525959456,13.726496684],[100.526144374,13.726495541],[100.526146128,13.72676671],[100.525961209,13.726767853]],
+  roads: [{ edgeIndex: 0, rowWidthM: 8 }], zone: 'ย.10', buildingType: 'condo',
+  volumes: [{ polygon: [[100.525987281,13.726510071],[100.526116724,13.726509271],[100.526118069,13.726717168],[100.525988626,13.726717968]],
+    baseZ: 0, topZ: 9.6, floors: 3 }] })
+// lines: B50 FAIL required 2 measured 1.5. RULES.md B50: residential, 3 floors, 9.6 m, 966 m2, so exempt.
 ```
+
+Or run `cd eval && npm test` and read rows 8 and 8b.
 
 ### 2. Case 5: L-shape envelope floor area off by 2.10 m² (eval tolerance error; 1 row)
 
-Expected 30,615.28 m², got 30,613.19 m². Each storey's footprint is within tolerance. The arc storeys are 0.091 m² low (storey 1: 1,411.7257 expected, 1,411.6346 actual) and the rest are exact. The arc at the reflex vertex (radius 6 m round (30,30)) is present on storeys 1 to 25, the ones where B49 has not yet cut past y = 30. So 25 × ~0.09 ≈ 2.1 m² explains the whole gap. The engine draws the round cap as a polygon that lies slightly outside the true circle, so its footprint is 0.006% smaller than the exact one, which is the safe direction. My error was applying the per-area tolerance (0.5 m²) unchanged to a sum of 38 storeys. I have not changed the expected value or the tolerance in `expected.mjs`. The row stays FAIL in the table, and this is the explanation. A fair aggregate tolerance would be 0.5 m² per arc storey.
+Expected 30,615.28 m², got 30,613.19 m² (`budgets.envelopeAreaM2`). Every storey's footprint is within tolerance. Storeys 1 to 22 keep the full quarter arc at the reflex vertex (radius 6 m round (30,30)), and each is 0.0911 m² low (storey 1: 1,411.7257 expected, 1,411.6346 actual). On storeys 23 to 25, B49 cuts into the arc band, so less arc is left and the shortfall is smaller (storey 23: 0.048 m²). From storey 26 the arc is gone and the areas are exact. 22 × 0.0911 plus the three partial storeys accounts for the whole 2.10 m².
 
-Verdict: eval error (tolerance). The engine is not wrong.
+The cause is confirmed in code. `engine/src/envelope/footprint.ts` draws each round cap with `CAP_SEGMENTS = 16` per semicircle, circumscribed. That is 8 segments per quadrant, and a circumscribed 8-segment quarter arc of radius 6 has 36 × (8 tan(π/32) − π/4) = 0.0911 m² more area than the true arc. That is exactly the per-storey shortfall, in the safe direction. My error was applying the per-area tolerance (0.5 m²) unchanged to a sum of 38 storeys. I have not changed the expected value or the tolerance in `expected.mjs`. The row stays FAIL, and this is the explanation.
+
+Repro: L ring in local metres (0,0) (60,0) (60,30) (30,30) (30,60) (0,60), which is lon/lat [[100.525959456,13.726496684],[100.526514211,13.726493255],[100.526515965,13.726764424],[100.526238587,13.726766139],[100.526240341,13.727037308],[100.525962963,13.727039022]]. Road `{ edgeIndex: 0, rowWidthM: 12 }`, zone พ.5, condo, `assumptions.sizeRegime: 'extra-large'`. Then `analyze(...).budgets.envelopeAreaM2` is 30,613.19, against an exact 30,615.28.
 
 ### Agreements worth noting
 
@@ -179,7 +190,8 @@ The engine matches the hand derivation exactly on all of these:
 ## Deviations and disclosure
 
 - My command that pulled the exported types out of the engine (an awk script over `analyze.ts`, `eligibility.ts`, `envelope/distances.ts` and `checker/*.ts`) also printed a few non-exported lines. These were the checker's measuring tolerances (`LENGTH_TOL_M` and others), the private `Solid` and `Resolved` interfaces, `TIE_M2`, and the names and signatures of exported helper functions. I saw no function bodies. None of those lines bears on an expected value.
-- After the expected-values commit, I read `engine/src/rules.ts` only through a grep for "exempt", to confirm disagreement 1.
+- After the expected-values commit, I read the engine only to explain disagreements. That meant a grep of `engine/src/rules.ts` for "exempt", a grep of `engine/src/envelope/footprint.ts` for the cap segment count, and the exemption lines of `reports/03-engine.md`.
+- Case 8b was added after the first run and is labelled POST-HOC in `expected.mjs`. Pass rates are given both with and without it.
 
 ## Open questions
 
@@ -188,5 +200,5 @@ The engine matches the hand derivation exactly on all of these:
 
 ## Follow-ups for the orchestrator
 
-1. Route disagreement 1 to the engine owner. Either apply the B50 exemption in `check()` (and in `analyze()` for small plots), or report the line as not modelled rather than FAIL.
+1. Route disagreement 1 to the engine owner. Either encode the B50 exemption in `check()`, or report the line as "exemption not modelled" rather than FAIL. Whether `analyze()` is affected for small plots was not tested here.
 2. Optionally have the eval scale its area tolerance by the number of storeys summed.

@@ -386,4 +386,15 @@ export const CASES = [
       cat('overall pass', true, (r) => r.summary?.pass, 'every rule above met'),
     ],
   },
+  {
+    // Added after the first run (post-hoc). Case 8's 10.9 m building is exempt only through the
+    // "<= 3 floors" limb. This one is <= 3 floors and <= 10 m, so it is exempt under either reading of "or".
+    id: '8b', title: 'POST-HOC: case 8 with the volume at 9.6 m, 3 floors',
+    api: 'check',
+    input: { ring: [[0, 0], [20, 0], [20, 30], [0, 30]], roads: [{ edgeIndex: 0, rowWidthM: 8 }], zone: 'ย.10', buildingType: 'condo',
+      volumes: [{ ring: [[3, 1.5], [17, 1.5], [17, 24.5], [3, 24.5]], baseZ: 0, topZ: 9.6, floors: 3 }] },
+    checks: [
+      cat('B50 not failed (exempt under both readings)', 'not-FAIL', chkNotFail('B50'), 'residential, 3 floors, 9.6 m, 966 m2: B50 exempt'),
+    ],
+  },
 ];
