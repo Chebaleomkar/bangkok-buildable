@@ -1,5 +1,3 @@
-import { useMemo, useState } from 'react'
-import { AmbientLight, LightingEffect, _SunLight } from '@deck.gl/core'
 import { SolidPolygonLayer } from '@deck.gl/layers'
 import type { LonLat, ViewVolume } from './types'
 
@@ -36,17 +34,6 @@ export function sunPosition(timestampMs: number, at: LonLat): { altitudeDeg: num
   const altitude = Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hourAngle))
   const azimuth = Math.atan2(-Math.sin(hourAngle), Math.tan(declination) * Math.cos(lat) - Math.sin(lat) * Math.cos(hourAngle))
   return { altitudeDeg: altitude / RAD, azimuthDeg: ((azimuth / RAD) % 360 + 360) % 360 }
-}
-
-/** Face shading from the sun. Shadows are drawn by `sunShadowLayer`, not by deck.gl's shadow map. */
-export function useSunShadow(initial: SunMoment = WORST_CASE) {
-  const [moment, setMoment] = useState<SunMoment>(initial)
-  const effects = useMemo(() => {
-    const sun = new _SunLight({ timestamp: bangkokTimestamp(moment), color: [255, 250, 240], intensity: 1.1 })
-    const ambient = new AmbientLight({ color: [255, 255, 255], intensity: 1.15 })
-    return [new LightingEffect({ ambient, sun })]
-  }, [moment])
-  return { moment, setMoment, effects }
 }
 
 type Ring = [number, number][]

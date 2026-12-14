@@ -34,22 +34,26 @@ export function ExplainPanel({ facts, showDesigns = false, headless = false }: P
 
   // The facts the AI sees: without the designs when their section is not shown.
   const sent = useMemo(() => (facts ? (showDesigns ? facts : { ...facts, designs: [] }) : null), [facts, showDesigns])
-  const key = useMemo(() => (sent ? JSON.stringify(sent) : ''), [sent])
+  // Only built while the AI is on, and the request follows the key, so an identical rebuilt facts object
+  // neither costs a stringify with the AI off nor restarts a call in flight.
+  const key = useMemo(() => (enabled && aiOn && sent ? JSON.stringify(sent) : ''), [enabled, aiOn, sent])
   const plain = useMemo(() => (facts ? ruleBased(facts, showDesigns) : null), [facts, showDesigns])
 
   useEffect(() => {
-    if (!enabled || !aiOn || !sent) return
+    if (!key) return
     const abort = new AbortController()
     const timer = setTimeout(() => {
-      aiExplain(sent, abort.signal)
+      aiExplain(JSON.parse(key) as ExplainFacts, abort.signal)
         .then((result) => setAi({ of: key, result }))
-        .catch(() => {})
+        .catch((e: unknown) => {
+          if (!abort.signal.aborted) console.error('AI explanation failed', e)
+        })
     }, AI_DEBOUNCE_MS)
     return () => {
       clearTimeout(timer)
       abort.abort()
     }
-  }, [enabled, aiOn, sent, key])
+  }, [key])
 
   if (!facts || !plain) return null
   const current = enabled && aiOn && ai?.of === key ? ai.result : null

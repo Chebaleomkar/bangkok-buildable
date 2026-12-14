@@ -3,7 +3,9 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { PolygonLayer } from '@deck.gl/layers'
-import { AreaStatement, Checklist, DesignCards, SunControl, designLayers, sunShadowLayer, toDesignView, useSunShadow, type DesignView } from './index'
+import { AreaStatement, Checklist, DesignCards, SunControl, designLayers, sunShadowLayer, toDesignView, type DesignView } from './index'
+import { AmbientLight, LightingEffect, _SunLight } from '@deck.gl/core'
+import { bangkokTimestamp, WORST_CASE, type SunMoment } from './sun'
 import type { Design } from '@engine'
 import { localFrame } from './locate'
 import type { LonLat, ViewVolume } from './types'
@@ -118,4 +120,15 @@ export function Demo() {
       </main>
     </div>
   )
+}
+
+/** Face shading from the sun. Shadows are drawn by `sunShadowLayer`, not by deck.gl's shadow map. */
+function useSunShadow(initial: SunMoment = WORST_CASE) {
+  const [moment, setMoment] = useState<SunMoment>(initial)
+  const effects = useMemo(() => {
+    const sun = new _SunLight({ timestamp: bangkokTimestamp(moment), color: [255, 250, 240], intensity: 1.1 })
+    const ambient = new AmbientLight({ color: [255, 255, 255], intensity: 1.15 })
+    return [new LightingEffect({ ambient, sun })]
+  }, [moment])
+  return { moment, setMoment, effects }
 }

@@ -1,5 +1,5 @@
-import { useId } from 'react'
-import { fmtArea, fmtAssumption, fmtBahtRange, fmtFarAllowed, fmtInt, fmtPercent, fmtRatio, POOR_FIT, prose, withoutPoorFit } from './format'
+import { useId, memo } from 'react'
+import { fmt, fmtArea, fmtAssumption, fmtCost, fmtFarAllowed, fmtInt, fmtPercent, fmtRatio, NO_FIGURE, POOR_FIT, prose, withoutPoorFit } from '../format'
 import type { Assumption, DesignView } from './types'
 import { capital } from '../wording'
 
@@ -13,7 +13,6 @@ const DEFINITIONS = {
   saleable: 'Saleable area: the floor area buyers pay for. It is GFA times an efficiency assumption. Cores, corridors, walls and plant rooms make up the difference.',
 } as const
 
-const NO_FIGURE = 'No sourced figure'
 
 function Term({ name, def }: { name: string; def: string }) {
   const id = useId()
@@ -39,7 +38,7 @@ function AssumptionBadge({ a }: { a: Assumption | undefined }) {
 
 const orNoFigure = (v: number | null, fmt: (n: number) => string) => (v === null ? <span className="dui-pending">{NO_FIGURE}</span> : fmt(v))
 
-export function AreaStatement({ design }: { design: DesignView }) {
+export const AreaStatement = memo(function AreaStatement({ design }: { design: DesignView }) {
   const a = design.area
   const find = (key: string) => a.assumptions.find((x) => x.key === key)
   return (
@@ -106,7 +105,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
               <th scope="row">Height and floors</th>
               <td className="num dui-muted">–</td>
               <td className="num">
-                {a.heightM.toFixed(1)} m
+                {fmt(a.heightM, 1)} m
                 <span className="dui-sub">{a.floors} floors</span>
               </td>
             </tr>
@@ -141,7 +140,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
               <th scope="row">Construction cost range (estimate) <AssumptionBadge a={find('costLowPerM2')} /></th>
               <td className="num dui-muted">–</td>
               <td className="num">
-                {a.costThb.low === null || a.costThb.high === null ? <span className="dui-pending">{NO_FIGURE}</span> : fmtBahtRange(a.costThb.low, a.costThb.high)}
+                {fmtCost(a.costThb) ?? <span className="dui-pending">{NO_FIGURE}</span>}
               </td>
             </tr>
           </tbody>
@@ -176,4 +175,4 @@ export function AreaStatement({ design }: { design: DesignView }) {
       )}
     </section>
   )
-}
+})

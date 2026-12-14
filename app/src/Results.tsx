@@ -137,7 +137,7 @@ function Budget({ r }: { r: Analysed }) {
         {os.byRule.map((row) => (
           <div key={row.ruleId} className={os.bindingRuleIds.includes(row.ruleId) ? 'binding' : undefined}>
             <dt>
-              <span className="rid">{row.ruleId}</span> {row.basis}
+              <span className="rid">{row.ruleId}</span> {prose(row.basis)}
               {os.bindingRuleIds.includes(row.ruleId) && <em> binding</em>}
             </dt>
             <dd>{m2(row.requiredM2)}</dd>
@@ -254,7 +254,7 @@ function ruleValue(id: RuleId, r: Analysed): string | null {
   if (id === 'M33-5') return m2(b.m33_5CapM2)
   if (id === 'P2') return `OSR ${r.zone.osrPercent}% of floor area`
   const os = b.openSpace.byRule.find((row) => row.ruleId === id)
-  if (os) return `${m2(os.requiredM2)}: ${os.basis}`
+  if (os) return `${m2(os.requiredM2)}: ${prose(os.basis)}`
   const el = r.eligibility.find((e) => e.ruleId === id)
   if (el) return `Needs: ${el.requirement}. Here: ${el.finding}.`
   const ground = r.slabs[0]

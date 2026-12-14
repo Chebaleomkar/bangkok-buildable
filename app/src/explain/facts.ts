@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId, type RuleStatus } from '@engine'
 import gapsRaw from '../../../research/gaps.md?raw'
 import type { Costs } from '../engineBridge'
-import { prose } from '../format'
+import { fmt, prose } from '../format'
 import { edgeName } from '../theme'
 
 /**
@@ -187,7 +187,7 @@ export function buildFacts({ input, result, costs }: ExplainSource): ExplainFact
             heightM: num(`design.${d.id}.height`, s.heightM, 'm'),
             floors: num(`design.${d.id}.floors`, s.floors, 'storeys'),
             farUsed: farNum(`design.${d.id}.far`, a.farUsed, 2),
-            yieldText: a.yield.value === null ? null : `${Math.round(a.yield.value).toLocaleString('en-US')} ${a.yield.label}`,
+            yieldText: a.yield.value === null ? null : `${fmt(a.yield.value)} ${a.yield.label}`,
             note: d.notes[0] === undefined ? null : prose(d.notes[0]),
           }
         })

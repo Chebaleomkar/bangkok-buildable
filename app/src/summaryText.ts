@@ -1,5 +1,5 @@
 import type { DesignView } from './design-ui'
-import { fmtArea, fmtBahtRange, fmtFarAllowed, fmtInt, fmtRatio } from './design-ui/format'
+import { fmtArea, fmtFarAllowed, fmtInt, fmtRatio, fmtCost, fmtHeightFloors } from './format'
 
 /** What the headline shows, as the copy text needs it. Every figure is the engine's. */
 export type SummaryFacts = {
@@ -37,12 +37,12 @@ export function summaryText(f: SummaryFacts): string {
       `Concept design: ${d.name}`,
       `Gross floor area: ${fmtArea(a.gfaM2)}`,
       `FAR used / allowed: ${fmtRatio(a.farUsed)} / ${fmtFarAllowed(a.farAllowed)}`,
-      `Height: ${a.heightM.toFixed(1)} m, ${a.floors} floors`,
+      `Height: ${fmtHeightFloors(a.heightM, a.floors)}`,
       `Footprint: ${fmtArea(a.footprintM2)}; open space ${fmtArea(a.openSpaceM2)} (required ${fmtArea(a.openSpaceRequiredM2)})`,
       `Saleable area: ${a.saleableM2 === null ? none : fmtArea(a.saleableM2)}`,
       `${a.yield.label}: ${a.yield.value === null ? none : fmtInt(a.yield.value)}`,
       `Parking spaces: ${fmtInt(a.parking.spaces)}`,
-      `Construction cost (estimate): ${a.costThb.low === null || a.costThb.high === null ? none : fmtBahtRange(a.costThb.low, a.costThb.high)}`,
+      `Construction cost (estimate): ${fmtCost(a.costThb) ?? none}`,
       `Checks: ${d.passCount} of ${d.testedCount} measured checks pass`,
     )
   }

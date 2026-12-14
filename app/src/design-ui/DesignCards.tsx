@@ -1,4 +1,5 @@
-import { fmtArea, fmtBahtRange, fmtFarAllowed, fmtInt, fmtRatio, POOR_FIT, prose, withoutPoorFit } from './format'
+import { memo } from 'react'
+import { fmtArea, fmtCost, fmtFarAllowed, fmtHeightFloors, fmtInt, fmtRatio, NO_FIGURE, POOR_FIT, prose, withoutPoorFit } from '../format'
 import type { DesignView } from './types'
 
 type Props = {
@@ -7,7 +8,7 @@ type Props = {
   onSelect: (id: string) => void
 }
 
-const orNone = (v: number | null, fmt: (n: number) => string) => (v === null ? <span className="dui-pending">No sourced figure</span> : fmt(v))
+const orNone = (v: string | null) => v ?? <span className="dui-pending">{NO_FIGURE}</span>
 
 const ELEV_W = 132
 const ELEV_H = 84
@@ -36,18 +37,18 @@ const unmeasuredOf = (d: DesignView) => d.lines.filter((l) => l.notChecked).map(
 const whatIfOf = (d: DesignView) => d.notes.find((n) => n.startsWith('You switched off'))
 
 /** One card per option, stacked, so all options fit the side panel without scrolling sideways. */
-export function DesignCards({ designs, selectedId, onSelect }: Props) {
+export const DesignCards = memo(function DesignCards({ designs, selectedId, onSelect }: Props) {
   const tallest = Math.max(1, ...designs.map((d) => d.elevation.heightM))
   const widest = Math.max(1, ...designs.map((d) => d.elevation.frontageM))
   const scale = Math.min((ELEV_H - 12) / tallest, (ELEV_W - 8) / widest)
   const figures: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
     { label: 'Gross floor area', cell: (d) => fmtArea(d.area.gfaM2) },
     { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtFarAllowed(d.area.farAllowed)}</span></> },
-    { label: 'Height', cell: (d) => `${d.area.heightM.toFixed(1)} m, ${d.area.floors} floors` },
-    { label: 'Saleable area', cell: (d) => orNone(d.area.saleableM2, fmtArea) },
-    { label: 'Yield (units)', cell: (d) => orNone(d.area.yield.value, fmtInt) },
+    { label: 'Height', cell: (d) => fmtHeightFloors(d.area.heightM, d.area.floors) },
+    { label: 'Saleable area', cell: (d) => orNone(d.area.saleableM2 === null ? null : fmtArea(d.area.saleableM2)) },
+    { label: 'Yield (units)', cell: (d) => orNone(d.area.yield.value === null ? null : fmtInt(d.area.yield.value)) },
     { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parking.spaces) },
-    { label: 'Construction cost (estimate)', cell: (d) => (d.area.costThb.low === null || d.area.costThb.high === null ? <span className="dui-pending">No sourced figure</span> : fmtBahtRange(d.area.costThb.low, d.area.costThb.high)) },
+    { label: 'Construction cost (estimate)', cell: (d) => orNone(fmtCost(d.area.costThb)) },
   ]
   // Unmeasured parts every placed option shares are said once, below the cards.
   const lists = designs.map(unmeasuredOf)
@@ -62,6 +63,7 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
           const failing = d.testedCount - d.passCount
           const placed = d.volumes.length > 0
           const own = lists[i].filter((l) => !shared.includes(l))
+          const whatIf = whatIfOf(d)
           const cls = ['dui-card', selected ? 'is-selected' : '', d.fits ? '' : 'is-poor-fit'].filter(Boolean).join(' ')
           return (
             <li key={d.id} className={cls}>
@@ -75,7 +77,7 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                       : `${d.pass ? `Passes the ${d.testedCount} checks we measure` : `Fails ${failing} of the ${d.testedCount} checks we measure`}${lists[i].length ? `; ${lists[i].length} not measured` : ''}`}
                   </span>
                   {/* The engine's what-if note: the user switched off a floor-area cap, so the Fail is expected. */}
-                  {whatIfOf(d) && <span className="dui-whatif">{prose(whatIfOf(d)!)}</span>}
+                  {whatIf && <span className="dui-whatif">{prose(whatIf)}</span>}
                   {!d.fits && d.notes[0] && <span className="dui-poorfit">{placed ? `${POOR_FIT}: ${prose(withoutPoorFit(d.notes[0]))}` : prose(d.notes[0])}</span>}
                   {placed && (
                     <span className="dui-figs">
@@ -108,4 +110,4 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
       <p className="dui-footnote">Saleable area, yield, parking and cost rest on market assumptions. See the area statement.</p>
     </div>
   )
-}
+})

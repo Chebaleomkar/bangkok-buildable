@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, type ReactNode } from 'react'
 import { GlossaryContext, useGlossary } from './glossaryContext'
 import glossaryRaw from '../../research/glossary.md?raw'
 
@@ -66,14 +66,12 @@ const BLOCKS = sourcesLast(parse(glossaryRaw))
 
 export function GlossaryProvider({ children }: { children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [target, setTarget] = useState<{ term: string | null; n: number } | null>(null)
-  const open = useCallback((term: string | null) => setTarget((t) => ({ term, n: (t?.n ?? 0) + 1 })), [])
-
-  useEffect(() => {
+  // Opens the dialog and highlights the entry directly: no state, so the static glossary body never re-renders.
+  const open = useCallback((term: string | null) => {
     const d = dialog.current
-    if (!target || !d) return
+    if (!d) return
     if (!d.open) d.showModal()
-    const want = target.term?.toLowerCase()
+    const want = term?.toLowerCase()
     const hit = want ? [...d.querySelectorAll<HTMLElement>('[data-term]')].find((el) => el.dataset.term!.includes(want)) : null
     d.querySelectorAll('.is-target').forEach((el) => el.classList.remove('is-target'))
     if (hit) {
@@ -82,12 +80,12 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
     } else {
       d.querySelector('.glossary-body')?.scrollTo({ top: 0 })
     }
-  }, [target])
+  }, [])
 
   return (
     <GlossaryContext.Provider value={open}>
       {children}
-      <dialog ref={dialog} className="glossary" aria-labelledby="glossary-title" onClose={() => setTarget(null)}>
+      <dialog ref={dialog} className="glossary" aria-labelledby="glossary-title">
         <div className="glossary-bar">
           <h2 id="glossary-title">{BLOCKS.find((b) => b.kind === 'h1')?.lines[0] ?? 'Glossary'}</h2>
           <button type="button" className="quiet" onClick={() => dialog.current?.close()}>Close</button>

@@ -1,5 +1,6 @@
+import { memo } from 'react'
 import { STATUS_WORDS } from '../wording'
-import { fmtComparison, fmtValue, prose } from './format'
+import { fmtComparison, fmtValue, prose } from '../format'
 import type { DesignView, FindingLine } from './types'
 
 type Props = {
@@ -10,12 +11,11 @@ type Props = {
 
 const ORDER: Record<FindingLine['result'], number> = { FAIL: 0, PASS: 1, INFO: 2, 'N/A': 3 }
 /** Only PASS and FAIL were measured. INFO reads 'Not checked' when the engine flags it notChecked, else 'Info'; never a pass. */
-const VERDICT: Record<string, string> = { PASS: 'Pass', FAIL: 'Fail', 'N/A': 'Not applicable' }
-const rank = (l: FindingLine) => (ORDER[l.result] ?? 2) * 2 + (l.result === 'PASS' && !l.binding ? 1 : 0)
+const VERDICT: Partial<Record<FindingLine['result'], string>> = { PASS: 'Pass', FAIL: 'Fail', 'N/A': 'Not applicable' }
+const rank = (l: FindingLine) => ORDER[l.result] * 2 + (l.result === 'PASS' && !l.binding ? 1 : 0)
 
-const STATUS_TEXT: Record<FindingLine['status'], string> = STATUS_WORDS
 
-export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
+export const Checklist = memo(function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
   const lines = [...design.lines].sort((a, b) => rank(a) - rank(b))
   const pins = new Map(design.pins.map((p) => [p.lineId, p]))
   const failing = design.testedCount - design.passCount
@@ -70,7 +70,7 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
                   <td className="dui-check">
                     <span className="dui-label">{l.label}</span>
                     <span className="dui-meta">
-                      <span className={`dui-status dui-status-${l.status.toLowerCase()}`}>{STATUS_TEXT[l.status]}</span>
+                      <span className={`dui-status dui-status-${l.status.toLowerCase()}`}>{STATUS_WORDS[l.status]}</span>
                       {l.sourceUrl ? (
                         <a href={l.sourceUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                           Source
@@ -101,4 +101,4 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
       </div>
     </section>
   )
-}
+})
