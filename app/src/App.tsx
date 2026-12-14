@@ -52,6 +52,8 @@ export default function App() {
   const [heights, setHeights] = useState<HeightsDraft | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [costs, setCosts] = useState<Costs | null>(null)
+  /** The costs worker (rule costs and designs) has a newer input than its last answer. */
+  const [costsWorking, setCostsWorking] = useState(false)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
   /** The user's own answer to "near a station?"; null means use the automatic one from the station data. */
@@ -76,7 +78,7 @@ export default function App() {
         },
         setEngineError,
       ),
-      costs: createEngineClient<Job & { kind: 'costs' }>(setCosts, setEngineError, 180),
+      costs: createEngineClient<Job & { kind: 'costs' }>(setCosts, setEngineError, 180, setCostsWorking),
     }
     loader.current = createSiteLoader(setSite, setSiteStatus)
     return () => {
@@ -270,6 +272,7 @@ export default function App() {
         {tab === 'designs' ? (
           <DesignsPane
             gate={gate}
+            updating={costsWorking && designsState !== null}
             state={designsState}
             designs={designViews}
             selected={selected}

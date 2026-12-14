@@ -4,7 +4,7 @@ import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
 import { fmt } from './format'
-import { STATUS_WORDS } from './wording'
+import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
 type Analysed = Exclude<EngineResult, { status: 'invalid' }>
@@ -138,7 +138,9 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
   const b = r.budgets
   const cap = accessCap(r)
   const alt = cap?.highRiseIfAccess
-  const capBinds = b.envelopeAreaM2 > b.maxGfaM2
+  // Both floor-area rules switched off: the budget has no cap, only the geometry limits.
+  const uncapped = !Number.isFinite(b.maxGfaM2)
+  const capBinds = !uncapped && b.envelopeAreaM2 > b.maxGfaM2
   // Envelope-limited: the shaping rule whose removal gains the most floor area (an unbounded gain ranks first).
   const shaper = capBinds
     ? null
@@ -162,7 +164,11 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
         </div>
       )}
       <dl className="headline-figures">
-        <div><dt>Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
+        {uncapped ? (
+          <div><dt>Allowed</dt><dd className="headline-nocap">No floor-area cap<small>both FAR rules switched off</small></dd></div>
+        ) : (
+          <div><dt>Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
+        )}
         <div><dt>Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>
         <div className="headline-limit">
           <dt>Limited by</dt>
@@ -181,7 +187,7 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
       </dl>
       <p className="aside">
         Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
-        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
+        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {uncapped ? 'with no floor-area cap, only the setbacks and height plane limit it.' : capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
       </p>
     </section>
   )
@@ -217,19 +223,22 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
 
 function Budget({ r }: { r: Analysed }) {
   const b = r.budgets
-  const scale = Math.max(b.maxGfaM2, b.envelopeAreaM2, 1)
-  const capBinds = b.envelopeAreaM2 > b.maxGfaM2
+  const uncapped = !Number.isFinite(b.maxGfaM2)
+  const scale = Math.max(uncapped ? 0 : b.maxGfaM2, b.envelopeAreaM2, 1)
+  const capBinds = !uncapped && b.envelopeAreaM2 > b.maxGfaM2
   const os = b.openSpace
   return (
     <section>
       <h2>Floor area</h2>
       <div className="bars">
-        <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label.toLowerCase()})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />
+        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label.toLowerCase()})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
       <p className="verdict">
         <strong>{m2(b.achievableGfaM2)}</strong> buildable.{' '}
-        {capBinds
+        {uncapped
+          ? 'Both floor-area rules are switched off, so there is no cap: the envelope alone limits the floor area.'
+          : capBinds
           ? `The floor-area cap binds: the envelope holds more than the plan allows${b.storeyReachingCap ? `, and the cap is reached at storey ${b.storeyReachingCap}` : ''}.`
           : 'The envelope binds: setbacks and the height plane leave less than the floor-area cap.'}
       </p>
@@ -283,7 +292,7 @@ function groupRules(r: Analysed): Group[] {
   }
   return [
     { title: 'Rules that shape the envelope', note: 'Switch a rule off to see what it costs. The 3D view updates live.', rules: geometric, toggle: true },
-    { title: 'Floor-area and open-space budgets', rules: budgets, toggle: true },
+    { title: 'Floor-area and open-space budgets', note: 'Rules without a switch are requirements the tool reports but does not apply to the shape or the budget.', rules: budgets, toggle: true },
     { title: 'Conditions and references', rules: conditions, toggle: false },
     { title: 'Not triggered on this plot', rules: idle, toggle: false },
   ]
@@ -305,7 +314,7 @@ function Rules({ r, costs, enabled, onToggleRule }: { r: Analysed; costs: Costs 
             {g.note && <p className="aside">{g.note}</p>}
             <ul className="rules">
               {g.rules.map((a) => (
-                <RuleRow key={a.rule.id} a={a} r={r} cost={costs?.byRule[a.rule.id] ?? null} costs={costs} toggle={g.toggle && !a.rule.sameAs} on={enabled.has(a.rule.id)} onToggle={onToggleRule} />
+                <RuleRow key={a.rule.id} a={a} r={r} cost={costs?.byRule[a.rule.id] ?? null} costs={costs} toggle={g.toggle && !a.rule.sameAs && (a.rule.kind !== 'area-budget' || SWITCHABLE_BUDGET_RULES.has(a.rule.id))} on={enabled.has(a.rule.id)} onToggle={onToggleRule} />
               ))}
             </ul>
           </div>
@@ -393,7 +402,7 @@ function Floors({ r }: { r: Analysed }) {
       <h2>Floor by floor</h2>
       <p className="aside">
         Read as a section: top storey first.{' '}
-        {b.storeyReachingCap ? `Floors above the line exceed the floor-area cap of ${m2(b.maxGfaM2)}.` : `The envelope never reaches the floor-area cap of ${m2(b.maxGfaM2)}.`}
+        {!Number.isFinite(b.maxGfaM2) ? null : b.storeyReachingCap ? `Floors above the line exceed the floor-area cap of ${m2(b.maxGfaM2)}.` : `The envelope never reaches the floor-area cap of ${m2(b.maxGfaM2)}.`}
       </p>
       <div className="floors-scroll">
         <table className="floors">
