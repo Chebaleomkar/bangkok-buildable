@@ -230,7 +230,8 @@ function maximalRects(grid: Grid): Rect[] {
 const cache = new WeakMap<Shape, Rect[]>();
 
 /** The maximal rectangles of a shape. Cached per shape, because several designs ask about the same storey. */
-export function rectsInside(shape: Shape): Rect[] {
+export function rectsInside(shape: Shape | null): Rect[] {
+  if (!shape) return [];
   let rects = cache.get(shape);
   if (!rects) {
     rects = maximalRects(buildGrid(shape));
@@ -244,7 +245,6 @@ export function rectsInside(shape: Shape): Rect[] {
  * rectangle the caller would place in it, or null if it is no use; the highest score wins.
  */
 export function bestRect<T>(shape: Shape | null, fit: (maximal: Rect) => { value: T; score: number } | null): T | null {
-  if (!shape) return null;
   let best: { value: T; score: number } | null = null;
   for (const rect of rectsInside(shape)) {
     const candidate = fit(rect);

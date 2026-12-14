@@ -122,22 +122,28 @@ describe('2. concave plots', () => {
 
   // The plot reviewers load first: 13 corners, concave, about 87 × 28 m, skew to its short road edge.
   // Inside M33-4's 6 m the footprint is 9 to 15 m wide. A 600 m² plate no longer than twice its
-  // width needs 17.3 m, and a ring of 8 m wings round a 6 m yard needs 22 m, so neither fits.
+  // width needs 17.3 m, and a ring of 8 m wings round a 6 m yard needs 22 m, so neither fits in its
+  // usual form. The adapted forms do (brief 15, phase 2): a slender tower and an L-shaped block.
   const demoRoads = [
     ['edge I (Sukhumvit) at 31 m only', [{ edgeIndex: 8, rowWidthM: 31 }]],
     ['edge K at 12 m only', [{ edgeIndex: 10, rowWidthM: 12 }]],
     ['edge I at 31 m and edge K at 12 m', [{ edgeIndex: 8, rowWidthM: 31 }, { edgeIndex: 10, rowWidthM: 12 }]],
   ] as const;
   for (const [name, roads] of demoRoads) {
-    it(`the demo plot with the road on ${name}: nothing outside the plot, no setback FAIL, and what does not fit says so`, () => {
+    it(`the demo plot with the road on ${name}: nothing outside the plot, no setback FAIL, and the tower and courtyard fit in their adapted forms`, () => {
       const geo = JSON.parse(readFileSync(new URL('../../research/demo-plot.geojson', import.meta.url), 'utf8')) as { features: { geometry: { type: string; coordinates: LonLat[][] } }[] };
       const input: EngineInput = { plot: geo.features[0]!.geometry.coordinates[0]!, roads: [...roads], zone: 'พ.5', buildingType: 'condo' };
       const designs = designsFor(input);
       expectSound(designs, name);
       const d = byId(designs);
       for (const design of designs) expect(design.check.lines.filter((l) => l.ruleId === 'PLOT' && l.measured !== null && l.measured > 1e-3), design.id).toEqual([]);
-      expect(d['tower-podium'].notes[0]).toContain('No tower fits');
-      expect(d.courtyard.notes[0]).toContain('No courtyard block fits');
+      expect(d['tower-podium']).toMatchObject({ name: 'Tower on podium (slender)', fits: true, check: { summary: { pass: true, highRise: true, buildingCount: 1 } } });
+      expect(d['tower-podium'].notes[0]).toContain('so the tower is slender');
+      expect(d.courtyard).toMatchObject({ name: 'Courtyard (L-shape)', fits: true, check: { summary: { pass: true, buildingCount: 1 } } });
+      expect(d.courtyard.notes[0]).toContain('A closed ring does not fit, so the block is an L');
+      // The slender tower stands no taller than ten times its narrow side.
+      const plate = d['tower-podium'].volumes.find((v) => v.role === 'tower')!;
+      expect(plate.topZ).toBeLessThanOrEqual(10 * Math.sqrt(d['tower-podium'].parameters.plateM2! / 3) + 1e-6);
       // Two slabs end to end along the 87 m side, which no frame aligned to the short road edge can hold.
       expect(d['twin-slabs']).toMatchObject({ fits: true, check: { summary: { pass: true, buildingCount: 2 } } });
       expect(d['twin-slabs'].check.summary.gfaM2).toBeGreaterThan(6000);
@@ -174,8 +180,8 @@ describe('2. concave plots', () => {
 });
 
 describe('3. a typology that cannot fit is returned empty, with the reason', () => {
-  // 20 × 30 m: 6 m from every edge leaves 8 × 18 m, far short of a 600 m² plate.
-  const d = byId(designsFor({ ...RECT_40x60, zone: 'พ.5', plot: ring(rectangle(0, 0, 20, 30)) }));
+  // 18 × 22 m: 6 m from every edge leaves 6 × 10 m, short of a 600 m² plate and of a slender one 12 m long.
+  const d = byId(designsFor({ ...RECT_40x60, zone: 'พ.5', plot: ring(rectangle(0, 0, 18, 22)) }));
 
   it('the tower is there, marked as not fitting, with no volume and one failing line that says why', () => {
     const tower = d['tower-podium'];

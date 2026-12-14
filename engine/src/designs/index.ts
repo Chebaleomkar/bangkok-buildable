@@ -4,11 +4,11 @@
 import type { EngineInput, EngineResult } from '../analyze';
 import { check, type CheckLine, type CheckResult, type CheckSummary, type Volume } from '../checker';
 import { parsePlot } from '../plot';
-import { RULES } from '../rules';
+import { RULE_IDS, RULES } from '../rules';
 import { ASSUMPTION_INFO, type RuleId } from '../types';
 import { resolveMarket, type AssumptionValue, type MarketInputs } from './market';
 import {
-  courtyardBlock, frontCutForOpenSpace, inFrame, massingGfa, noUsableFloor, siteContext, steppedEnvelope, towerOnPodium, twinSlabs, TYPOLOGY_ASSUMPTIONS,
+  courtyardBlock, frontCutForOpenSpace, inFrame, massingGfa, noUsableFloor, openCourtyard, siteContext, slenderTowerOnPodium, steppedEnvelope, towerOnPodium, twinSlabs, TYPOLOGY_ASSUMPTIONS,
   type Massing, type SiteContext, type SteppedSpec, type VolumeRole,
 } from './massing';
 import { placementFrames } from './rects';
@@ -59,6 +59,9 @@ export interface DesignOptions {
 const POOR_FIT_SHARE = 0.25;
 const fmt0 = (x: number) => Math.round(x).toLocaleString('en-US');
 
+/** The two caps on floor area ratio. Switched off, they stop limiting the designs. */
+const FAR_CAP_IDS: readonly RuleId[] = ['P1', 'M33-5'];
+
 export const GEOMETRIC_CHECK_IDS: readonly (RuleId | 'PLOT')[] = ['PLOT', 'B49', 'B50', 'M55-41', 'B51', 'M55-50', 'B54', 'B55', 'M33-4', 'M33-3', 'M55-48'];
 
 const typology = (key: keyof typeof TYPOLOGY_ASSUMPTIONS, label: string, unit: string): AssumptionValue => ({ key, label, value: TYPOLOGY_ASSUMPTIONS[key], unit, kind: 'ASSUMPTION', source: 'Design assumption. Not law.', range: null });
@@ -68,6 +71,9 @@ export const DESIGN_ASSUMPTIONS: readonly AssumptionValue[] = [
   typology('towerPlateMinM2', 'Tower floor plate, smallest', 'm²'),
   typology('towerPlateMaxM2', 'Tower floor plate, largest', 'm²'),
   typology('towerPlateMaxAspect', 'Tower floor plate, longest side over shortest', 'ratio'),
+  typology('slenderPlateMinLengthM', 'Slender tower plate, shortest length', 'm'),
+  typology('slenderPlateMaxAspect', 'Slender tower plate, longest side over shortest', 'ratio'),
+  typology('slenderTowerMaxSlenderness', 'Slender tower, height over narrowest side, most', 'ratio'),
   typology('podiumStoreys', 'Podium storeys, preferred', 'storeys'),
   typology('podiumStoreysMin', 'Podium storeys, fewest', 'storeys'),
   typology('slabDepthMaxM', 'Slab block depth, largest', 'm'),
@@ -96,14 +102,19 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const { plot } = parsed;
   const a = analysis.assumptions;
   const exclusive = analysis.sizeRegime.gfaHeldBelowExtraLarge;
-  const ctx = siteContext(plot, frame, a, analysis.zone, input.buildingType, Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2), exclusive, analysis.regime?.kind === 'low-rise-only');
+  // The floor area to design to is the analysis budget, which honours the rules the user switched off.
+  // With no cap at all it is what the envelope holds.
+  const { budgets } = analysis;
+  const targetGfaM2 = Number.isFinite(budgets.maxGfaM2) ? budgets.maxGfaM2 : budgets.envelopeAreaM2;
+  const capsOff = FAR_CAP_IDS.filter((id) => !new Set(input.enabledRules ?? RULE_IDS).has(id));
+  const ctx = siteContext(plot, frame, a, analysis.zone, input.buildingType, targetGfaM2, exclusive, analysis.regime?.kind === 'low-rise-only');
 
   const market = resolveMarket(input.buildingType, options.market);
   const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Modelling assumption. Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
   const storeyTop = (n: number) => a.groundFloorHeightM + (n - 1) * a.typicalFloorHeightM;
 
   // What the plot can hold: the floor area cap, or the whole envelope where that is less.
-  const capacityM2 = Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2, analysis.status === 'ok' ? analysis.slabs.reduce((sum, s) => sum + s.areaM2, 0) : 0);
+  const capacityM2 = Math.min(targetGfaM2, analysis.status === 'ok' ? budgets.envelopeAreaM2 : 0);
 
   const build = (id: DesignId, massing: Massing): Design | null => {
     // Notes name a volume by its part: "tower", or "slab 1" and "slab 2" where a role repeats.
@@ -129,6 +140,17 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
       assumptions: { groundFloorHeightM: a.groundFloorHeightM, typicalFloorHeightM: a.typicalFloorHeightM },
     });
     const first = run(volumes);
+    // The checker tests every rule. A floor area cap the user switched off is reported, not failed, so the design can be read against the budget shown.
+    if (first.status === 'checked') {
+      for (const l of first.lines) {
+        if (l.result !== 'FAIL' || !capsOff.some((id) => id === l.ruleId)) continue;
+        l.result = 'INFO';
+        l.pass = null;
+        l.note = `Switched off by you, so not tested. With it on this design would fail: it holds a floor area ratio of ${l.measured?.toFixed(2)} against a limit of ${l.required}. ${l.note}`.trim();
+      }
+      first.summary.failedRuleIds = [...new Set(first.lines.filter((l) => l.result === 'FAIL').map((l) => l.ruleId))];
+      first.summary.pass = first.summary.failedRuleIds.length === 0;
+    }
     // A design with nothing placed, or one the checker would not measure, is shown with no volumes
     // and one failing line that says so. An empty volume list alone would read as a pass.
     const rejected = first.status === 'checked' ? null : `The checker could not measure this design: ${first.errors.map((e) => e.message).join(' ')}`;
@@ -136,7 +158,11 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
     const noHighRise = analysis.regime && volumes.length === 0 && (id === 'tower-podium' || id === 'courtyard')
       ? `${TITLES[id].name} needs a high-rise, and this plot cannot have one. ${analysis.regime.note}`
       : null;
-    const reason = rejected ?? noHighRise ?? (volumes.length === 0 ? massing.notes[0] ?? 'Nothing was placed.' : null);
+    // An adapted form is offered only if the checker passes it. One that fails is not drawn, and the reason names what failed.
+    const adaptedFails = massing.variant && first.status === 'checked' && !first.summary.pass
+      ? `${TITLES[id].name} does not fit: the usual form has no room, and the adapted form (${massing.variant.name}) fails ${first.lines.filter((l) => l.result === 'FAIL').map((l) => `"${l.label}"`).join(' and ')}. Nothing is drawn.`
+      : null;
+    const reason = rejected ?? noHighRise ?? adaptedFails ?? (volumes.length === 0 ? massing.notes[0] ?? 'Nothing was placed.' : null);
     const result = reason === null ? first : run([]);
     if (result.status !== 'checked') return null;
     if (reason !== null) {
@@ -149,9 +175,9 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
     const poorFit = id !== 'max-area' && reason === null && massing.fits && gfaM2 < POOR_FIT_SHARE * capacityM2
       ? `Doesn't fit this plot well: it holds ${fmt0(gfaM2)} m², ${fmt0((gfaM2 / capacityM2) * 100)}% of the ${fmt0(capacityM2)} m² this plot can hold. ${massing.notes[0] ?? ''}`.trim()
       : null;
-    const notes = rejected ? [rejected, ...massing.notes] : noHighRise ? [noHighRise] : poorFit ? [poorFit, ...massing.notes.slice(1)] : massing.notes;
+    const notes = rejected ? [rejected, ...massing.notes] : noHighRise ? [noHighRise] : adaptedFails ? [adaptedFails] : poorFit ? [poorFit, ...massing.notes.slice(1)] : massing.notes;
     return {
-      id, ...TITLES[id], fits: massing.fits && reason === null && poorFit === null, notes, parameters: massing.parameters, volumes: reason === null ? volumes : [],
+      id, ...TITLES[id], ...(reason === null ? massing.variant : undefined), fits: massing.fits && reason === null && poorFit === null, notes, parameters: massing.parameters, volumes: reason === null ? volumes : [],
       check: { lines: result.lines, summary: result.summary },
       areaStatement: areaStatement({ summary: result.summary, budgets: analysis.budgets, zone: analysis.zone, buildingType: input.buildingType, market: market.inputs, assumptions: [...market.assumptions, minWidth], hotelRooms: input.hotelRooms }),
     };
@@ -159,18 +185,19 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
 
   // Each typology is tried in every frame; the one that fits with the most floor area is kept.
   const contexts = [ctx, ...frames.slice(1).map((f) => inFrame(ctx, f))];
-  const place = (typology: (c: SiteContext) => Massing): Massing => {
+  // The adapted form of a typology is tried only where its usual form fits in no frame.
+  const place = (typology: (c: SiteContext) => Massing, adapted?: (c: SiteContext) => Massing): Massing => {
     let best: Massing | null = null;
     for (const c of contexts) {
       const m = typology(c);
       if (best === null || (m.fits && (!best.fits || massingGfa(m) > massingGfa(best) + 1e-6))) best = m;
     }
-    return best!;
+    return best!.fits || !adapted ? best! : place(adapted);
   };
-  const towerMassing = place(towerOnPodium);
+  const towerMassing = place(towerOnPodium, slenderTowerOnPodium);
   const tower = build('tower-podium', towerMassing);
   const twin = build('twin-slabs', place((c) => twinSlabs(c, towerMassing.fits ? towerMassing.parameters.storeys! : null)));
-  const courtyard = build('courtyard', place(courtyardBlock));
+  const courtyard = build('courtyard', place(courtyardBlock, openCourtyard));
   // Null only if the checker rejects the plot itself, which analyze has already accepted.
   if (!tower || !twin || !courtyard) return [];
   const max = maxFloorArea(ctx, build, [tower, twin, courtyard]);

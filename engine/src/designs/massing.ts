@@ -8,7 +8,7 @@ import { clipRegion, type Region } from '../envelope/footprint';
 import { signedArea, type Plot } from '../plot';
 import { IS_RESIDENTIAL, RULE_IDS, RULES } from '../rules';
 import { edgeName, type Assumptions, type BuildingType, type Vec2, type Zone } from '../types';
-import { bestRect, overlapArea, rectArea, rectDepth, rectRing, rectWidth, subtractRect, toShape, type Rect, type RoadFrame, type Shape } from './rects';
+import { bestRect, overlapArea, rectArea, rectDepth, rectRing, rectsInside, rectWidth, subtractRect, toShape, type Rect, type RoadFrame, type Shape } from './rects';
 
 /** ASSUMPTIONS that shape the typologies. None is law; the ranges are the brief's. */
 export const TYPOLOGY_ASSUMPTIONS = {
@@ -17,6 +17,11 @@ export const TYPOLOGY_ASSUMPTIONS = {
   towerPlateMaxM2: 1200,
   /** The plate's long side is at most this many times its short side. */
   towerPlateMaxAspect: 2,
+  /** Where no such plate fits, a slender one is tried: at least this long, its long side at most this many times its short side. */
+  slenderPlateMinLengthM: 12,
+  slenderPlateMaxAspect: 3,
+  /** A slender tower stands no taller than this many times its plate's short side. */
+  slenderTowerMaxSlenderness: 10,
   /** Podium storeys: the first that fits, from the preferred count down. */
   podiumStoreys: 3,
   podiumStoreysMin: 2,
@@ -43,6 +48,8 @@ export interface Part {
 }
 
 export interface Massing {
+  /** Set when the typology was placed in an adapted form, such as an L-shaped courtyard block. Replaces the typology's name and summary. */
+  variant?: { name: string; summary: string };
   /** The generator's own claim: the typology was placed inside the envelope at or above its minimum size. */
   fits: boolean;
   /** How it was placed, and what was cut back or would not fit. */
@@ -181,12 +188,72 @@ function trimPodium(podium: Rect, tower: Rect, maxCoverageM2: number): Rect | nu
   return { ...podium, v1: lo };
 }
 
+/** A slender plate cut from a maximal rectangle: along its long side, centred. Null where the rectangle is too narrow or too short. */
+function slenderPlate(maximal: Rect, minWidthM: number): Rect | null {
+  const T = TYPOLOGY_ASSUMPTIONS;
+  const alongU = rectWidth(maximal) >= rectDepth(maximal);
+  const short = Math.min(rectWidth(maximal), rectDepth(maximal));
+  const long = Math.min(Math.max(rectWidth(maximal), rectDepth(maximal)), T.slenderPlateMaxAspect * short, T.towerPlateMaxM2 / short);
+  if (short < minWidthM || long < T.slenderPlateMinLengthM) return null;
+  const [w, d] = alongU ? [long, short] : [short, long];
+  const midU = (maximal.u0 + maximal.u1) / 2;
+  const midV = (maximal.v0 + maximal.v1) / 2;
+  return { u0: midU - w / 2, u1: midU + w / 2, v0: midV - d / 2, v1: midV + d / 2 };
+}
+
+/** How a tower's plate is cut from a maximal rectangle, and how tall that plate may stand. */
+interface PlateRule {
+  fit(maximal: Rect): Rect | null;
+  maxHeightM(plate: Rect): number;
+}
+
+const STANDARD_PLATE: PlateRule = {
+  fit: (m) => {
+    const r = towerPlate(m);
+    return rectArea(r) >= TYPOLOGY_ASSUMPTIONS.towerPlateMinM2 ? r : null;
+  },
+  maxHeightM: () => Infinity,
+};
+
 export function towerOnPodium(ctx: SiteContext): Massing {
   const T = TYPOLOGY_ASSUMPTIONS;
+  const best = placeTower(ctx, STANDARD_PLATE, storeysToTry(ctx.highRiseStorey, ctx.wide.length));
+  if (!best) return unplaced(`No tower fits: no storey at or above ${RULES['M33-1'].params.highRiseFromM} m has room for a ${T.towerPlateMinM2} m² rectangular plate inside the setbacks. Nothing is drawn.`, { storeys: 0, plateM2: 0, podiumStoreys: 0 });
+  return best;
+}
+
+/**
+ * The tower for a plot too narrow for the usual plate: a slender plate along the long side of the
+ * buildable area, no taller than its slenderness allows. Tried only where towerOnPodium fits in no frame.
+ */
+export function slenderTowerOnPodium(ctx: SiteContext): Massing {
+  const T = TYPOLOGY_ASSUMPTIONS;
+  const rule: PlateRule = { fit: (m) => slenderPlate(m, ctx.assumptions.minUsableWidthM), maxHeightM: (plate) => T.slenderTowerMaxSlenderness * Math.min(rectWidth(plate), rectDepth(plate)) };
+  // No plate is wider than the widest rectangle at the first high-rise storey, which bounds the height.
+  const widest = Math.max(0, ...rectsInside(ctx.wide[ctx.highRiseStorey - 1]?.shape ?? null).map((m) => Math.min(rectWidth(m), rectDepth(m))));
+  let top = ctx.highRiseStorey - 1;
+  while (top < ctx.wide.length && ctx.wide[top]!.slab.topZ <= T.slenderTowerMaxSlenderness * widest + 1e-6) top++;
+  // The best count is where the slenderness limit meets the plate, which a spread of counts can miss: look again round the best of the spread.
+  const spread = storeysToTry(ctx.highRiseStorey, top);
+  const coarse = placeTower(ctx, rule, spread);
+  const step = Math.max(1, (spread[1] ?? 0) - (spread[0] ?? 0));
+  const near = coarse ? Array.from({ length: 2 * step - 1 }, (_, i) => coarse.parameters.storeys! - step + 1 + i).filter((n) => n >= ctx.highRiseStorey && n <= top) : [];
+  const best = coarse && placeTower(ctx, rule, near);
+  if (!best) return unplaced(`No tower fits: no storey at or above ${RULES['M33-1'].params.highRiseFromM} m has room for a ${T.towerPlateMinM2} m² plate, or for a slender one at least ${T.slenderPlateMinLengthM} m long, inside the setbacks. Nothing is drawn.`, { storeys: 0, plateM2: 0, podiumStoreys: 0 });
+  return {
+    ...best,
+    variant: { name: 'Tower on podium (slender)', summary: `One slender tower along the long side of the buildable area, on a low podium. The plot is too narrow for a ${T.towerPlateMinM2} m² plate.` },
+    notes: [`The plot has no room for a ${T.towerPlateMinM2} m² plate, so the tower is slender. Its height is held to ${T.slenderTowerMaxSlenderness} times its narrow side, a design assumption.`, ...best.notes],
+  };
+}
+
+function placeTower(ctx: SiteContext, rule: PlateRule, storeyCounts: number[]): Massing | null {
+  const T = TYPOLOGY_ASSUMPTIONS;
   const candidate = (storeys: number) => {
-    const plate = bestRect(ctx.wide[storeys - 1]?.shape ?? null, (m) => {
-      const r = towerPlate(m);
-      return rectArea(r) >= T.towerPlateMinM2 ? { value: r, score: rectArea(r) + 1e-3 * r.v1 } : null;
+    const level = ctx.wide[storeys - 1];
+    const plate = bestRect(level?.shape ?? null, (m) => {
+      const r = rule.fit(m);
+      return r && level!.slab.topZ <= rule.maxHeightM(r) + 1e-6 ? { value: r, score: rectArea(r) + 1e-3 * r.v1 } : null;
     });
     if (!plate) return null;
     for (let podiumStoreys = T.podiumStoreys; podiumStoreys >= T.podiumStoreysMin; podiumStoreys--) {
@@ -200,13 +267,13 @@ export function towerOnPodium(ctx: SiteContext): Massing {
     const gfaM2 = rectArea(plate) * storeys;
     return gfaM2 <= ctx.gfaLimitM2 ? { storeys, plate, podiumStoreys: 0, pieces: [] as Rect[], gfaM2 } : null;
   };
-  const best = bestByGfa(storeysToTry(ctx.highRiseStorey, ctx.wide.length).map(candidate));
-  if (!best) return unplaced(`No tower fits: no storey at or above ${RULES['M33-1'].params.highRiseFromM} m has room for a ${T.towerPlateMinM2} m² rectangular plate inside the setbacks. Nothing is drawn.`, { storeys: 0, plateM2: 0, podiumStoreys: 0 });
+  const best = bestByGfa(storeyCounts.map(candidate));
+  if (!best) return null;
   const { plate, pieces, podiumStoreys, storeys } = best;
   return {
     fits: true,
     notes: [
-      `Tower plate ${fmt(rectWidth(plate))} × ${fmt(rectDepth(plate))} m, ${storeys} storeys, set ${fmt(plate.v0)} m back from ${axis(ctx)}${ctx.frame.alongMainRoad ? ' where the B49 plane allows the height' : ''}.`,
+      `Tower plate ${fmt(rectWidth(plate))} × ${fmt(rectDepth(plate))} m, ${storeys} storeys, set ${fmt(plate.v0)} m back from ${axis(ctx)}${ctx.frame.alongMainRoad ? ' where the height limit from the road allows the height' : ''}.`,
       pieces.length > 0 ? `Podium of ${podiumStoreys} storeys from ${fmt(Math.min(...pieces.map((r) => r.v0)))} m off that line.` : 'No podium: it would leave too little open space or pass the floor-area limit.',
     ],
     parameters: { storeys, plateM2: rectArea(plate), podiumStoreys: pieces.length > 0 ? podiumStoreys : 0 },
@@ -330,6 +397,110 @@ export function courtyardBlock(ctx: SiteContext): Massing {
   };
 }
 
+const transpose = (r: Rect): Rect => ({ u0: r.v0, u1: r.v1, v0: r.u0, v1: r.u1 });
+
+/** A spine wing along u with a return wing at one end (an L) or at both (a U). The wings touch and do not overlap. */
+interface OpenBlock {
+  spine: Rect;
+  returns: Rect[];
+  areaM2: number;
+}
+
+/** How many of the largest return wings at each end of a spine are paired when looking for a U. */
+const RETURNS_TO_PAIR = 6;
+/** How many of the largest spines are tried. */
+const SPINES_TO_TRY = 8;
+
+/**
+ * The largest L or U that the maximal rectangles hold with its spine along u. A return wing reaches
+ * at least `yardMinM` past the spine, so the yard it shelters is that deep, and the two returns of
+ * a U stand at least `yardMinM` apart.
+ */
+function bestOpenBlock(rects: readonly Rect[], yardMinM: number, areaCapM2: number): OpenBlock | null {
+  const T = TYPOLOGY_ASSUMPTIONS;
+  let best: OpenBlock | null = null;
+  const offer = (spine: Rect, returns: Rect[]) => {
+    const areaM2 = rectArea(spine) + returns.reduce((sum, r) => sum + rectArea(r), 0);
+    if (areaM2 <= areaCapM2 && (best === null || areaM2 > best.areaM2)) best = { spine, returns, areaM2 };
+  };
+  // The longest spines only: the search is one pass over every rectangle per spine, and a short spine does not win.
+  const wingOf = (m: Rect) => Math.min(T.wingDepthM, rectDepth(m));
+  const spines = rects.filter((m) => rectWidth(m) >= rectDepth(m) && wingOf(m) >= T.wingDepthMinM).sort((p, q) => rectWidth(q) * wingOf(q) - rectWidth(p) * wingOf(p)).slice(0, SPINES_TO_TRY);
+  for (const m of spines) {
+    const wing = wingOf(m);
+    // The spine lies against one long side of its rectangle and the returns go out past the other.
+    for (const toward of [1, -1] as const) {
+      const spine: Rect = toward === 1 ? { ...m, v1: m.v0 + wing } : { ...m, v0: m.v1 - wing };
+      const edge = toward === 1 ? spine.v1 : spine.v0;
+      const atLow: Rect[] = [];
+      const atHigh: Rect[] = [];
+      for (const r of rects) {
+        const reach = toward === 1 ? r.v1 - edge : edge - r.v0;
+        const joins = toward === 1 ? r.v0 <= edge + 1e-9 : r.v1 >= edge - 1e-9;
+        const lo = Math.max(r.u0, spine.u0);
+        const hi = Math.min(r.u1, spine.u1);
+        if (!joins || reach < yardMinM || hi - lo < T.wingDepthMinM) continue;
+        const width = Math.min(T.wingDepthM, hi - lo);
+        const v = toward === 1 ? { v0: edge, v1: r.v1 } : { v0: r.v0, v1: edge };
+        atLow.push({ u0: lo, u1: lo + width, ...v });
+        atHigh.push({ u0: hi - width, u1: hi, ...v });
+      }
+      const largest = (list: Rect[]) => list.sort((p, q) => rectArea(q) - rectArea(p)).slice(0, RETURNS_TO_PAIR);
+      // The spine is cut to end flush with its return, so the block is an L or a U and never a T.
+      for (const a of largest(atLow)) {
+        if (spine.u1 - a.u1 >= yardMinM) offer({ ...spine, u0: a.u0 }, [a]);
+        for (const b of largest(atHigh)) if (b.u0 - a.u1 >= yardMinM) offer({ ...spine, u0: a.u0, u1: b.u1 }, [a, b]);
+      }
+      for (const b of largest(atHigh)) if (b.u0 - spine.u0 >= yardMinM) offer({ ...spine, u1: b.u1 }, [b]);
+    }
+  }
+  return best;
+}
+
+/**
+ * The courtyard block for a plot that cannot hold a closed ring: wings on two sides of a yard (an
+ * L) or on three (a U), the yard open to the rest. Tried only where courtyardBlock fits in no frame.
+ */
+export function openCourtyard(ctx: SiteContext): Massing {
+  const T = TYPOLOGY_ASSUMPTIONS;
+  const yardMin = RULES['M55-48'].params.bothMidM;
+  const uncapped = new Map<Shape, { u: OpenBlock | null; v: OpenBlock | null }>();
+  const candidate = (storeys: number) => {
+    const shape = ctx.wide[storeys - 1]?.shape;
+    if (!shape) return null;
+    const areaCap = Math.min(ctx.maxCoverageM2, ctx.gfaLimitM2 / storeys);
+    const rects = rectsInside(shape);
+    // Storeys that share a footprint share the search, unless the area limit of this storey count cuts in.
+    let largest = uncapped.get(shape);
+    if (!largest) uncapped.set(shape, (largest = { u: bestOpenBlock(rects, yardMin, Infinity), v: bestOpenBlock(rects.map(transpose), yardMin, Infinity) }));
+    const within = (block: OpenBlock | null, from: () => Rect[]) => (block === null || block.areaM2 <= areaCap ? block : bestOpenBlock(from(), yardMin, areaCap));
+    const alongU = within(largest.u, () => rects);
+    const alongV = within(largest.v, () => rects.map(transpose));
+    const turned = alongV !== null && (alongU === null || alongV.areaM2 > alongU.areaM2);
+    const block = turned ? { spine: transpose(alongV.spine), returns: alongV.returns.map(transpose), areaM2: alongV.areaM2 } : alongU;
+    return block && { storeys, block, turned, gfaM2: block.areaM2 * storeys };
+  };
+  const best = bestByGfa(storeysToTry(T.courtyardStoreysMin, Math.min(T.courtyardStoreysMax, ctx.wide.length)).map(candidate));
+  if (!best) return unplaced(`No courtyard block fits: at ${T.courtyardStoreysMin} storeys there is no room inside the setbacks for a ring of ${T.wingDepthMinM} m wings round a ${yardMin} m yard, or for wings on two or three sides of one. Nothing is drawn.`, { storeys: 0, wingDepthM: 0, yardWidthM: 0, yardDepthM: 0 });
+  const { block, storeys, turned } = best;
+  const { spine, returns } = block;
+  const [length, depth] = turned ? [rectDepth(spine), rectWidth(spine)] : [rectWidth(spine), rectDepth(spine)];
+  const along = (r: Rect) => (turned ? rectDepth(r) : rectWidth(r));
+  const reach = Math.min(...returns.map((r) => (turned ? rectWidth(r) : rectDepth(r))));
+  const yardLength = length - returns.reduce((sum, r) => sum + along(r), 0);
+  const sides = returns.length === 2 ? 'three' : 'two';
+  const shapeName = returns.length === 2 ? 'U' : 'L';
+  return {
+    fits: true,
+    variant: { name: `Courtyard (${shapeName}-shape)`, summary: `Wings of ${T.courtyardStoreysMin} to ${T.courtyardStoreysMax} floors on ${sides} sides of a yard that is open on the rest and counts as open space. The plot is too narrow for a closed ring.` },
+    notes: [
+      `A closed ring does not fit, so the block is ${shapeName === 'L' ? 'an L' : 'a U'}: a wing ${fmt(length)} × ${fmt(depth)} m with ${returns.length === 2 ? 'a return wing at each end' : 'a return wing at one end'} reaching ${fmt(reach)} m past it, ${storeys} storeys. The yard between them, ${fmt(yardLength)} × ${fmt(reach)} m, is open on ${returns.length === 2 ? 'one side' : 'two sides'} and counts as open space.`,
+    ],
+    parameters: { storeys, wingDepthM: depth, yardWidthM: yardLength, yardDepthM: reach },
+    parts: [spine, ...returns].map((r) => rectPart(ctx, 'wing', r, 1, storeys)),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // 4. Max floor area: the envelope itself, storey by storey, up to a floor-area limit.
 
@@ -355,7 +526,7 @@ const sameRing = (a: readonly Vec2[], b: readonly Vec2[]) => a.length === b.leng
 const levelsOf = (ctx: SiteContext, buildingClass: BuildingClass) => (buildingClass === 'wide' ? ctx.wide : ctx.low);
 
 const CLASS_NOTE: Readonly<Record<BuildingClass, string>> = {
-  wide: ', stepping back under the B49 plane',
+  wide: ', stepping back under the height limit from the road',
   low: `, kept under ${RULES['M33-1'].params.highRiseFromM} m and under ${RULES['M33-1'].params.extraLargeFromM2.toLocaleString('en-US')} m² so that M33-4 does not apply`,
 };
 

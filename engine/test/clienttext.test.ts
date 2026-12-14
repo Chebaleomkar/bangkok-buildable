@@ -226,3 +226,36 @@ describe('design volumes carry the names the notes use', () => {
     expect(twin.check.lines.find((l) => l.ruleId === 'M33-4')!.note).toMatch(/^Tightest case: slab [12] \(building top [\d.]+ m\) to edge [A-D]\.$/);
   });
 });
+
+describe('designs follow the floor area budget of the analysis (QA)', () => {
+  const off = (ids: string[]): EngineInput => ({ ...DEMO, enabledRules: engine.RULE_IDS.filter((id) => !ids.includes(id)) });
+  const maxArea = (input: EngineInput) => {
+    const analysis = ok(analyze(input));
+    return { analysis, design: generateDesigns(input, analysis)[3]! };
+  };
+
+  it('with the caps on, the max floor area design stops at the zone cap', () => {
+    const { analysis, design } = maxArea(DEMO);
+    expect(design.check.summary.gfaM2).toBeCloseTo(analysis.budgets.farCapM2, 0);
+    expect(design.check.summary.pass).toBe(true);
+  });
+
+  it('with both floor-area-ratio rules off it grows toward the envelope, and the two caps are reported, not failed', () => {
+    const { analysis, design } = maxArea(off(['P1', 'M33-5']));
+    expect(analysis.budgets.maxGfaM2).toBe(Infinity);
+    expect(design.check.summary.gfaM2).toBeGreaterThan(0.95 * analysis.budgets.envelopeAreaM2);
+    expect(design.check.summary.gfaM2).toBeLessThanOrEqual(analysis.budgets.envelopeAreaM2 + 1e-6);
+    expect(design.check.summary).toMatchObject({ pass: true, failedRuleIds: [] });
+    const caps = design.check.lines.filter((l) => l.ruleId === 'P1' || l.ruleId === 'M33-5');
+    expect(caps.map((l) => [l.result, l.pass])).toEqual([['INFO', null], ['INFO', null]]);
+    expect(caps[0]!.note).toContain('Switched off by you, so not tested');
+    expect(design.areaStatement.farAllowed).toBeNull();
+  });
+
+  it('with only P1 off, the other cap still holds the design', () => {
+    // P1 off leaves M33-5, which is the same 10 : 1 in พ.5 (2013 plan): the design stays at the cap and passes.
+    const { analysis, design } = maxArea(off(['P1']));
+    expect(design.check.summary.gfaM2).toBeLessThanOrEqual(analysis.budgets.m33_5CapM2 + 1e-6);
+    expect(design.check.lines.find((l) => l.ruleId === 'M33-5')!.result).toBe('PASS');
+  });
+});
