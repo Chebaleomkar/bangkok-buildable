@@ -1,0 +1,16 @@
+{
+  "name": "@bangkok-buildable/eval",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx run.mjs",
+    "snapshot": "node snapshot.mjs"
+  },
+  "dependencies": {
+    "proj4": "^2.23.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}
