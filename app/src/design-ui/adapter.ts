@@ -81,6 +81,7 @@ export function toDesignView(design: Design, site: Site): DesignView {
     name: design.name,
     summary: design.summary,
     notes: design.notes,
+    fits: design.fits,
     volumes,
     area: {
       plotAreaM2: a.plotAreaM2,

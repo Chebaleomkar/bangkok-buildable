@@ -123,3 +123,11 @@
 .dui-sun-presets button[aria-pressed='true'] { border-color: var(--dui-ink); }
 
 @media (prefers-reduced-motion: reduce) { .dui-def { transition: none; } }
+
+.dui-option.is-poor-fit .dui-option-btn { opacity: 0.62; }
+.dui-option.is-poor-fit.is-selected .dui-option-btn { opacity: 1; }
+.dui-poorfit { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); font-style: italic; white-space: normal; max-width: 20ch; }
+.dui-design-notes { margin: 0 0 14px; font-size: 12px; color: var(--dui-muted); }
+.dui-design-notes ul { margin: 0; padding-left: 16px; }
+.dui-design-notes.is-poor-fit { border-left: 3px solid var(--dui-muted); padding-left: 10px; }
+.dui-poorfit-head { margin: 0 0 4px; font-weight: 600; color: var(--dui-ink); }

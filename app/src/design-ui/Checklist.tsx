@@ -8,7 +8,9 @@ type Props = {
 }
 
 const ORDER: Record<FindingLine['result'], number> = { FAIL: 0, PASS: 1, INFO: 2, 'N/A': 3 }
-const rank = (l: FindingLine) => ORDER[l.result] * 2 + (l.result === 'PASS' && !l.binding ? 1 : 0)
+/** Only PASS and FAIL were measured; anything else (INFO, N/A, a future NOT_CHECKED) reads as not checked, never as a pass. */
+const VERDICT: Record<string, string> = { PASS: 'Pass', FAIL: 'Fail', 'N/A': 'Not applicable' }
+const rank = (l: FindingLine) => (ORDER[l.result] ?? 2) * 2 + (l.result === 'PASS' && !l.binding ? 1 : 0)
 
 const STATUS_TEXT: Record<FindingLine['status'], string> = {
   CONFIRMED: 'Confirmed',
@@ -42,7 +44,7 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
             {lines.map((l) => {
               const pin = pins.get(l.id)
               const focused = l.id === focusedLineId
-              const cls = ['dui-rule', `is-${l.result === 'N/A' ? 'na' : l.result.toLowerCase()}`, l.binding ? 'is-binding' : '', focused ? 'is-focused' : '']
+              const cls = ['dui-rule', `is-${l.result === 'N/A' ? 'na' : l.result === 'PASS' || l.result === 'FAIL' ? l.result.toLowerCase() : 'info'}`, l.binding ? 'is-binding' : '', focused ? 'is-focused' : '']
               return (
                 <tr
                   key={l.id}
@@ -92,7 +94,7 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
                   <td className="num">{l.required === null ? '–' : fmtComparison(l.comparison) + fmtValue(l.required, l.unit)}</td>
                   <td className="num">{fmtValue(l.measured, l.unit)}</td>
                   <td className="dui-result">
-                    <span className="dui-verdict">{l.result}</span>
+                    <span className="dui-verdict">{VERDICT[l.result] ?? 'Not checked'}</span>
                     {l.binding && <span className="dui-binding">At limit</span>}
                   </td>
                 </tr>
