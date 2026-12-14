@@ -225,7 +225,11 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
         </div>
       </dl>
       <p className="aside">
-        Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
+        {!uncapped && b.gfaBindingRuleIds.includes('M33-2') ? (
+          <>Allowed is capped by road access ({RULES['M33-2'].label}, M33-2) at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>; the <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
+        ) : (
+          <>Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
+        )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
         <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {uncapped ? 'with no floor-area cap, only the setbacks and height plane limit it.' : capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
         {r.stoppedBy === 'max-storeys' && ` No rule limits the height here: the envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
       </p>
