@@ -45,7 +45,7 @@ describe('1. rectangle 40 × 60 m, one road edge (ROW 12 m), ย.10 (2013 plan),
 
   it('applies the extra-large regime and says so', () => {
     expect(r.sizeRegime.extraLarge).toBe(true);
-    expect(r.zone.label).toBe('ย.10 (2013 plan)');
+    expect(r.zone.label).toBe('Residential zone Y.10 (2013 plan)');
   });
 
   it('matches the hand-computed per-storey footprints within 0.5 m²', () => {
@@ -336,7 +336,7 @@ describe('10. the same rectangle as พ.5 (2013 plan): FAR 10 equals the M33-5 c
   const r = ok(analyze(input));
 
   it('reports P1 and M33-5 both binding at 24,000 m²', () => {
-    expect(r.zone).toMatchObject({ label: 'พ.5 (2013 plan)', far: 10, osrPercent: 3 });
+    expect(r.zone).toMatchObject({ label: 'Commercial zone P.5 (2013 plan)', far: 10, osrPercent: 3 });
     expect(r.budgets.farCapM2).toBeCloseTo(24000, 2);
     expect(r.budgets.m33_5CapM2).toBeCloseTo(24000, 2);
     expect(r.budgets.maxGfaM2).toBeCloseTo(24000, 2);
@@ -360,7 +360,7 @@ describe('10. the same rectangle as พ.5 (2013 plan): FAR 10 equals the M33-5 c
     const p4 = ok(analyze({ ...RECT_40x60, zone: 'พ.4' })).eligibility.find((l) => l.ruleId === 'P4')!;
     expect(p4).toMatchObject({ pass: true, unverifiedAllowed: true });
     expect(p4.finding).toContain('UNVERIFIED');
-    expect(p4.finding).toContain('พ.4 (2013 plan)');
+    expect(p4.finding).toContain('Commercial zone P.4 (2013 plan)');
   });
 
   it('checks end to end: the envelope up to the cap (storeys 1–19, 23,860.2 m²) passes every row', () => {

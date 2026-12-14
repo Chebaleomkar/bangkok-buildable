@@ -69,7 +69,7 @@ describe('client-facing text', () => {
 
   it('walks the notes it is meant to: tightest cases, the corner cut-off, a part outside, a gap, a bad volume, both access limits', () => {
     const all = strings.map(([, text]) => text).join('\n');
-    for (const phrase of ['Tightest case:', 'at the corner of edges A and B', 'outside the plot', 'the buildings of tower and slab 2', 'Part 1: the footprint has no area', 'Exempt (small residential)', 'so this shows the largest building under 23 m', 'floor area is capped at 30,000 m²', 'is not modelled. This tool models zones', 'Road width on edge C', 'Edge A has no length', 'so this design goes past those floor area limits', 'and the adapted form (Tower on podium (slender)) fails', 'so the tower is slender', 'so the block is an L']) {
+    for (const phrase of ['Tightest case:', 'at the corner of edges A and B', 'outside the plot', 'the buildings of tower and slab 2', 'Part 1: the footprint has no area', 'Exempt (small residential)', 'so this shows the largest building under 23 m', 'floor area is capped at 30,000 m²', 'is not modelled. This tool models Y.5', 'Road width on edge C', 'Edge A has no length', 'so this design goes past those floor area limits', 'and the adapted form (Tower on podium (slender)) fails', 'so the tower is slender', 'so the block is an L']) {
       expect(all, phrase).toContain(phrase);
     }
     expect(strings.length).toBeGreaterThan(5000);
@@ -120,13 +120,13 @@ describe('requirements the checker does not measure are lines of their own', () 
   it('analyze lists the same three as NOT_CHECKED after the measured M33-2 line', () => {
     const e = ok(analyze({ ...RECT_40x60, zone: 'พ.5' })).eligibility.filter((l) => l.ruleId.startsWith('M33-'));
     expect(e.map((l) => [l.ruleId, l.result])).toEqual([['M33-2', 'PASS'], ['M33-2', 'NOT_CHECKED'], ['M33-2', 'NOT_CHECKED'], ['M33-3', 'NOT_CHECKED']]);
-    expect(e[0]!.requirement).toBe('A plot side ≥ 12 m long on a road with right of way ≥ 10 m');
+    expect(e[0]!.requirement).toBe('A plot side at least 12 m long on a road with right of way of at least 10 m');
   });
 
   it('a low-rise-only plot still has its M33-2 line, failing with the reason', () => {
     const r = ok(analyze(NARROW_ROAD));
     expect(r.regime?.kind).toBe('low-rise-only');
-    expect(r.eligibility.filter((l) => l.ruleId === 'M33-2')).toMatchObject([{ result: 'FAIL', pass: false, finding: 'No road here has a right of way ≥ 10 m (widest 6 m). The building shown is kept under 23 m and 10,000 m², where this rule does not apply' }]);
+    expect(r.eligibility.filter((l) => l.ruleId === 'M33-2')).toMatchObject([{ result: 'FAIL', pass: false, finding: 'No road here has a right of way of at least 10 m (widest 6 m). The building shown is kept under 23 m and 10,000 m², where this rule does not apply' }]);
   });
 });
 
@@ -146,7 +146,7 @@ describe('citations, statuses and the use table', () => {
   });
 
   it('P4 says how the 500 m is measured and what the size band is taken on', () => {
-    expect(RULES.P4.statusNote).toContain('boundary of the station platform (ข้อ ๓๗, confirmed)');
+    expect(RULES.P4.statusNote).toContain('boundary of the station platform (clause 37, confirmed)');
     expect(RULES.P4.statusNote).toContain('The law says operating area');
     expect(RULES.P4.source.clause).toContain('ข้อ ๒๒');
   });
@@ -210,7 +210,7 @@ describe('a zone with no rows is refused', () => {
     const r = analyze(input);
     expect(r).toMatchObject({ status: 'invalid', refusal: { kind: 'zone-not-modelled', zone: 'ส' } });
     if (r.status !== 'invalid') throw new Error('expected a refusal');
-    expect(r.refusal!.note).toBe('ส (2013 plan) is not modelled. This tool models zones ย.5, ย.6, ย.7, ย.8, ย.9, ย.10, พ.3, พ.4, พ.5 of the 2013 plan, so it shows no floor area limit, no buildable volume and no designs for this plot.');
+    expect(r.refusal!.note).toBe('Public and institutional land S (2013 plan) is not modelled. This tool models Y.5, Y.6, Y.7, Y.8, Y.9, Y.10, P.3, P.4, P.5 of the 2013 plan, so it shows no floor area limit, no buildable volume and no designs for this plot.');
     expect(r.errors[0]).toMatchObject({ code: 'unknown-zone', message: r.refusal!.note });
     expect(generateDesigns(input, r)).toEqual([]);
     expect(ruleCosts(input)).toEqual([]);
@@ -250,7 +250,7 @@ describe('designs follow the floor area budget of the analysis (QA)', () => {
     expect(design.check.summary.gfaM2).toBeLessThanOrEqual(analysis.budgets.envelopeAreaM2 + 1e-6);
     // The checker has no switches: its verdict on the two caps stands, and the design says why it goes past them.
     expect(design.check.summary).toMatchObject({ pass: false, failedRuleIds: ['P1', 'M33-5'] });
-    expect(design.notes.at(-1)).toBe('You switched off P1 and M33-5, so this design goes past those floor area limits. The checklist still tests every rule and shows the failure.');
+    expect(design.notes.at(-1)).toBe('You switched off "floor area limit of the zone (total floor area divided by plot area)" and "floor area limit for high-rise and extra-large buildings", so this design goes past those floor area limits. The checklist still tests every rule and shows the failure.');
     expect(design.areaStatement.farAllowed).toBeNull();
   });
 

@@ -36,8 +36,8 @@ function limitParts(r: Analysed, costs: Costs | null): { parts: LimitPart[]; fal
   const ids: RuleId[] = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
   const { both, rest } = splitFarPair(ids, (id) => id)
   const parts: LimitPart[] = [
-    ...(both ? [{ key: 'far', text: `Floor area ratio ${fmt(r.zone.far, 0)} : 1 (zone plan, P1; also MR 33, M33-5)` }] : []),
-    ...rest.map((id) => ({ key: id, text: `${capital(shortName(id, RULES[id].label))} (${id})`, title: RULES[id].label })),
+    ...(both ? [{ key: 'far', text: `Floor area limit: ${fmt(r.zone.far, 0)} times the plot area` }] : []),
+    ...rest.map((id) => ({ key: id, text: capital(shortName(id, RULES[id].label)), title: RULES[id].label })),
   ]
   return { parts, fallback: capBinds ? "the plan's floor-area cap" : 'the setbacks and height plane', capBinds }
 }
@@ -126,7 +126,7 @@ function Headline({ r, costs, zoneLabel, design, onWhy }: { r: Analysed; costs: 
         {uncapped ? (
           <>Both floor-area rules are switched off, so only the setbacks and the height plane limit the building.</>
         ) : byAccess ? (
-          <>Allowed is capped by road access (M33-2) at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>. The <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
+          <>Allowed is capped by road access at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>. The <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
         ) : (
           <>Allowed is the plan's cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
         )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}

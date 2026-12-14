@@ -1,6 +1,7 @@
 import { useCallback, useRef, type ReactNode } from 'react'
 import { GlossaryContext, useGlossary } from './glossaryContext'
-import glossaryRaw from '../../research/glossary.md?raw'
+// The app's English-only copy of research/glossary.md (no Thai terms, sources in plain English).
+import glossaryRaw from './content/glossary.md?raw'
 
 /** Bold names and bare URLs, the only inline markup research/glossary.md uses. */
 function inline(text: string): ReactNode[] {

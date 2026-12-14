@@ -3,7 +3,7 @@ import { evaluateEligibility, longestFrontage, type EligibilityLine } from './el
 import { b51Triangles, type BuildingClass, type EdgeDemand, type HeightClass } from './envelope/distances';
 import { computeSlabs, toPolygons, totalArea, totalVolume, type LocalEnvelope, type StoppedBy } from './envelope/envelope';
 import { parsePlot, type Plot } from './plot';
-import { GEOMETRIC_RULE_IDS, IS_RESIDENTIAL, RULE_IDS, RULES, ZONES } from './rules';
+import { GEOMETRIC_RULE_IDS, IS_RESIDENTIAL, romanZone, RULE_IDS, RULES, zoneName, ZONES } from './rules';
 import {
   DEFAULT_ASSUMPTIONS,
   inputError,
@@ -176,7 +176,7 @@ export const FAR_BONUS_NOTE = `Bonus floor area: up to +${RULES.P6.params.maxBon
 /** A zone the rule table has no row for, such as ส. The code is shown with its plan year, as every zone is. */
 export function zoneRefusal(zone: unknown): Refusal {
   const code = String(zone);
-  return { kind: 'zone-not-modelled', zone: code, note: `${code} (2013 plan) is not modelled. This tool models zones ${Object.keys(ZONES).join(', ')} of the 2013 plan, so it shows no floor area limit, no buildable volume and no designs for this plot.` };
+  return { kind: 'zone-not-modelled', zone: code, note: `${zoneName(code)} is not modelled. This tool models ${Object.keys(ZONES).map(romanZone).join(', ')} of the 2013 plan, so it shows no floor area limit, no buildable volume and no designs for this plot.` };
 }
 
 /** A project held under a threshold is shown this far under it (ruling: 9,999.99 m² under 10,000 m²). */
@@ -297,7 +297,7 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
     return withTier({
       access: undefined,
       envelope: wide, maxGfaM2: caps.capM2, gfaBindingRuleIds: caps.bindingRuleIds, exclusive: false,
-      regime: { ...base, buildingClass: 'wide', extraLarge: true, highRise: isHighRise(wide), m334BuildingWide: true, explanation: `Set by the user: extra-large project, so every storey keeps ${RULES['M33-4'].params.distanceM} m from the plot boundary (M33-4).` },
+      regime: { ...base, buildingClass: 'wide', extraLarge: true, highRise: isHighRise(wide), m334BuildingWide: true, explanation: `Set by the user: extra-large project, so every storey keeps ${RULES['M33-4'].params.distanceM} m from the plot boundary.` },
     });
   }
   const low = computeSlabs(plot, enabled, assumptions, 'low', assumptions.maxStoreys, lowOnly);
@@ -311,8 +311,8 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
   if (!lowOnly && (wideGfa > lowGfa || (wideGfa === lowGfa && lowHeld && !wideHeld))) {
     const extraLarge = wideGfa >= threshold && !wideHeld;
     const explanation = extraLarge
-      ? `A full build reaches ${fmtM2(threshold)} m² or more, so the project is extra-large (M33-1) and every storey keeps ${sixM} m from the plot boundary (M33-4).`
-      : `The largest building here is a high-rise (${highRiseFromM} m or more, M33-1), so every storey keeps ${sixM} m from the plot boundary (M33-4), the podium included.${wideHeld ? ` Floor area is held under ${fmtM2(threshold)} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
+      ? `A full build reaches ${fmtM2(threshold)} m² or more, so the project is extra-large and every storey keeps ${sixM} m from the plot boundary.`
+      : `The largest building here is a high-rise (${highRiseFromM} m or more), so every storey keeps ${sixM} m from the plot boundary, the podium included.${wideHeld ? ` Floor area is held under ${fmtM2(threshold)} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
     return withTier({
       access: undefined,
       envelope: wide, maxGfaM2: wideHeld ? threshold : caps.capM2, gfaBindingRuleIds: wideHeld ? ['M33-1'] : caps.bindingRuleIds, exclusive: wideHeld,
@@ -322,9 +322,9 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
   const heightHeld = low.stoppedBy === 'high-rise-threshold';
   const bandHeld = low.stoppedBy === 'height-band';
   const explanation = [
-    bandHeld ? `The building stops at ${low.slabs.length} storeys. The distances from the boundary (M55-50, B54 and B55) are set by the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
-    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The building stops below ${highRiseFromM} m, so it is not a high-rise and the ${sixM} m high-rise distance (M33-4) does not apply. A high-rise would need ${sixM} m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${fmtM2(threshold)} m² of floor area, so the ${sixM} m high-rise distance (M33-4) does not apply.`,
-    lowHeld ? `Floor area is held under ${fmtM2(threshold)} m² so the project stays below the extra-large threshold (M33-1).` : '',
+    bandHeld ? `The building stops at ${low.slabs.length} storeys. The distances from the boundary are set by the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
+    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The building stops below ${highRiseFromM} m, so it is not a high-rise and the ${sixM} m high-rise distance does not apply. A high-rise would need ${sixM} m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${fmtM2(threshold)} m² of floor area, so the ${sixM} m high-rise distance does not apply.`,
+    lowHeld ? `Floor area is held under ${fmtM2(threshold)} m² so the project stays below the extra-large threshold.` : '',
   ].filter(Boolean).join(' ');
   // Low-rise only: the cap is the extra-large threshold even where the envelope falls short of it.
   const held = lowHeld || (lowOnly && caps.capM2 >= threshold);
@@ -341,7 +341,7 @@ function openSpaceBudget(plot: Plot, zone: Zone, buildingType: BuildingType, ena
   const floorShare = share(RULES['M55-33'].params);
   const all: OpenSpaceBudget['byRule'] = [
     { ruleId: 'P2', requiredM2: (zone.osrPercent / 100) * gfaM2, basis: `${zone.osrPercent}% of ${gfaM2.toFixed(0)} m² total floor area` },
-    { ruleId: 'B52(1)/(2)', requiredM2: (landShare / 100) * plot.areaM2, basis: `${landShare}% of ${plot.areaM2.toFixed(0)} m² land area (M33-6 asks the same)` },
+    { ruleId: 'B52(1)/(2)', requiredM2: (landShare / 100) * plot.areaM2, basis: `${landShare}% of ${plot.areaM2.toFixed(0)} m² land area (the high-rise rule asks the same)` },
     { ruleId: 'M55-33', requiredM2: (floorShare / 100) * groundSlabM2, basis: `${floorShare}% of the ${groundSlabM2.toFixed(0)} m² largest floor` },
   ];
   const byRule = all.filter((row) => enabled.has(row.ruleId));

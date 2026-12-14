@@ -2,9 +2,9 @@ import { memo } from 'react'
 import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type RuleCost, type RuleId } from '@engine'
 import type { Costs, ShownResult } from './engineBridge'
 import { edgeName } from './theme'
-import { ruleLinks } from './sources'
+import { ruleLinks, sourceLine } from './sources'
 import { fmt, prose } from './format'
-import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
+import { capital, shortName, STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
 type Analysed = Exclude<ShownResult, { status: 'invalid' }>
@@ -94,7 +94,7 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
           <p className="alert">{r.message}</p>
           {r.emptiedBy.length > 0 && (
             <div className="actions">
-              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)} title={id}>Switch off: {RULES[id].label}</button>)}
+              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)} data-rule={id}>Switch off: {RULES[id].label}</button>)}
             </div>
           )}
         </>
@@ -123,14 +123,14 @@ function Budget({ r }: { r: Analysed }) {
     <section>
       <h2>Floor area</h2>
       <div className="bars">
-        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
+        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => RULES[id].label.toLowerCase()).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
       <p className="aside">{FLOOR_AREA_BASIS_NOTE} {FAR_BONUS_NOTE}</p>
       <dl className="ledger">
         <div><dt>Plot area</dt><dd>{m2(b.plotAreaM2)}</dd></div>
-        <div><dt>P1, zone FAR {r.zone.far} × plot</dt><dd>{m2(b.farCapM2)}</dd></div>
-        <div><dt>M33-5, FAR {RULES['M33-5'].params.maxFar} × plot</dt><dd>{m2(b.m33_5CapM2)}</dd></div>
+        <div><dt>Zone limit, {fmt(r.zone.far)} times the plot area</dt><dd>{m2(b.farCapM2)}</dd></div>
+        <div><dt>High-rise limit, {fmt(RULES['M33-5'].params.maxFar)} times the plot area</dt><dd>{m2(b.m33_5CapM2)}</dd></div>
       </dl>
 
       <h3>Open space required (<Term term="osr">open space ratio, OSR</Term>, and the other open-space rules)</h3>
@@ -138,7 +138,7 @@ function Budget({ r }: { r: Analysed }) {
         {os.byRule.map((row) => (
           <div key={row.ruleId} className={os.bindingRuleIds.includes(row.ruleId) ? 'binding' : undefined}>
             <dt>
-              <span className="rid">{row.ruleId}</span> {prose(row.basis)}
+              <span className="rid" data-rule={row.ruleId}>{capital(shortName(row.ruleId, RULES[row.ruleId].label))}</span> {prose(row.basis)}
               {os.bindingRuleIds.includes(row.ruleId) && <em> binding</em>}
             </dt>
             <dd>{m2(row.requiredM2)}</dd>
@@ -214,25 +214,24 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
   const value = ruleValue(rule.id, r)
   const links = ruleLinks(rule.id)
   return (
-    <li className={`rule${on ? '' : ' off'}`}>
+    <li className={`rule${on ? '' : ' off'}`} data-rule={rule.id}>
       <div className="rule-head">
         <span className="rule-label">{rule.label}</span>
         {toggle && (
           <label className="switch" title={on ? `Switch off: ${rule.label}` : `Switch on: ${rule.label}`}>
-            <input type="checkbox" checked={on} onChange={() => onToggle(rule.id)} aria-label={`${rule.label} (${rule.id}) on`} />
+            <input type="checkbox" checked={on} onChange={() => onToggle(rule.id)} aria-label={`${rule.label}: on`} />
             <span />
           </label>
         )}
       </div>
       <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{STATUS_WORDS[rule.status]}</p>
-      {rule.sameAs && <p className="aside">Same numbers as {rule.sameAs}, applied once there.</p>}
+      {rule.sameAs && <p className="aside">Same numbers as “{RULES[rule.sameAs].label}”, applied once there.</p>}
       {value && <p className="rule-value">{value}</p>}
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
       {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
       <p className="source">
-        <a href={links.official ?? rule.source.url} target="_blank" rel="noreferrer" title={rule.source.thai ?? undefined}>{rule.source.document}, {rule.source.clause}</a>
+        <a href={links.official ?? rule.source.url} target="_blank" rel="noreferrer">{sourceLine(rule.id)}</a>
         {links.archive && <a className="archive" href={links.archive.url} target="_blank" rel="noreferrer" title={links.archive.label}>archived copy</a>}
-        <span className="rid-small">{rule.id}</span>
       </p>
     </li>
   )
@@ -253,9 +252,9 @@ function costText(on: boolean, cost: RuleCost | null, costs: Costs | null): stri
 /** The engine's own figures for a rule on this plot: setbacks per edge, budgets, or an eligibility finding. */
 function ruleValue(id: RuleId, r: Analysed): string | null {
   const b = r.budgets
-  if (id === 'P1') return `FAR ${r.zone.far} for ${r.zone.label}: ${m2(b.farCapM2)}`
+  if (id === 'P1') return `${fmt(r.zone.far)} times the plot area in ${r.zone.label}: ${m2(b.farCapM2)}`
   if (id === 'M33-5') return m2(b.m33_5CapM2)
-  if (id === 'P2') return `OSR ${r.zone.osrPercent}% of floor area`
+  if (id === 'P2') return `${r.zone.osrPercent}% of total floor area`
   const os = b.openSpace.byRule.find((row) => row.ruleId === id)
   if (os) return `${m2(os.requiredM2)}: ${prose(os.basis)}`
   const el = r.eligibility.find((e) => e.ruleId === id)
@@ -336,9 +335,9 @@ function Eligibility({ r }: { r: Analysed }) {
           const state = STATE_OF[e.result]
           return (
             // A rule can return several lines (P7 has three), so the id alone is not a unique key.
-            <li key={`${e.ruleId}#${i}`} className={`check check-${state}`}>
+            <li key={`${e.ruleId}#${i}`} className={`check check-${state}`} data-rule={e.ruleId}>
               <span className="check-mark">{CHECK_LABEL[state]}</span>
-              <span className="rid">{e.ruleId}</span>
+
               <p>{e.requirement}</p>
               <p className="aside">{e.finding}</p>
             </li>

@@ -85,7 +85,7 @@ export const MARKET_DEFAULTS: Readonly<Record<BuildingType, Readonly<Record<keyo
 };
 
 const LABELS: Readonly<Record<keyof MarketInputs, { label: string; unit: string }>> = {
-  efficiency: { label: 'Efficiency (saleable area ÷ gross floor area)', unit: 'ratio' },
+  efficiency: { label: 'Efficiency (saleable area divided by gross floor area)', unit: 'ratio' },
   unitSizeM2: { label: 'Average unit or key size', unit: 'm²' },
   costLowPerM2: { label: 'Construction cost, low', unit: 'THB/m²' },
   costHighPerM2: { label: 'Construction cost, high', unit: 'THB/m²' },

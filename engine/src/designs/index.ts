@@ -83,7 +83,7 @@ export const DESIGN_ASSUMPTIONS: readonly AssumptionValue[] = [
   typology('courtyardStoreysMax', 'Courtyard block storeys, most', 'storeys'),
   typology('wingDepthM', 'Courtyard wing depth, preferred', 'm'),
   typology('wingDepthMinM', 'Courtyard wing depth, smallest', 'm'),
-  { key: 'courtyardYardMinM', label: 'Courtyard yard width, smallest', value: RULES['M55-48'].params.bothMidM, unit: 'm', kind: 'ASSUMPTION', source: 'Design assumption: taken equal to the M55-48 gap between facing walls with openings. The rule itself is about separate buildings.', range: null },
+  { key: 'courtyardYardMinM', label: 'Courtyard yard width, smallest', value: RULES['M55-48'].params.bothMidM, unit: 'm', kind: 'ASSUMPTION', source: 'Design assumption: taken equal to the gap the national rule asks between facing walls with openings. The rule itself is about separate buildings.', range: null },
 ];
 
 const TITLES: Readonly<Record<DesignId, { name: string; summary: string }>> = {
@@ -204,7 +204,7 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
   // The checker tests every rule and its verdict stands. For the search alone, a design that fails nothing but a floor area
   // cap the user switched off is as good as passing, so the result can go past that cap. Its checklist still shows the FAIL.
   const acceptable = (d: Design) => d.check.summary.failedRuleIds.every((id) => capsOff.some((off) => off === id));
-  const pastCaps = (d: Design): Design => (d.check.summary.pass ? d : { ...d, notes: [...d.notes, `You switched off ${capsOff.join(' and ')}, so this design goes past ${capsOff.length === 1 ? 'that floor area limit' : 'those floor area limits'}. The checklist still tests every rule and shows the failure.`] });
+  const pastCaps = (d: Design): Design => (d.check.summary.pass ? d : { ...d, notes: [...d.notes, `You switched off ${capsOff.map((id) => `"${RULES[id].label.toLowerCase()}"`).join(' and ')}, so this design goes past ${capsOff.length === 1 ? 'that floor area limit' : 'those floor area limits'}. The checklist still tests every rule and shows the failure.`] });
   const largeProject = RULES['M33-2'].params.largeProjectAboveM2;
   const specs: SteppedSpec[] = [{ buildingClass: 'wide', limitM2: ctx.gfaLimitM2, frontCutM: 0, rearCutM: null }];
   if (ctx.gfaLimitM2 > largeProject) specs.push({ buildingClass: 'wide', limitM2: largeProject, frontCutM: 0, rearCutM: null });

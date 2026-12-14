@@ -20,7 +20,7 @@ describe('facts on the demo plot (edge I at 31 m, condo, near a station)', () =>
   })
 
   it('writes the zone with its plan year, never bare', () => {
-    expect(facts.zone).toBe('พ.5 (2013 plan)')
+    expect(facts.zone).toBe('Commercial zone P.5 (2013 plan)')
   })
 
   it('reads every gap row of research/gaps.md', () => {

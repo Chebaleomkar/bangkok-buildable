@@ -238,7 +238,7 @@ function StationToggle({ near, station, overridden, onChange }: { near: boolean 
     <div className="station">
       <label className="edge-pick">
         <input type="checkbox" checked={near === true} onChange={(e) => onChange(e.currentTarget.checked)} />
-        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform, measured from the platform boundary (plan gazette ข้อ ๓๗)</span>
+        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform, measured from the platform boundary (Bangkok Comprehensive Plan 2013, clause 37)</span>
       </label>
       <p className={near === null ? 'prompt' : 'aside'}>
         {near === null

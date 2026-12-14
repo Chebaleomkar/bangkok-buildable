@@ -102,7 +102,7 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
       ruleId: 'P4',
       pass,
       unverifiedAllowed: false,
-      requirement: `Condition ${cell}: road right of way ≥ ${needRow} m, or within ${p4.stationRadiusM} m of a mass-transit station`,
+      requirement: `Condition ${cell}: road right of way at least ${needRow} m, or within ${p4.stationRadiusM} m of a mass-transit station`,
       finding: `Widest road ${widestRow} m; ${input.nearStation ? 'within' : 'not within'} ${p4.stationRadiusM} m of a station${sizeBasis}`,
     });
     // P7 spells the road condition out. The station alternative replaces all of it.
@@ -118,14 +118,14 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
   }
 
   const m = RULES['M33-2'].params;
-  const found = (frontage: number, needRow: number) => (frontage > 0 ? `${frontage.toFixed(1)} m of plot side on a road with right of way ≥ ${needRow} m` : `No road here has a right of way ≥ ${needRow} m (widest ${widestRow} m)`);
+  const found = (frontage: number, needRow: number) => (frontage > 0 ? `${frontage.toFixed(1)} m of plot side on a road with right of way of at least ${needRow} m` : `No road here has a right of way of at least ${needRow} m (widest ${widestRow} m)`);
   if (input.lowRiseOnly) {
     // The building shown is under both thresholds, so the rule does not bind it. The line says why nothing larger is shown.
     add({
       ruleId: 'M33-2',
       pass: false,
       unverifiedAllowed: false,
-      requirement: `A high-rise or extra-large building needs a plot side ≥ ${m.minFrontageM} m long on a road with right of way ≥ ${m.minRoadM} m`,
+      requirement: `A high-rise or extra-large building needs a plot side at least ${m.minFrontageM} m long on a road with right of way of at least ${m.minRoadM} m`,
       finding: `${found(longestFrontage(plot, m.minRoadM), m.minRoadM)}. The building shown is kept under ${RULES['M33-1'].params.highRiseFromM} m and ${RULES['M33-1'].params.extraLargeFromM2.toLocaleString('en-US')} m², where this rule does not apply`,
     });
   } else if (input.highRiseOrExtraLarge) {
@@ -135,7 +135,7 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
       ruleId: 'M33-2',
       pass: frontage >= m.minFrontageM,
       unverifiedAllowed: false,
-      requirement: `A plot side ≥ ${m.minFrontageM} m long on a road with right of way ≥ ${needRow} m`,
+      requirement: `A plot side at least ${m.minFrontageM} m long on a road with right of way of at least ${needRow} m`,
       finding: found(frontage, needRow),
     });
     // The rest of the clause, and the fire road, need a road network and a site layout the engine does not have.

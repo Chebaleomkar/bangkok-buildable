@@ -145,7 +145,7 @@ describe('P4 and M33-2 eligibility', () => {
     const narrow: EngineInput = { ...RECT_40x60, roads: [{ edgeIndex: 0, rowWidthM: 8 }] };
     // The envelope is held to what the road allows. The eligibility list still says why: one failing M33-2 line.
     expect(ok(analyze(narrow)).regime).toMatchObject({ kind: 'low-rise-only', reason: 'M33-2' });
-    expect(ok(analyze(narrow)).eligibility.filter((l) => l.ruleId === 'M33-2')).toMatchObject([{ result: 'FAIL', pass: false, finding: 'No road here has a right of way ≥ 10 m (widest 8 m). The building shown is kept under 23 m and 10,000 m², where this rule does not apply' }]);
+    expect(ok(analyze(narrow)).eligibility.filter((l) => l.ruleId === 'M33-2')).toMatchObject([{ result: 'FAIL', pass: false, finding: 'No road here has a right of way of at least 10 m (widest 8 m). The building shown is kept under 23 m and 10,000 m², where this rule does not apply' }]);
     const result = check({ ...narrow, volumes: [box(6, 6, 34, 26, 0, 23.7)] });
     expect(result.status === 'checked' && result.summary.failedRuleIds).toContain('M33-2');
   });
@@ -155,8 +155,8 @@ describe('rule table', () => {
   it('carries the P1 / P2 rows of RULES.md with the plan year in every label', () => {
     const rows = Object.values(ZONES).map((z) => [z.label, z.far, z.osrPercent]);
     expect(rows).toEqual([
-      ['ย.5 (2013 plan)', 4, 7.5], ['ย.6 (2013 plan)', 4.5, 6.5], ['ย.7 (2013 plan)', 5, 6], ['ย.8 (2013 plan)', 6, 5], ['ย.9 (2013 plan)', 7, 4.5],
-      ['ย.10 (2013 plan)', 8, 4], ['พ.3 (2013 plan)', 7, 4.5], ['พ.4 (2013 plan)', 8, 4], ['พ.5 (2013 plan)', 10, 3],
+      ['Residential zone Y.5 (2013 plan)', 4, 7.5], ['Residential zone Y.6 (2013 plan)', 4.5, 6.5], ['Residential zone Y.7 (2013 plan)', 5, 6], ['Residential zone Y.8 (2013 plan)', 6, 5], ['Residential zone Y.9 (2013 plan)', 7, 4.5],
+      ['Residential zone Y.10 (2013 plan)', 8, 4], ['Commercial zone P.3 (2013 plan)', 7, 4.5], ['Commercial zone P.4 (2013 plan)', 8, 4], ['Commercial zone P.5 (2013 plan)', 10, 3],
     ]);
   });
 

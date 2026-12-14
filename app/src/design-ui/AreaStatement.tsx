@@ -98,7 +98,7 @@ export const AreaStatement = memo(function AreaStatement({ design }: { design: D
             </tr>
             <tr>
               <th scope="row"><Term name="Open space" def={DEFINITIONS.openSpace} /></th>
-              <td className="num">≥ {fmtArea(a.openSpaceRequiredM2)}</td>
+              <td className="num">at least {fmtArea(a.openSpaceRequiredM2)}</td>
               <td className="num">{fmtArea(a.openSpaceM2)}</td>
             </tr>
             <tr>
@@ -128,7 +128,7 @@ export const AreaStatement = memo(function AreaStatement({ design }: { design: D
             </tr>
             <tr>
               <th scope="row">
-                Parking spaces <span className="dui-rulerefs">{a.parking.ruleIds.join(', ')}</span>
+                Parking spaces
               </th>
               <td className="num dui-muted">–</td>
               <td className="num">

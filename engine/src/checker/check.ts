@@ -521,7 +521,7 @@ export function check(input: CheckInput): CheckResult {
   const needRow = gfaM2 > m332.largeProjectAboveM2 ? m332.largeProjectRoadM : m332.minRoadM;
   const widestRow = roadEdges.reduce((m, e) => Math.max(m, e.rowWidthM!), 0);
   lines.push(makeLine('M33-2', `Right of way of the access road (project ${gfaM2 > m332.largeProjectAboveM2 ? 'over' : 'up to'} ${m332.largeProjectAboveM2.toLocaleString('en-US')} m²)`, { required: needRow, measured: widestRow, unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
-  lines.push(makeLine('M33-2', `Plot side on a road with right of way ≥ ${needRow} m`, { required: m332.minFrontageM, measured: longestFrontage(plot, needRow), unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+  lines.push(makeLine('M33-2', `Plot side on a road with right of way of at least ${needRow} m`, { required: m332.minFrontageM, measured: longestFrontage(plot, needRow), unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
   if (special) {
     lines.push(notCheckedLine('M33-2', 'Access road continues to another public road: not checked', `The road must run on at ${needRow} m or more until it joins another public road at least ${needRow} m wide. This tool has no road network.`, needRow, 'm'));
     lines.push(notCheckedLine('M33-2', `${m332.vacantStripM} m vacant strip from the road to the building: not checked`, `A strip at least ${m332.vacantStripM} m wide must stay vacant from the road to the building. The site layout is not modelled.`, m332.vacantStripM, 'm'));
@@ -544,7 +544,7 @@ export function check(input: CheckInput): CheckResult {
     const onB53 = frontDistance <= f.maxFrontDistanceB53M + LENGTH_TOL_M;
     const need = onB53 ? perimeter * f.perimeterFractionB53 : perimeter * f.perimeterFractionB52;
     const slack = onB53 || frontDistance >= frontSpace - LENGTH_TOL_M ? frontage - need : -Infinity;
-    front.offer(slack, { required: need, measured: frontage, where: `${ground.name}, ${frontDistance.toFixed(1)} m from the road on edge ${edgeName(road.index)}, perimeter ${perimeter.toFixed(1)} m, tested on ${onB53 ? 'B53 (1/8 of perimeter)' : 'B52(6) (1/6 of perimeter)'}` });
+    front.offer(slack, { required: need, measured: frontage, where: `${ground.name}, ${frontDistance.toFixed(1)} m from the road on edge ${edgeName(road.index)}, perimeter ${perimeter.toFixed(1)} m, tested on ${onB53 ? 'the one-eighth of perimeter rule' : 'the one-sixth of perimeter rule'}` });
   }
   const frontLine = worstLine('B52(6)+B53', RULES['B52(6)+B53'].label, front, '>=', 'No ground-level volume.');
   if (!frontApplies) {
@@ -552,7 +552,7 @@ export function check(input: CheckInput): CheckResult {
     frontLine.pass = passOf('N/A');
     frontLine.note = `Applies over ${f.appliesAboveFloors} floors or ${f.appliesAboveHeightM} m.`;
   } else {
-    frontLine.note += ' Frontage is the width of the ground footprint along the road. The 6 m internal road of B52(6) is not modelled.';
+    frontLine.note += ' Frontage is the width of the ground footprint along the road. The 6 m internal road the bylaw asks for is not modelled.';
   }
   lines.push(frontLine);
 
@@ -575,13 +575,13 @@ export function check(input: CheckInput): CheckResult {
     lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: cell === 'allowed' ? 'PASS' : 'FAIL', note: `${cell === 'allowed' ? `Allowed in ${zone.label} with no condition.` : `Not allowed in ${zone.label}.`}${sizeBasis}` }));
   } else {
     const need = cell === 1 ? p4.cond1RowM : cell === 2 ? p4.cond2RowM : p4.cond3RowM;
-    lines.push(makeLine('P4', `${RULES.P4.label}: condition ${cell}`, { required: need, measured: widestRow, unit: 'm', comparison: '>=', forceResult: station ? 'PASS' : undefined, note: `Road right of way ≥ ${need} m, or within ${p4.stationRadiusM} m of a mass-transit station (${station ? 'set: within' : 'not set'}).${sizeBasis}` }));
+    lines.push(makeLine('P4', `${RULES.P4.label}: condition ${cell}`, { required: need, measured: widestRow, unit: 'm', comparison: '>=', forceResult: station ? 'PASS' : undefined, note: `Road right of way at least ${need} m, or within ${p4.stationRadiusM} m of a mass-transit station (${station ? 'set: within' : 'not set'}).${sizeBasis}` }));
     // P7 spells the road condition out. The station alternative replaces all of it.
     if (!station) {
       const p7 = RULES.P7.params;
       const needFrontage = cell === 1 ? p7.cond1FrontageM : cell === 2 ? p7.cond2FrontageM : p7.cond3FrontageM;
       const within = cell === 1 ? p7.cond1WithinM : cell === 2 ? p7.cond2WithinM : p7.cond3WithinM;
-      lines.push(makeLine('P7', `Plot side on a road with right of way ≥ ${need} m`, { required: needFrontage, measured: longestFrontage(plot, need), unit: 'm', comparison: '>=' }));
+      lines.push(makeLine('P7', `Plot side on a road with right of way of at least ${need} m`, { required: needFrontage, measured: longestFrontage(plot, need), unit: 'm', comparison: '>=' }));
       lines.push(notCheckedLine('P7', 'Connecting roads: not checked', 'The road must run on to join other public roads of the widths the clause sets. This tool has no road network.'));
       lines.push(notCheckedLine('P7', `Plot within ${within} m of road: not checked`, 'Distance of the plot from the edge of that road is not measured.', within, 'm'));
     }

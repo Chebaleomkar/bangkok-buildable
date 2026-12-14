@@ -17,7 +17,7 @@ const PARKING_URL = 'https://webportal.bangkok.go.th/public/user_files_editor/75
 export const RULES = {
   P1: {
     id: 'P1',
-    label: 'Floor area ratio (FAR): total floor area ÷ plot area, by zone',
+    label: 'Floor area limit of the zone (total floor area divided by plot area)',
     kind: 'area-budget',
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
@@ -26,7 +26,7 @@ export const RULES = {
   },
   P2: {
     id: 'P2',
-    label: 'Open space ratio (OSR): open ground as a percent of total floor area',
+    label: 'Open space as a share of total floor area, by zone',
     kind: 'area-budget',
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
@@ -65,10 +65,10 @@ export const RULES = {
   },
   P3: {
     id: 'P3',
-    label: 'The plan sets no setback or height cap for ย.5–ย.10 and พ. zones (2013 plan)',
+    label: 'The plan sets no setback or height limit for these zones (2013 plan)',
     kind: 'flag',
     params: {},
-    appliesTo: 'Zones ย.5–ย.10 and พ.3–พ.5 (2013 plan)',
+    appliesTo: 'Residential zones Y.5 to Y.10 and commercial zones P.3 to P.5 (2013 plan)',
     status: 'CONFIRMED',
     source: { document: PLAN_TABLE, clause: 'Setback and maximum height rows (blank cells)', url: PLAN_URL, thai: 'ที่ว่างด้านหน้า/ด้านข้าง/ด้านหลังอาคาร, ความสูงสูงสุด' },
   },
@@ -79,12 +79,12 @@ export const RULES = {
     params: { cond1RowM: 12, cond2RowM: 16, cond3RowM: 30, stationRadiusM: 500, sizeBandM2: 10000, hotelRoomBand: 80 },
     appliesTo: 'By building type and size band',
     status: 'CONFIRMED',
-    statusNote: 'The พ.5 (2013 plan) rows are confirmed in the plan text (ข้อ ๒๒). The rows of the other zones are read from the summary table and are UNVERIFIED against their own clauses. The 500 m is measured from the boundary of the station platform (ข้อ ๓๗, confirmed); which stations count is not defined. For office and commercial the size band is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors, so a project with a large basement could fall in the larger band.',
+    statusNote: 'The rows for commercial zone P.5 (2013 plan) are confirmed in the plan text (clause 22). The rows of the other zones are read from the summary table and are UNVERIFIED against their own clauses. The 500 m is measured from the boundary of the station platform (clause 37, confirmed); which stations count is not defined. For office and commercial the size band is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors, so a project with a large basement could fall in the larger band.',
     source: { document: PLAN_TABLE, clause: 'Use table and legend 1–3; ข้อ ๒๒ (๘) (๙) (๑๐) for พ.5', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
   },
   B49: {
     id: 'B49',
-    label: 'Height at any point ≤ 2 × distance to the far side of the road',
+    label: 'Height near the road: at most twice the distance to the far side of the road',
     kind: 'height-plane',
     params: { heightPerDistance: 2 },
     appliesTo: 'Road edges',
@@ -94,7 +94,7 @@ export const RULES = {
   },
   'M55-44': {
     id: 'M55-44',
-    label: 'National rule: height ≤ 2 × distance to the far side of the road',
+    label: 'National rule on height near the road: at most twice the distance to the far side',
     kind: 'flag',
     params: { heightPerDistance: 2 },
     appliesTo: 'Road edges',
@@ -254,7 +254,7 @@ export const RULES = {
   },
   'M33-5': {
     id: 'M33-5',
-    label: 'Floor area ratio of the whole plot ≤ 10 : 1',
+    label: 'Floor area limit for high-rise and extra-large buildings',
     kind: 'area-budget',
     params: { maxFar: 10 },
     appliesTo: 'High-rise and extra-large buildings',
@@ -338,10 +338,23 @@ export const GEOMETRIC_RULE_IDS: readonly RuleId[] = RULE_IDS.filter(
   (id) => RULES[id].kind === 'footprint-offset' || RULES[id].kind === 'height-plane',
 );
 
+/** The kind of land each zone letter marks on the 2013 plan, and the letter in English. */
+const ZONE_KINDS: Record<string, { kind: string; letter: string }> = {
+  ย: { kind: 'Residential zone', letter: 'Y' },
+  พ: { kind: 'Commercial zone', letter: 'P' },
+  ส: { kind: 'Public and institutional land', letter: 'S' },
+};
+
+/** A zone or block code in English letters: "พ.5-3" -> "P.5-3". */
+export const romanZone = (code: string) => code.replace(/[ยพส]/g, (c) => ZONE_KINDS[c]!.letter);
+
+/** "Commercial zone P.5 (2013 plan)". Zone codes are only meaningful with the plan year. */
+export const zoneName = (code: string) => `${ZONE_KINDS[code.charAt(0)]?.kind ?? 'Zone'} ${romanZone(code)} (2013 plan)`;
+
 const zone = (id: ZoneId, far: number, osrPercent: number): Zone => ({
   id,
   planYear: 2013,
-  label: `${id} (2013 plan)`,
+  label: zoneName(id),
   far,
   osrPercent,
 });

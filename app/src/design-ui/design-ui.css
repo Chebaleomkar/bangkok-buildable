@@ -75,7 +75,7 @@
 .dui-rule:hover > * { background: var(--dui-tint); }
 .dui-rule.is-focused > * { background: color-mix(in srgb, var(--dui-accent) 9%, var(--dui-paper)); }
 .dui-rule:focus-visible { outline: 2px solid var(--dui-accent); outline-offset: -2px; }
-.dui-rules tbody th.dui-ruleid { font-weight: 600; white-space: nowrap; padding-right: 10px; }
+.dui-rules tbody th.dui-check { text-align: left; font-weight: inherit; }
 .dui-pinmark { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border: 1.5px solid currentColor; border-radius: 50%; vertical-align: 1px; }
 .dui-check { min-width: 8em; }
 .dui-rules .num { white-space: normal; }
@@ -86,16 +86,12 @@
 .dui-status-unverified { color: var(--dui-ink); text-decoration: underline wavy var(--dui-accent) 1px; text-underline-offset: 3px; }
 .dui-result { white-space: nowrap; }
 .dui-verdict { font-weight: 600; letter-spacing: 0.02em; font-size: 11.5px; }
-.is-fail .dui-verdict, .is-fail .dui-ruleid { color: var(--dui-fail); }
+.is-fail .dui-verdict { color: var(--dui-fail); }
 .is-fail > td.num:nth-of-type(3) { color: var(--dui-fail); font-weight: 600; }
 .is-na .dui-verdict, .is-info .dui-verdict { color: var(--dui-muted); font-weight: 400; }
 .is-na .dui-label { color: var(--dui-muted); }
 .dui-pinmark.is-plot { border-style: dotted; }
-.dui-clause { margin-top: 4px; font-size: 11.5px; color: var(--dui-muted); }
-.dui-clause summary { cursor: pointer; width: fit-content; }
-.dui-clause blockquote { margin: 4px 0 0; padding-left: 8px; border-left: 2px solid var(--dui-rule); color: var(--dui-ink); font-size: 12.5px; line-height: 1.6; }
 .dui-notes { margin: 8px 0 0; padding-left: 16px; font-size: 11.5px; color: var(--dui-muted); }
-.dui-rulerefs { font-size: 11px; color: var(--dui-muted); }
 .dui-binding { display: block; font-size: 11px; color: var(--dui-muted); }
 .dui-invalid { margin: 0; color: var(--dui-fail); }
 .dui-errors { margin: 6px 0 0; padding-left: 18px; }

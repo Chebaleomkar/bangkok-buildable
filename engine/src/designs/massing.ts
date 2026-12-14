@@ -274,7 +274,7 @@ function placeTower(ctx: SiteContext, rule: PlateRule, storeyCounts: number[]): 
   return {
     fits: true,
     notes: [
-      `Tower plate ${fmt(rectWidth(plate))} × ${fmt(rectDepth(plate))} m, ${storeys} storeys, set ${fmt(plate.v0)} m back from ${axis(ctx)}${ctx.frame.alongMainRoad ? ' where the height limit from the road allows the height' : ''}.`,
+      `Tower plate ${fmt(rectWidth(plate))} m by ${fmt(rectDepth(plate))} m, ${storeys} storeys, set ${fmt(plate.v0)} m back from ${axis(ctx)}${ctx.frame.alongMainRoad ? ' where the height limit from the road allows the height' : ''}.`,
       pieces.length > 0 ? `Podium of ${podiumStoreys} storeys from ${fmt(Math.min(...pieces.map((r) => r.v0)))} m off that line.` : 'No podium: it would leave too little open space or pass the floor-area limit.',
     ],
     parameters: { storeys, plateM2: rectArea(plate), podiumStoreys: pieces.length > 0 ? podiumStoreys : 0 },
@@ -345,8 +345,8 @@ export function twinSlabs(ctx: SiteContext, lowerThanStoreys: number | null): Ma
   return {
     fits: true,
     notes: [
-      `Two slabs of ${best.storeys} storeys, each ${fmt(rectWidth(a))} × ${fmt(rectDepth(a))} m, ${alongRoad ? `one behind the other along ${along}` : inLine ? `end to end along ${along}` : `side by side at right angles to ${along}`}.`,
-      `${fmt(gap)} m between them; the rules ask ${best.gapM} m (${best.gapM === highRiseGapM && best.storeys >= ctx.highRiseStorey ? 'M33-3' : 'M55-48'}).`,
+      `Two slabs of ${best.storeys} storeys, each ${fmt(rectWidth(a))} m by ${fmt(rectDepth(a))} m, ${alongRoad ? `one behind the other along ${along}` : inLine ? `end to end along ${along}` : `side by side at right angles to ${along}`}.`,
+      `${fmt(gap)} m between them; the rules ask ${best.gapM} m ${best.gapM === highRiseGapM && best.storeys >= ctx.highRiseStorey ? 'for the fire road' : 'between facing walls with openings'}.`,
     ],
     parameters: { storeys: best.storeys, slabDepthM: Math.min(rectWidth(a), rectDepth(a)), slabLengthM: Math.max(rectWidth(a), rectDepth(a)), gapM: gap },
     parts: best.bars.map((r) => rectPart(ctx, 'slab', r, 1, best.storeys)),
@@ -392,7 +392,7 @@ export function courtyardBlock(ctx: SiteContext): Massing {
   const { outer, wing, storeys } = best;
   return {
     fits: true,
-    notes: [`Ring ${fmt(rectWidth(outer))} × ${fmt(rectDepth(outer))} m, wings ${fmt(wing)} m deep, ${storeys} storeys, round an open yard ${fmt(rectWidth(outer) - 2 * wing)} × ${fmt(rectDepth(outer) - 2 * wing)} m. The yard counts as open space.`],
+    notes: [`Ring ${fmt(rectWidth(outer))} m by ${fmt(rectDepth(outer))} m, wings ${fmt(wing)} m deep, ${storeys} storeys, round an open yard ${fmt(rectWidth(outer) - 2 * wing)} m by ${fmt(rectDepth(outer) - 2 * wing)} m. The yard counts as open space.`],
     parameters: { storeys, wingDepthM: wing, yardWidthM: rectWidth(outer) - 2 * wing, yardDepthM: rectDepth(outer) - 2 * wing },
     parts: ringWings(outer, wing).filter((r) => rectArea(r) > 0).map((r) => rectPart(ctx, 'wing', r, 1, storeys)),
   };
@@ -495,7 +495,7 @@ export function openCourtyard(ctx: SiteContext): Massing {
     fits: true,
     variant: { name: `Courtyard (${shapeName}-shape)`, summary: `Wings of ${T.courtyardStoreysMin} to ${T.courtyardStoreysMax} floors on ${sides} sides of a yard that is open on the rest and counts as open space. The plot is too narrow for a closed ring.` },
     notes: [
-      `A closed ring does not fit, so the block is ${shapeName === 'L' ? 'an L' : 'a U'}: a wing ${fmt(length)} × ${fmt(depth)} m with ${returns.length === 2 ? 'a return wing at each end' : 'a return wing at one end'} reaching ${fmt(reach)} m past it, ${storeys} storeys. The yard between them, ${fmt(yardLength)} × ${fmt(reach)} m, is open on ${returns.length === 2 ? 'one side' : 'two sides'} and counts as open space.`,
+      `A closed ring does not fit, so the block is ${shapeName === 'L' ? 'an L' : 'a U'}: a wing ${fmt(length)} m by ${fmt(depth)} m with ${returns.length === 2 ? 'a return wing at each end' : 'a return wing at one end'} reaching ${fmt(reach)} m past it, ${storeys} storeys. The yard between them, ${fmt(yardLength)} m by ${fmt(reach)} m, is open on ${returns.length === 2 ? 'one side' : 'two sides'} and counts as open space.`,
     ],
     parameters: { storeys, wingDepthM: depth, yardWidthM: yardLength, yardDepthM: reach },
     parts: [spine, ...returns].map((r) => rectPart(ctx, 'wing', r, 1, storeys)),
@@ -528,7 +528,7 @@ const levelsOf = (ctx: SiteContext, buildingClass: BuildingClass) => (buildingCl
 
 const CLASS_NOTE: Readonly<Record<BuildingClass, string>> = {
   wide: ', stepping back under the height limit from the road',
-  low: `, kept under ${RULES['M33-1'].params.highRiseFromM} m and under ${RULES['M33-1'].params.extraLargeFromM2.toLocaleString('en-US')} m² so that M33-4 does not apply`,
+  low: `, kept under ${RULES['M33-1'].params.highRiseFromM} m and under ${RULES['M33-1'].params.extraLargeFromM2.toLocaleString('en-US')} m² so that the ${RULES['M33-4'].params.distanceM} m high-rise distance does not apply`,
 };
 
 /** The envelope's storeys stacked up to the limit, the top one trimmed from the front to land on it. */
@@ -578,7 +578,7 @@ export function steppedEnvelope(ctx: SiteContext, spec: SteppedSpec): Massing {
       `The whole allowed footprint on each of ${storeys} storeys${CLASS_NOTE[spec.buildingClass]}.`,
       ...(trimmedTop ? ['The top storey is cut back from the road side to stop at the floor-area limit.'] : []),
       ...(spec.frontCutM > 0 ? [`Held ${fmt(spec.frontCutM)} m back from the main road line to leave the required open space.`] : []),
-      ...(spec.rearCutM !== null ? [`Kept within ${fmt(spec.rearCutM)} m of the main road line so the frontage is long enough for its perimeter (B52(6)+B53).`] : []),
+      ...(spec.rearCutM !== null ? [`Kept within ${fmt(spec.rearCutM)} m of the main road line so the frontage is long enough for its perimeter.`] : []),
     ],
     parameters: { storeys, tiers: tiers.length, frontCutM: spec.frontCutM, floorAreaLimitM2: spec.limitM2 },
     parts: tiers.flatMap((t) => t.rings.map((ring): Part => ({ role: 'tier', ring, areaM2: signedArea(ring), fromStorey: t.fromStorey, toStorey: t.toStorey }))),

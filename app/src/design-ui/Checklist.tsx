@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { STATUS_WORDS } from '../wording'
-import { ruleLinks } from '../sources'
+import { ruleLinks, sourceLine } from '../sources'
 import { fmtComparison, fmtValue, prose } from '../format'
 import type { DesignView, FindingLine } from './types'
 
@@ -30,7 +30,6 @@ export const Checklist = memo(function Checklist({ design, focusedLineId, onFocu
           </caption>
           <thead>
             <tr>
-              <th scope="col">Rule</th>
               <th scope="col">Check</th>
               <th scope="col" className="num">Required</th>
               <th scope="col" className="num">Measured</th>
@@ -57,8 +56,7 @@ export const Checklist = memo(function Checklist({ design, focusedLineId, onFocu
                   }}
                   aria-current={focused ? 'true' : undefined}
                 >
-                  <th scope="row" className="dui-ruleid">
-                    {l.ruleId}
+                  <th scope="row" className="dui-check" data-rule={l.ruleId}>
                     {pin && (
                       <span
                         className={pin.atPlot ? 'dui-pinmark is-plot' : 'dui-pinmark'}
@@ -67,8 +65,6 @@ export const Checklist = memo(function Checklist({ design, focusedLineId, onFocu
                         title={pin.atPlot ? 'Pinned at the plot centre: this rule measures no single spot' : 'Pinned on the model'}
                       />
                     )}
-                  </th>
-                  <td className="dui-check">
                     <span className="dui-label">{l.label}</span>
                     <span className="dui-meta">
                       <span className={`dui-status dui-status-${l.status.toLowerCase()}`}>{STATUS_WORDS[l.status]}</span>
@@ -79,13 +75,7 @@ export const Checklist = memo(function Checklist({ design, focusedLineId, onFocu
                       ) : null}
                     </span>
                     {l.note && <span className="dui-note">{prose(l.note)}</span>}
-                    {(l.clause || l.thaiQuote) && (
-                      <details className="dui-clause" onClick={(e) => e.stopPropagation()}>
-                        <summary>{l.clause ?? 'Original text'}</summary>
-                        {l.thaiQuote ? <blockquote lang="th">{l.thaiQuote}</blockquote> : <p className="dui-pending">No Thai text quoted in the rule table.</p>}
-                      </details>
-                    )}
-                  </td>
+                  </th>
                   <td className="num">{l.required === null ? '–' : fmtComparison(l.comparison) + fmtValue(l.required, l.unit)}</td>
                   <td className="num">{fmtValue(l.measured, l.unit)}</td>
                   <td className="dui-result">
@@ -108,7 +98,7 @@ function SourceLinks({ ruleId, fallback }: { ruleId: string; fallback: string })
   return (
     <>
       <a href={official ?? fallback} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-        Source
+        {sourceLine(ruleId) ?? 'Source'}
       </a>
       {archive && (
         <a href={archive.url} target="_blank" rel="noreferrer" title={archive.label} onClick={(e) => e.stopPropagation()}>

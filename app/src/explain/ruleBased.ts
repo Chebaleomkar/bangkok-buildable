@@ -1,6 +1,6 @@
 import type { DesignFact, ExplainFacts, RuleRef } from './facts'
 import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE } from '@engine'
-import { capital, shortName, splitFarPair } from '../wording'
+import { capital, shortName, splitFarPair, withoutCodes } from '../wording'
 
 export type SectionId = 'build' | 'why' | 'levers' | 'limits' | 'designs'
 
@@ -28,14 +28,14 @@ const STATUS_NOTE: Record<RuleRef['status'], string> = {
   UNVERIFIED: ' (unverified: our reading, not yet confirmed)',
 }
 
-const rule = (r: RuleRef) => `${shortName(r.id, r.label)} (${r.id}${STATUS_NOTE[r.status]})`
+const rule = (r: RuleRef) => `${shortName(r.id, r.label)}${STATUS_NOTE[r.status]}`
 const rules = (rs: RuleRef[]) => {
   // P1 and M33-5 are both a floor area ratio: when both bind, name the ratio once.
   const { both, rest } = splitFarPair(rs, (r) => r.id)
-  return [...(both ? ["the zone's floor area ratio (P1; also M33-5)"] : []), ...rest.map(rule)].join(' and ')
+  return [...(both ? ["the zone's floor area ratio"] : []), ...rest.map(rule)].join(' and ')
 }
-/** "M33-2: …" from the engine becomes "Road access (M33-2): …". */
-const named = (line: string) => line.replace(/^([A-Z][A-Za-z0-9()/+-]*): /, (_, id: string) => `${capital(shortName(id as RuleRef['id'], id))} (${id}): `)
+/** "M33-2: …" from the engine becomes "Road access: …". */
+const named = (line: string) => withoutCodes(line.replace(/^([A-Z][A-Za-z0-9()/+-]*): /, (_, id: string) => `${capital(shortName(id as RuleRef['id'], id))}: `))
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`)
 
 function build(f: ExplainFacts): string[] {
@@ -47,7 +47,7 @@ function build(f: ExplainFacts): string[] {
   const allowed = !f.allowed.maxGfaM2
     ? 'both floor-area rules are switched off, so there is no floor-area cap.'
     : byAccess
-      ? `road access (${f.allowed.bindingRules.map((r) => r.id).join(', ')}) allows ${f.allowed.maxGfaM2.text} of floor area; the zone's floor area ratio alone would allow ${f.allowed.farCapM2.text}.`
+      ? `road access allows ${f.allowed.maxGfaM2.text} of floor area; the zone's floor area ratio alone would allow ${f.allowed.farCapM2.text}.`
       : `the plan allows ${f.allowed.maxGfaM2.text} of floor area, set by ${rules(f.allowed.bindingRules)}.`
   const fits = `The envelope, the largest building the setbacks and height rules allow, holds ${f.fits.envelopeAreaM2.text} in ${f.fits.storeys.text}, up to ${f.fits.heightM.text}.`
   const limit =
@@ -80,7 +80,7 @@ function levers(f: ExplainFacts): string[] {
   const a = f.access
   if (a?.ifRoadM && (a.gfaIfRoadM2 || a.heightIfRoadM)) {
     const what = [a.gfaIfRoadM2 && `${a.gfaIfRoadM2.text} of floor area`, a.heightIfRoadM && `up to ${a.heightIfRoadM.text} high`].filter(Boolean).join(', ')
-    out.push(`A road of ${a.ifRoadM.text} or more along a long enough plot side would lift the access limit (${a.rule.id}). The plot would then hold ${what}.`)
+    out.push(`A road of ${a.ifRoadM.text} or more along a long enough plot side would lift the access limit. The plot would then hold ${what}.`)
   }
   for (const s of f.shapers) {
     const atLeast = s.atLeast ? 'at least ' : ''
@@ -90,7 +90,7 @@ function levers(f: ExplainFacts): string[] {
         : `adds ${atLeast}${s.floorAreaM2.text} to the envelope but no buildable floor area, because the floor-area cap still binds`
     out.push(`Switching off ${rule(s.rule)}, which only a variance could do, ${gain}.`)
   }
-  if (f.limitedBy === 'floor-area-cap') out.push('The floor-area cap binds, so a bigger envelope adds nothing on its own. The FAR bonus (P6) could raise the cap; the tool names it but does not apply it.')
+  if (f.limitedBy === 'floor-area-cap') out.push('The floor-area cap binds, so a bigger envelope adds nothing on its own. Bonus floor area for public benefits could raise the cap; the tool names it but does not apply it.')
   out.push(`To keep the open space required (${f.openSpace.requiredM2.text}, set by ${rules(f.openSpace.bindingRules)}), ground coverage can be at most ${f.openSpace.maxGroundCoverageM2.text}.`)
   return out
 }
@@ -114,14 +114,14 @@ function limits(f: ExplainFacts): string[] {
   const notes = f.notChecked.filter((n) => !(NOTE_RULE.has(n) && gapIds.has(NOTE_RULE.get(n)!)))
   return [
     ...notes.map((n) => sentence(named(n))),
-    ...gaps.map((g) => `${g.title} (${g.id}): ${sentence(g.effect)}`),
+    ...gaps.map((g) => `${withoutCodes(g.title)}: ${sentence(withoutCodes(g.effect))}`),
     'This is a feasibility study, not a permit review.',
   ]
 }
 
 function designLine(d: DesignFact, all: DesignFact[]): string {
   if (!d.fits && d.gfaM2.value === 0) return `${d.name}: does not fit this plot. ${d.note ? sentence(d.note) : ''}`.trim()
-  const verdict = d.pass ? 'passes every rule the checker measures' : `fails ${d.failed.map((x) => `${x.label} (${x.id})`).join(', ')}`
+  const verdict = d.pass ? 'passes every rule the checker measures' : `fails ${d.failed.map((x) => x.label.charAt(0).toLowerCase() + x.label.slice(1)).join(', ')}`
   const placed = all.filter((x) => x.gfaM2.value > 0)
   const most = placed.every((x) => x.gfaM2.value <= d.gfaM2.value)
   const tallest = placed.every((x) => x.heightM.value <= d.heightM.value)

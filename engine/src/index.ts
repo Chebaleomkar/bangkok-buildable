@@ -4,7 +4,7 @@ export { check } from './checker';
 export type { CheckInput, CheckLine, CheckResult, CheckSummary, CheckWhere, Volume } from './checker';
 export type { EligibilityLine } from './eligibility';
 export type { EdgeDemand, HeightClass } from './envelope/distances';
-export { GEOMETRIC_RULE_IDS, P4_TABLE, RULE_IDS, RULES, ZONES } from './rules';
+export { GEOMETRIC_RULE_IDS, P4_TABLE, romanZone, RULE_IDS, RULES, zoneName, ZONES } from './rules';
 export { DEFAULT_ASSUMPTIONS, edgeName } from './types';
 export type * from './types';
 export { DESIGN_ASSUMPTIONS, generateDesigns, GEOMETRIC_CHECK_IDS } from './designs';

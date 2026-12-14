@@ -45,8 +45,8 @@ describe('the grounding guard accepts a faithful reply', () => {
     accepts(`B49 costs at least ${b49.floorAreaM2.value} m2 of floor area.`)
   })
 
-  it('cites rule IDs, clauses and the plan year', () => {
-    accepts('B49 (Bangkok bylaw on building control B.E. 2544, ข้อ ๔๙) and M33-4 shape it; P1 and M33-5 set the cap under the 2013 plan.')
+  it('cites rule sources, clauses and the plan year', () => {
+    accepts('The height near the road (Bangkok Building Control Bylaw 2001, section 49) and the high-rise setback shape it; the zone sets the cap under the 2013 plan.')
     accepts('B52(1)/(2) and P2 set the open space. The height plane is two to one.')
   })
 

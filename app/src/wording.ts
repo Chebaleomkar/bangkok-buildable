@@ -53,3 +53,9 @@ export function splitFarPair<T>(items: readonly T[], idOf: (t: T) => string): { 
   const both = items.some((t) => idOf(t) === 'P1') && items.some((t) => idOf(t) === 'M33-5')
   return { both, rest: both ? items.filter((t) => idOf(t) !== 'P1' && idOf(t) !== 'M33-5') : [...items] }
 }
+
+const CODE = String.raw`(?:M33-\d|M55-\d+(?:/\d+)?|B\d{2}(?:\(\d\)(?:/\(\d\))?)?(?:\+B53)?|P\d+b?|PK\d|[A-D]\d+)`
+const CODE_LIST = new RegExp(String.raw`\s?\(${CODE}(?:(?:, | and | or |/|; also )${CODE})*\)`, 'g')
+
+/** Research text with its rule and gap ids taken out: "Basement (M33-4, M33-7)" -> "Basement". The ids stay in the data. */
+export const withoutCodes = (text: string) => text.replace(CODE_LIST, '')

@@ -1,5 +1,5 @@
 {
-  "zone": "พ.5 (2013 plan)",
+  "zone": "Commercial zone P.5 (2013 plan)",
   "buildingType": "condo",
   "nearStation": true,
   "status": "ok",
@@ -38,15 +38,15 @@
     "bindingRules": [
       {
         "id": "P1",
-        "label": "Floor area ratio (FAR): total floor area ÷ plot area, by zone",
+        "label": "Floor area limit of the zone (total floor area divided by plot area)",
         "status": "CONFIRMED",
-        "source": "Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy, FAR row, footnote ก"
+        "source": "Bangkok Comprehensive Plan 2013, summary table, floor area ratio row, footnote a"
       },
       {
         "id": "M33-5",
-        "label": "Floor area ratio of the whole plot ≤ 10 : 1",
+        "label": "Floor area limit for high-rise and extra-large buildings",
         "status": "CONFIRMED",
-        "source": "Ministerial Regulation 33 (B.E. 2535), ข้อ ๕"
+        "source": "Ministerial Regulation No. 33 (1992), clause 5"
       }
     ],
     "zoneFar": {
@@ -96,15 +96,15 @@
     "stoppedByStoreyLimit": false
   },
   "limitedBy": "floor-area-cap",
-  "sizeRegime": "A full build reaches 10,000 m² or more, so the project is extra-large (M33-1) and every storey keeps 6 m from the plot boundary (M33-4).",
+  "sizeRegime": "A full build reaches 10,000 m² or more, so the project is extra-large and every storey keeps 6 m from the plot boundary.",
   "access": null,
   "shapers": [
     {
       "rule": {
         "id": "B49",
-        "label": "Height at any point ≤ 2 × distance to the far side of the road",
+        "label": "Height near the road: at most twice the distance to the far side of the road",
         "status": "CONFIRMED",
-        "source": "Bangkok bylaw on building control B.E. 2544, ข้อ ๔๙"
+        "source": "Bangkok Building Control Bylaw 2001, section 49"
       },
       "floorAreaM2": {
         "id": "cost.B49.floorArea",
@@ -131,7 +131,7 @@
         "id": "M33-4",
         "label": "Every part of the building 6 m from other land and from the public road",
         "status": "CONFIRMED",
-        "source": "Ministerial Regulation 33 (B.E. 2535), ข้อ ๔"
+        "source": "Ministerial Regulation No. 33 (1992), clause 4"
       },
       "floorAreaM2": {
         "id": "cost.M33-4.floorArea",
@@ -164,15 +164,15 @@
     "bindingRules": [
       {
         "id": "P2",
-        "label": "Open space ratio (OSR): open ground as a percent of total floor area",
+        "label": "Open space as a share of total floor area, by zone",
         "status": "CONFIRMED",
-        "source": "Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy, OSR row, footnote ข"
+        "source": "Bangkok Comprehensive Plan 2013, summary table, open space ratio row, footnote b"
       },
       {
         "id": "B52(1)/(2)",
         "label": "Open space as a share of the land area",
         "status": "CONFIRMED",
-        "source": "Bangkok bylaw on building control B.E. 2544, ข้อ ๕๒ (๑), (๒)"
+        "source": "Bangkok Building Control Bylaw 2001, section 52 items 1 and 2"
       }
     ],
     "maxGroundCoverageM2": {
@@ -185,9 +185,9 @@
       {
         "rule": {
           "id": "P2",
-          "label": "Open space ratio (OSR): open ground as a percent of total floor area",
+          "label": "Open space as a share of total floor area, by zone",
           "status": "CONFIRMED",
-          "source": "Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy, OSR row, footnote ข"
+          "source": "Bangkok Comprehensive Plan 2013, summary table, open space ratio row, footnote b"
         },
         "requiredM2": {
           "id": "openSpace.P2",
@@ -202,7 +202,7 @@
           "id": "B52(1)/(2)",
           "label": "Open space as a share of the land area",
           "status": "CONFIRMED",
-          "source": "Bangkok bylaw on building control B.E. 2544, ข้อ ๕๒ (๑), (๒)"
+          "source": "Bangkok Building Control Bylaw 2001, section 52 items 1 and 2"
         },
         "requiredM2": {
           "id": "openSpace.B52(1)/(2)",
@@ -210,14 +210,14 @@
           "unit": "m²",
           "text": "748 m²"
         },
-        "basis": "30% of 2492 m² land area (M33-6 asks the same)"
+        "basis": "30% of 2492 m² land area (the high-rise rule asks the same)"
       },
       {
         "rule": {
           "id": "M55-33",
           "label": "Open space as a share of the largest single floor",
           "status": "CONFIRMED",
-          "source": "Ministerial Regulation 55 (B.E. 2543), updated through MR 68, ข้อ ๓๓ (๑)"
+          "source": "Ministerial Regulation No. 55 (2000), as amended to No. 68, clause 33 item 1"
         },
         "requiredM2": {
           "id": "openSpace.M55-33",
@@ -261,7 +261,7 @@
     {
       "id": "A6",
       "title": "Fire and life-safety details",
-      "effect": "Not modelled: fire-engine bay 3 × 10 m and ambulance bay 2.4 × 7 m, a clear 10 × 10 m on the roof, refuge room of 6 m² on every high-rise floor, fire lift, exit stairs, pressurised stairs for deep basements. These take floor area and shape."
+      "effect": "Not modelled: fire-engine bay 3 m by 10 m and ambulance bay 2.4 m by 7 m, a clear 10 m by 10 m on the roof, refuge room of 6 m² on every high-rise floor, fire lift, exit stairs, pressurised stairs for deep basements. These take floor area and shape."
     },
     {
       "id": "A7",
@@ -336,7 +336,7 @@
         "text": "FAR 6.20"
       },
       "yieldText": "212 Condo units",
-      "note": "Two slabs of 29 storeys, each 30.3 × 8.8 m, end to end along plot edge K."
+      "note": "Two slabs of 29 storeys, each 30.3 m by 8.8 m, end to end along plot edge K."
     },
     {
       "id": "courtyard",
@@ -370,7 +370,7 @@
         "text": "FAR 3.54"
       },
       "yieldText": "121 Condo units",
-      "note": "A closed ring does not fit, so the block is an L: a wing 76.6 × 8.8 m with a return wing at one end reaching 7.1 m past it, 12 storeys. The yard between them, 67.8 × 7.1 m, is open on two sides and counts as open space."
+      "note": "A closed ring does not fit, so the block is an L: a wing 76.6 m by 8.8 m with a return wing at one end reaching 7.1 m past it, 12 storeys. The yard between them, 67.8 m by 7.1 m, is open on two sides and counts as open space."
     },
     {
       "id": "max-area",

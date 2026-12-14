@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type BuildingType, type EngineInput, type RuleId, type RuleStatus } from '@engine'
 import gapsRaw from '../../../research/gaps.md?raw'
 import type { Costs, ShownResult } from '../engineBridge'
+import { sourceLine } from '../sources'
 import { fmt, prose } from '../format'
 import { edgeName } from '../theme'
 
@@ -103,7 +104,7 @@ const farNum = (id: string, raw: number, digits: number): Num => {
 
 const ruleRef = (id: RuleId): RuleRef => {
   const r = RULES[id]
-  return { id, label: r.label, status: r.status, source: `${r.source.document}, ${r.source.clause}` }
+  return { id, label: r.label, status: r.status, source: sourceLine(id)! }
 }
 
 /** The tables of research/gaps.md, read as written: `| id | gap | what the tool does | effect | source |`. */
@@ -243,6 +244,8 @@ export function buildFacts({ input, result, costs }: ExplainSource): ExplainFact
     gaps: GAP_APPLIES.filter(([, when]) => when(gapCtx))
       .map(([id]) => GAPS.get(id))
       .filter((g): g is Gap => g !== undefined)
+      // Dimensions in words ("3 m by 10 m"), as the reader sees them.
+      .map((g) => ({ ...g, effect: prose(g.effect) }))
       .slice(0, MAX_GAPS),
     designs,
   }
