@@ -21,12 +21,14 @@ export type ZoneReading = {
   /** Zone with plan year, block and provenance, e.g. "พ.5 (2013 plan), block พ.5-3 / พ.5-4, traced from BMA sheet (±20 m)". */
   label: string
   sourceUrl: string | null
-  /** Set when the results must not be read as this zone's: the banner text. */
+  /** Set when the plot is outside a modelled zone: the reason, shown instead of any result. */
   blocked: string | null
   warning: string | null
 }
 
 const isModelled = (zone: string): zone is ZoneId => zone in ZONES
+const MODELLED = `This tool models zones ${Object.keys(ZONES).join(', ')} of the 2013 plan`
+const NOTHING = 'so no envelope, rule results or designs are shown.'
 const describe = (f: ZoneFeature) =>
   `${ZONES[f.properties.zone as ZoneId]?.label ?? `${f.properties.zone} (2013 plan)`}, block ${f.properties.block}, traced from BMA sheet (±20 m)`
 
@@ -38,20 +40,20 @@ export function readZone(ring: Pt[] | null): ZoneReading {
   if (hits.length === 0) {
     return {
       ...base,
-      blocked: `This plot is outside the traced zone map around Asok. Results below assume ${ZONES[FALLBACK].label} and are greyed out.`,
+      blocked: `This plot is outside the zone map traced around Asok, so its zone is not known. ${MODELLED}, ${NOTHING}`,
     }
   }
   const home = hits.find((f) => booleanWithin(plot, f))
   if (home) {
     const z = home.properties.zone
     if (!isModelled(z)) {
-      return { ...base, label: describe(home), sourceUrl: home.properties.source_url[0], blocked: `This plot is in ${z} (2013 plan), public or institutional land, which this tool does not model. Results are greyed out.` }
+      return { ...base, label: describe(home), sourceUrl: home.properties.source_url[0], blocked: `This plot is in ${z} (2013 plan), which is not modelled. ${MODELLED}, ${NOTHING}` }
     }
     return { zone: z, label: describe(home), sourceUrl: home.properties.source_url[0], blocked: null, warning: null }
   }
   const modelled = hits.filter((f) => isModelled(f.properties.zone))
   if (modelled.length === 0) {
-    return { ...base, blocked: `This plot lies in ${hits[0].properties.zone} (2013 plan) land, which this tool does not model. Results are greyed out.` }
+    return { ...base, blocked: `This plot is in ${hits[0].properties.zone} (2013 plan), which is not modelled. ${MODELLED}, ${NOTHING}` }
   }
   const strictest = modelled.reduce((a, b) => (ZONES[b.properties.zone as ZoneId].far < ZONES[a.properties.zone as ZoneId].far ? b : a))
   const names = [...new Set(hits.map((f) => `${f.properties.zone} (2013 plan)`))]

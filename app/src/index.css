@@ -241,3 +241,4 @@ dialog.glossary::backdrop { background: rgba(35, 38, 43, 0.35); }
 
 .station .edge-pick { grid-template-columns: 18px 1fr; align-items: start; }
 button.link.edges-more { margin-top: 6px; font-size: 12.5px; }
+.headline-blocked h2 { margin: 0 0 6px; color: var(--accent); }

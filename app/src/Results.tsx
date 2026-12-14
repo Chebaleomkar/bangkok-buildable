@@ -25,6 +25,7 @@ const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
   'no-road': 'Mark at least one road edge. The envelope depends on which side faces the road and how wide it is.',
   'no-width': 'Enter the right-of-way width of every marked road, within the range shown, to see the envelope.',
   'bad-height': 'Enter both floor heights within the range shown to see the envelope.',
+  'unmodelled-zone': 'This plot is outside the zones the tool models. See the note at the top of this panel.',
 }
 
 const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unchecked: 'Not checked' } as const
@@ -92,7 +93,15 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
  * The top of the side panel, above the inputs: the three first-run steps until the inputs are complete,
  * then the headline answer. On both tabs, so the answer is never below the fold.
  */
-export const Summary = memo(function Summary({ gate, result, costs }: { gate: Gate; result: EngineResult | null; costs: Costs | null }) {
+export const Summary = memo(function Summary({ gate, result, costs, blocked }: { gate: Gate; result: EngineResult | null; costs: Costs | null; blocked: string | null }) {
+  if (gate === 'unmodelled-zone') {
+    return (
+      <section className="headline headline-blocked" role="alert">
+        <h2>Zone not modelled</h2>
+        <p>{blocked}</p>
+      </section>
+    )
+  }
   if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') return <FirstRun gate={gate} />
   if (gate !== 'ready' || !result || result.status !== 'ok') return null
   return <Headline r={result} costs={costs} />

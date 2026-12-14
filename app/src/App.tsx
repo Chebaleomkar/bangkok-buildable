@@ -18,7 +18,7 @@ import type { SunMoment } from './design-ui/sun'
 
 export type Tab = 'rules' | 'designs'
 
-export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
+export type Gate = 'no-plot' | 'unmodelled-zone' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
 
 export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
 /** Floor heights as the fields hold them: null while a field holds no valid number. */
@@ -105,7 +105,9 @@ export default function App() {
   const roads = useMemo(() => [...plot.roads].sort((a, b) => a[0] - b[0]), [plot.roads])
   const gate: Gate = !ring
     ? 'no-plot'
-    : roads.length === 0
+    : zone.blocked !== null
+      ? 'unmodelled-zone'
+      : roads.length === 0
       ? 'no-road'
       : roads.some(([, r]) => !(r.widthM !== null && r.widthM > 0))
         ? 'no-width'
@@ -228,7 +230,7 @@ export default function App() {
           </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
-        <Summary gate={gate} result={result} costs={input ? costs : null} />
+        <Summary gate={gate} result={result} costs={input ? costs : null} blocked={zone.blocked} />
         <Inputs
           mode={mode}
           mapReady={mapReady}
