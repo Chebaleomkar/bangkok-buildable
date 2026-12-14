@@ -1,31 +1,46 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, RULE_IDS, RULES, type Assumptions, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, RULE_IDS, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
-import { areaM2, bboxOf, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
-import { createEngineClient } from './workerClient'
-import { CONTEXT_RADIUS_M, createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
+import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
+import { createEngineClient, type EngineClient } from './workerClient'
+import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
 import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
-import { Inputs } from './Inputs'
-import { Results, Summary } from './Results'
+import { BuildingStep, PlotStep, RoadStep } from './Inputs'
+import { Results } from './Results'
+import { Summary } from './Summary'
 import { DesignsPane } from './DesignsPane'
 import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
 import { toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
+import { gateOf, type Gate, type HeightsDraft } from './gate'
+import { useSiteContext } from './siteContext'
 
-export type Tab = 'rules' | 'designs'
+type Tab = 'answer' | 'rules' | 'designs' | 'explain'
 
 export type MoveNote = 'crossing' | 'reverted' | 'stuck'
 
-export type Gate = 'no-plot' | 'unmodelled-zone' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
+type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
+type WizardStep = Exclude<Step, 'welcome'>
 
-export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
-/** Floor heights as the fields hold them: null while a field holds no valid number. */
-export type HeightsDraft = { [K in keyof FloorHeights]: FloorHeights[K] | null }
+const STEPS: { id: WizardStep; label: string; title: string; intro: string }[] = [
+  { id: 'plot', label: 'Plot', title: 'Your plot', intro: 'Draw the outline of the land on the map, one corner at a time. Or start from the demo plot near Asok.' },
+  { id: 'road', label: 'Road', title: 'Which sides face a road?', intro: 'The rules depend on which edges touch a public road and how wide that road is. Click those edges on the map, or tick them here.' },
+  { id: 'building', label: 'Building', title: 'What will you build?', intro: 'The building type changes some rules, such as parking and which uses the zone allows.' },
+  { id: 'answer', label: 'Answer', title: 'What you can build', intro: '' },
+]
+const ORDER: WizardStep[] = STEPS.map((s) => s.id)
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'answer', label: 'Answer' },
+  { id: 'rules', label: 'Rules' },
+  { id: 'designs', label: 'Designs' },
+  { id: 'explain', label: 'Explain' },
+]
 
 const NO_SOLIDS: SolidSlab[] = []
 
@@ -33,6 +48,14 @@ const DEMO = (() => {
   const f = (JSON.parse(demoRaw) as { features: { geometry: { coordinates: Pt[][] } }[] }).features[0]
   return openRing(f.geometry.coordinates[0])
 })()
+
+type AnalyzeJob = Job & { kind: 'analyze' }
+type CostsJob = Job & { kind: 'costs' }
+type SelfIntersection = Extract<Extract<EngineResult, { status: 'invalid' }>['errors'][number], { code: 'self-intersection' }>
+
+/** Panel widths in index.css, so the camera can keep the plot clear of the panel. */
+const PANEL_PX = { step: 408, answer: 480, wide: 680 }
+const MOBILE_PX = 760
 
 function GlossaryButton() {
   const open = useGlossary()
@@ -49,9 +72,8 @@ export default function App() {
   const [mapReady, setMapReady] = useState(false)
   const [drawCorners, setDrawCorners] = useState<number | null>(null)
   const [isDemo, setIsDemo] = useState(false)
-  const [crossing, setCrossing] = useState<Pt | null>(null)
-  /** What the message under the plot says about the marked point. */
-  const [moveNote, setMoveNote] = useState<MoveNote>('crossing')
+  /** A marked point on the map with what the message under the plot says about it. */
+  const [mark, setMark] = useState<{ at: Pt; note: MoveNote } | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
   const [enabled, setEnabled] = useState<ReadonlySet<RuleId>>(() => new Set(RULE_IDS))
   const [heights, setHeights] = useState<HeightsDraft | null>(null)
@@ -63,41 +85,45 @@ export default function App() {
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
   /** The user's own answer to "near a station?"; null means use the automatic one from the station data. */
   const [stationOverride, setStationOverride] = useState<boolean | null>(null)
-  const [tab, setTab] = useState<Tab>('rules')
+  const [step, setStep] = useState<Step>('welcome')
+  const [tab, setTab] = useState<Tab>('answer')
+  const [wide, setWide] = useState(false)
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
-  const clients = useRef<{ analyze: ReturnType<typeof createEngineClient<Job & { kind: 'analyze' }>>; costs: ReturnType<typeof createEngineClient<Job & { kind: 'costs' }>> } | null>(null)
+  const clients = useRef<{ analyze: EngineClient<AnalyzeJob>; costs: EngineClient<CostsJob> } | null>(null)
   const loader = useRef<ReturnType<typeof createSiteLoader> | null>(null)
-  const crossingTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const markTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const body = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     clients.current = {
-      analyze: createEngineClient<Job & { kind: 'analyze' }>(
+      analyze: createEngineClient<AnalyzeJob>(
         (a) => {
           setAnalysis(a)
           setEngineError(null)
         },
         setEngineError,
       ),
-      costs: createEngineClient<Job & { kind: 'costs' }>(setCosts, setEngineError, 180, setCostsWorking),
+      costs: createEngineClient<CostsJob>(setCosts, setEngineError, 180, setCostsWorking),
     }
     loader.current = createSiteLoader(setSite, setSiteStatus)
     return () => {
       clients.current?.analyze.dispose()
       clients.current?.costs.dispose()
       loader.current?.dispose()
+      clearTimeout(markTimer.current)
     }
   }, [])
 
   const ring = plot.ring
   /**
    * While a reshape drag is in progress only the envelope follows the pointer. The zone, the station, the
-   * hidden neighbours and the site load use the outline from the start of the drag, the rules panel keeps
-   * the answer from then, and rule costs and designs wait for the release. Null when not dragging.
+   * hidden neighbours and the site load use the outline from the start of the drag, the panel keeps the
+   * answer from then, and rule costs and designs wait for the release. Null when not dragging.
    */
   const [drag, setDrag] = useState<{ ring: Pt[] | null; result: EngineResult | null; input: EngineInput | null } | null>(null)
   const slowRing = drag ? drag.ring : ring
@@ -111,33 +137,30 @@ export default function App() {
   const metrics = useMemo(() => {
     if (!ring || ring.length < 3) return null
     const utm = ring.map(toUtm)
-    return { area: areaM2(utm), perimeter: perimeterM(utm), corners: ring.length }
+    const edgeLengths = utm.map(([ax, ay], i) => {
+      const [bx, by] = utm[(i + 1) % utm.length]
+      return Math.hypot(bx - ax, by - ay)
+    })
+    return { area: areaM2(utm), perimeter: perimeterM(utm), corners: ring.length, edgeLengths }
   }, [ring])
 
   const roads = useMemo(() => [...plot.roads].sort((a, b) => a[0] - b[0]), [plot.roads])
-  const gate: Gate = !ring
-    ? 'no-plot'
-    : zone.blocked !== null
-      ? 'unmodelled-zone'
-      : roads.length === 0
-      ? 'no-road'
-      : roads.some(([, r]) => !(r.widthM !== null && r.widthM > 0))
-        ? 'no-width'
-        : heights && (heights.groundFloorHeightM === null || heights.typicalFloorHeightM === null)
-          ? 'bad-height'
-          : 'ready'
+  const ready = gateOf(ring, zone.blocked, roads, heights)
+  const gate: Gate = typeof ready === 'string' ? ready : 'ready'
 
   const input = useMemo<EngineInput | null>(() => {
-    if (gate !== 'ready' || !ring) return null
+    if (typeof ready === 'string' || !ring) return null
     return {
       plot: ring,
-      roads: roads.map(([edgeIndex, r]) => ({ edgeIndex, rowWidthM: r.widthM as number })),
+      roads: ready.roads,
       zone: zone.zone,
       buildingType,
       enabledRules: [...enabled],
-      assumptions: (heights as FloorHeights | null) ?? undefined,
+      assumptions: ready.heights,
       nearStation: nearStation ?? false,
     }
+    // `ready` is rebuilt every render; its content follows from ring, roads and heights.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gate, ring, roads, zone.zone, buildingType, enabled, heights, nearStation])
 
   useEffect(() => {
@@ -164,48 +187,24 @@ export default function App() {
     if (slowRing) loader.current?.load(slowRing)
   }, [slowRing])
 
-  // A string key, so the neighbour layer rebuilds only when the hidden set changes.
-  const hiddenKey = useMemo(() => {
-    const ring = slowRing
-    if (!ring) return ''
-    const lons = ring.map((p) => p[0])
-    const lats = ring.map((p) => p[1])
-    const [w, e, s, n] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)]
-    return site.buildings
-      .filter((b) => !b.ring.every(([x, y]) => x < w || x > e || y < s || y > n) && mostlyInside(b.ring, ring))
-      .map((b) => b.id)
-      .join(',')
-  }, [site.buildings, slowRing])
-  const hiddenCount = hiddenKey ? hiddenKey.split(',').length : 0
-  const visibleBuildings = useMemo(() => {
-    const hidden = new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])
-    return site.buildings.filter((b) => !hidden.has(b.id))
-  }, [site.buildings, hiddenKey])
-  /** Mapped buildings near the plot (a corner within CONTEXT_RADIUS_M of its bounding box), for the context line. */
-  const nearbyCount = useMemo(() => {
-    if (!slowRing) return null
-    const box = bboxOf(slowRing, CONTEXT_RADIUS_M)
-    return visibleBuildings.filter((b) => b.ring.some(([x, y]) => x >= box.west && x <= box.east && y >= box.south && y <= box.north)).length
-  }, [slowRing, visibleBuildings])
+  const { hiddenCount, visibleBuildings, nearbyCount } = useSiteContext(site.buildings, slowRing)
+
+  /** Marks a point on the map with a message under the plot, for six seconds. */
+  const flag = (at: Pt, note: MoveNote) => {
+    setMark({ at, note })
+    clearTimeout(markTimer.current)
+    markTimer.current = setTimeout(() => setMark(null), 6000)
+  }
 
   const onReject = (candidate: Pt[] | null) => {
     if (!candidate) return
     // The plot is rejected before it reaches the worker, so ask the engine here where the edges cross.
     const res = analyze({ plot: candidate, roads: [], zone: zone.zone, buildingType })
-    const hit = res.status === 'invalid' ? res.errors.find((e) => e.code === 'self-intersection') : undefined
-    if (!hit || hit.code !== 'self-intersection') return
-    setCrossing([hit.at[0], hit.at[1]])
-    setMoveNote('crossing')
-    clearTimeout(crossingTimer.current)
-    crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
+    const hit = res.status === 'invalid' ? res.errors.find((e): e is SelfIntersection => e.code === 'self-intersection') : undefined
+    if (hit) flag([hit.at[0], hit.at[1]], 'crossing')
   }
 
-  const onRevert = (at: Pt, putBack: boolean) => {
-    setCrossing(at)
-    setMoveNote(putBack ? 'reverted' : 'stuck')
-    clearTimeout(crossingTimer.current)
-    crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
-  }
+  const onRevert = (at: Pt, putBack: boolean) => flag(at, putBack ? 'reverted' : 'stuck')
 
   const onPlot = (next: Pt[] | null) => {
     dispatch({ type: 'ring', ring: next })
@@ -251,16 +250,6 @@ export default function App() {
     setFocus(null)
   }, [])
 
-  // Switching tabs keeps the tab bar at the top of the panel, so the new content starts in view.
-  const showTab = (next: Tab, button: HTMLElement) => {
-    setTab(next)
-    const bar = button.parentElement
-    const panel = bar?.closest('.panel')
-    if (!bar || !panel) return
-    const gap = bar.getBoundingClientRect().top - panel.getBoundingClientRect().top
-    if (gap > 1) requestAnimationFrame(() => panel.scrollBy({ top: gap }))
-  }
-
   const designsState = input ? costs?.designs ?? null : null
   // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
   const designViews = useMemo(
@@ -269,124 +258,97 @@ export default function App() {
     [designsState],
   )
   const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
-  const shown = tab === 'designs' ? selected : null
   const focusedLine = focus && focus.of === designsState ? focus.lineId : null
   const onFocusLine = useCallback(
     (id: string) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState }),
     [focusedLine, designsState],
   )
 
+  // The wizard: a step is open once everything before it is set. If an input is undone (a road unmarked on
+  // the map, the plot cleared), the panel falls back to the first step that needs it.
+  const open: Record<WizardStep, boolean> = {
+    plot: true,
+    road: ring !== null && gate !== 'unmodelled-zone' && mode !== 'drawing',
+    building: gate === 'ready' || gate === 'bad-height',
+    answer: gate === 'ready',
+  }
+  const asked = step === 'welcome' ? null : step
+  const current: WizardStep | null = asked && (open[asked] ? asked : [...ORDER.slice(0, ORDER.indexOf(asked))].reverse().find((s) => open[s]) ?? 'plot')
+  const at = current ? ORDER.indexOf(current) : -1
+  const next = at >= 0 && at < ORDER.length - 1 ? ORDER[at + 1] : null
+  const whyNot =
+    current === 'plot'
+      ? mode === 'drawing' ? 'Finish the outline first.' : !ring ? 'Draw a plot, or use the demo plot.' : gate === 'unmodelled-zone' ? 'This zone is not modelled, so there is no answer for this plot.' : null
+      : current === 'road'
+        ? gate === 'no-road' ? 'Mark at least one road edge.' : gate === 'no-width' ? 'Enter the width of each marked road.' : null
+        : current === 'building' && gate === 'bad-height' ? 'Enter both floor heights within the range shown.' : null
+
+  const go = (s: WizardStep) => {
+    setStep(s)
+    body.current?.scrollTo({ top: 0 })
+  }
+  const showTab = (t: Tab) => {
+    setTab(t)
+    // The tab bar sticks to the top of the panel body, so the new content starts in view.
+    const bar = body.current?.querySelector<HTMLElement>('.tabs')
+    if (bar && body.current && bar.offsetTop < body.current.scrollTop) body.current.scrollTo({ top: bar.offsetTop })
+  }
+
+  const onAnswer = current === 'answer'
+  const shown = onAnswer && tab === 'designs' ? selected : null
+  const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
+  const panelPx = !current ? 0 : onAnswer ? (wide ? PANEL_PX.wide : PANEL_PX.answer) : PANEL_PX.step
+  const inset = mobile ? { left: 0, bottom: current ? Math.round(window.innerHeight * 0.58) : 0 } : { left: panelPx + 16, bottom: 0 }
+  const meta = current ? STEPS[at] : null
+
+  const stepProps = {
+    mode,
+    mapReady,
+    drawCorners,
+    metrics,
+    ring,
+    roads: plot.roads,
+    isDemo,
+    moveNote: mark?.note ?? null,
+    gate,
+    buildingType,
+    zone,
+    heights,
+    defaults: result && result.status !== 'invalid' ? result.assumptions : null,
+    hiddenCount,
+    siteStatus,
+    buildingCount: nearbyCount,
+    onDraw: () => {
+      setIsDemo(false)
+      handle.current?.startDrawing()
+    },
+    onDemo: () => setIsDemo(handle.current?.loadPlot(DEMO) ?? false),
+    onClear: () => handle.current?.clear(),
+    onMode: (m: 'roads' | 'editing') => handle.current?.setMode(m),
+    onToggleRoad: toggleRoad,
+    onWidth: (edge: number, widthM: number | null) => dispatch({ type: 'width', edge, widthM }),
+    onBuildingType: setBuildingType,
+    onHeights: setHeights,
+    station,
+    stationOverride,
+    nearStation,
+    onNearStation: setStationOverride,
+  }
+
   return (
-    <div className={`app tab-${tab}`}>
-      <aside className="panel">
-        <header className="masthead">
-          <div className="masthead-row">
-            <h1>Bangkok Buildable</h1>
-            <GlossaryButton />
-          </div>
-          <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
-        </header>
-        <Summary gate={gate} result={panelResult} costs={input ? costs : null} blocked={zone.blocked} zoneLabel={zone.label} design={selected} />
-        {explainFacts && (
-          <details className="explain-disclosure">
-            <summary>Explain this result</summary>
-            <ExplainPanel facts={explainFacts} showDesigns={tab === 'designs'} headless />
-          </details>
-        )}
-        <Inputs
-          mode={mode}
-          mapReady={mapReady}
-          drawCorners={drawCorners}
-          metrics={metrics}
-          ring={ring}
-          roads={plot.roads}
-          isDemo={isDemo}
-          moveNote={crossing !== null ? moveNote : null}
-          gate={gate}
-          buildingType={buildingType}
-          zone={zone}
-          heights={heights}
-          defaults={result && result.status !== 'invalid' ? result.assumptions : null}
-          hiddenCount={hiddenCount}
-          siteStatus={siteStatus}
-          buildingCount={nearbyCount}
-          onDraw={() => {
-            setIsDemo(false)
-            handle.current?.startDrawing()
-          }}
-          onDemo={() => setIsDemo(handle.current?.loadPlot(DEMO) ?? false)}
-          onClear={() => handle.current?.clear()}
-          onMode={(m) => handle.current?.setMode(m)}
-          onToggleRoad={toggleRoad}
-          onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
-          onBuildingType={setBuildingType}
-          onHeights={setHeights}
-          station={station}
-          stationOverride={stationOverride}
-          nearStation={nearStation}
-          onNearStation={setStationOverride}
-        />
-        <div
-          className="tabs"
-          role="tablist"
-          aria-label="Results"
-          onKeyDown={(e) => {
-            // Arrow keys move between the two tabs, as a tab list should.
-            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-            const next = tab === 'rules' ? 'designs' : 'rules'
-            const button = e.currentTarget.querySelector<HTMLElement>(`#tab-${next}`)
-            if (!button) return
-            e.preventDefault()
-            button.focus()
-            showTab(next, button)
-          }}
-        >
-          <button type="button" role="tab" id="tab-rules" aria-controls="tabpanel" tabIndex={tab === 'rules' ? 0 : -1} aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
-            Rules and envelope
-          </button>
-          <button type="button" role="tab" id="tab-designs" aria-controls="tabpanel" tabIndex={tab === 'designs' ? 0 : -1} aria-selected={tab === 'designs'} onClick={(e) => showTab('designs', e.currentTarget)}>
-            Designs{designViews.length ? ` (${designViews.length})` : ''}
-          </button>
-        </div>
-        <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'designs' ? (
-          <DesignsPane
-            gate={gate}
-            updating={(costsWorking || drag !== null) && designsState !== null}
-            state={designsState}
-            designs={designViews}
-            selected={selected}
-            focusedLineId={focusedLine}
-            moment={moment}
-            onSelect={onSelectDesign}
-            onFocusLine={onFocusLine}
-            onMoment={setMoment}
-          />
-        ) : (
-        <Results
-          gate={gate}
-          result={panelResult}
-          updating={drag !== null}
-          error={input ? engineError : null}
-          defaults={defaults}
-          costs={input ? costs : null}
-          enabled={enabled}
-          onToggleRule={toggleRule}
-        />
-        )}
-        </div>
-      </aside>
+    <div className="app">
       <MapView
         mode={mode}
         plot={ring}
         roads={plot.roads}
         buildings={visibleBuildings}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
-        crossing={crossing}
+        crossing={mark?.at ?? null}
         design={shown}
         focusedLineId={focusedLine}
-        sun={tab === 'designs' ? moment : null}
+        sun={shown ? moment : null}
         station={stationOverride === null ? station : null}
+        inset={inset}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}
@@ -397,6 +359,153 @@ export default function App() {
         onDrawCorners={setDrawCorners}
         handleRef={handle}
       />
+      {step === 'welcome' ? (
+        <div className="welcome-scrim">
+          <section className="welcome" aria-labelledby="welcome-title">
+            <div className="brand"><h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1><GlossaryButton /></div>
+            <h2 id="welcome-title">See how much you can build on a Bangkok plot.</h2>
+            <p>The 2013 Bangkok plan and the building law, applied to your plot storey by storey. Every number comes with the rule behind it.</p>
+            <ol className="welcome-steps">
+              <li><span><strong>Draw the plot</strong> on the map, or use the demo plot near Asok.</span></li>
+              <li><span><strong>Mark the road</strong> edges and their widths.</span></li>
+              <li><span><strong>Pick the building type</strong>, and get the floor area, the 3D envelope and four designs checked rule by rule.</span></li>
+            </ol>
+            <div className="actions">
+              <button
+                type="button"
+                className="primary lg"
+                disabled={!mapReady}
+                onClick={() => {
+                  setIsDemo(handle.current?.loadPlot(DEMO) ?? false)
+                  go('road')
+                }}
+              >
+                Try the demo
+              </button>
+              <button
+                type="button"
+                className="lg"
+                disabled={!mapReady}
+                onClick={() => {
+                  setIsDemo(false)
+                  handle.current?.startDrawing()
+                  go('plot')
+                }}
+              >
+                Draw my own plot
+              </button>
+            </div>
+            {!mapReady && <span className="loading-note" role="status">Loading the map…</span>}
+          </section>
+        </div>
+      ) : (
+        current && meta && (
+          <aside className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}`} aria-label="Bangkok Buildable">
+            <header className="panel-head">
+              <div className="brand">
+                <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
+                <div className="brand-actions">
+                  {onAnswer && (
+                    <button type="button" className="ghost wide-toggle" onClick={() => setWide(!wide)} aria-pressed={wide}>
+                      {wide ? 'Narrower' : 'Wider'}
+                    </button>
+                  )}
+                  <GlossaryButton />
+                </div>
+              </div>
+              <ol className="stepper" aria-label="Steps">
+                {STEPS.map((s, i) => (
+                  <li key={s.id} className={s.id === current ? 'is-current' : i < at ? 'is-done' : undefined}>
+                    <button type="button" disabled={!open[s.id]} aria-current={s.id === current ? 'step' : undefined} onClick={() => go(s.id)}>
+                      <span><span className="n">{i + 1}</span>{s.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </header>
+            <div className="panel-body" ref={body}>
+              {onAnswer ? (
+                <>
+                  <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} onWhy={() => showTab('explain')} />
+                  <div
+                    className="tabs"
+                    role="tablist"
+                    aria-label="Results"
+                    onKeyDown={(e) => {
+                      // Arrow keys move between the tabs, as a tab list should.
+                      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                      const i = TABS.findIndex((t) => t.id === tab)
+                      const t = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
+                      e.preventDefault()
+                      e.currentTarget.querySelector<HTMLElement>(`#tab-${t}`)?.focus()
+                      showTab(t)
+                    }}
+                  >
+                    {TABS.map((t) => (
+                      <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-controls="tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-selected={tab === t.id} onClick={() => showTab(t.id)}>
+                        {t.label}{t.id === 'designs' && designViews.length ? ` (${designViews.length})` : ''}
+                      </button>
+                    ))}
+                  </div>
+                  <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+                    {tab === 'designs' ? (
+                      <DesignsPane
+                        gate={gate}
+                        updating={(costsWorking || drag !== null) && designsState !== null}
+                        state={designsState}
+                        designs={designViews}
+                        selected={selected}
+                        focusedLineId={focusedLine}
+                        moment={moment}
+                        onSelect={onSelectDesign}
+                        onFocusLine={onFocusLine}
+                        onMoment={setMoment}
+                      />
+                    ) : tab !== 'explain' ? (
+                      <Results
+                        part={tab}
+                        result={panelResult}
+                        updating={drag !== null}
+                        error={input ? engineError : null}
+                        defaults={defaults}
+                        costs={input ? costs : null}
+                        enabled={enabled}
+                        onToggleRule={toggleRule}
+                      />
+                    ) : null}
+                    {/* Kept mounted, so switching tabs keeps the AI switch and its answer. */}
+                    <div className="explain-tab" hidden={tab !== 'explain'}>
+                      <ExplainPanel facts={explainFacts} showDesigns headless />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div key={current} className="step-enter">
+                  <div className="step-intro">
+                    <h2>{meta.title}</h2>
+                    <p>{meta.intro}</p>
+                  </div>
+                  {current === 'plot' ? <PlotStep {...stepProps} /> : current === 'road' ? <RoadStep {...stepProps} /> : <BuildingStep {...stepProps} />}
+                </div>
+              )}
+            </div>
+            <footer className="panel-foot">
+              <button type="button" className="ghost" disabled={at === 0} onClick={() => go(ORDER[at - 1])}>
+                Back
+              </button>
+              {next && (
+                <>
+                  {whyNot && <span className="why-not" role="status">{whyNot}</span>}
+                  <button type="button" className="primary next" disabled={!open[next]} onClick={() => go(next)}>
+                    {next === 'answer' ? 'See the answer' : `Next: ${STEPS[at + 1].label}`}
+                  </button>
+                </>
+              )}
+              {onAnswer && <span className="why-not">Change any step above, and the answer follows.</span>}
+            </footer>
+          </aside>
+        )
+      )}
     </div>
   )
 }

@@ -47,3 +47,9 @@ export const shortName = (id: RuleId, label: string) => SHORT_NAMES[id] ?? label
 
 /** First letter upper case, for a short name that starts a sentence or a line. */
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** P1 and M33-5 are both a floor area ratio: when both bind they say the same thing, so callers name the pair once. */
+export function splitFarPair<T>(items: readonly T[], idOf: (t: T) => string): { both: boolean; rest: T[] } {
+  const both = items.some((t) => idOf(t) === 'P1') && items.some((t) => idOf(t) === 'M33-5')
+  return { both, rest: both ? items.filter((t) => idOf(t) !== 'P1' && idOf(t) !== 'M33-5') : [...items] }
+}

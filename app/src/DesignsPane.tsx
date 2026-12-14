@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { AreaStatement, Checklist, DesignCards, SunControl, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import type { DesignsState } from './designs'
-import type { Gate } from './App'
+import type { Gate } from './gate'
 
 type Props = {
   gate: Gate

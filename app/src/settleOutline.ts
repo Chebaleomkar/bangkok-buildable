@@ -9,7 +9,7 @@ export type Settled =
   | { kind: 'stuck'; at: Pt }
   | { kind: 'none' }
 
-const ringOf = (f: GeoJSONStoreFeatures | undefined): Pt[] | null =>
+export const ringOf = (f: GeoJSONStoreFeatures | undefined): Pt[] | null =>
   f && f.geometry.type === 'Polygon' ? openRing(f.geometry.coordinates[0] as Pt[]) : null
 
 const same = (a: Pt[] | null, b: Pt[]) => !!a && a.length === b.length && a.every((p, i) => Math.abs(p[0] - b[i][0]) < 1e-9 && Math.abs(p[1] - b[i][1]) < 1e-9)

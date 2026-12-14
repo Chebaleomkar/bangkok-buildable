@@ -1,6 +1,6 @@
 import type { DesignFact, ExplainFacts, RuleRef } from './facts'
 import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE } from '@engine'
-import { capital, shortName } from '../wording'
+import { capital, shortName, splitFarPair } from '../wording'
 
 export type SectionId = 'build' | 'why' | 'levers' | 'limits' | 'designs'
 
@@ -31,9 +31,8 @@ const STATUS_NOTE: Record<RuleRef['status'], string> = {
 const rule = (r: RuleRef) => `${shortName(r.id, r.label)} (${r.id}${STATUS_NOTE[r.status]})`
 const rules = (rs: RuleRef[]) => {
   // P1 and M33-5 are both a floor area ratio: when both bind, name the ratio once.
-  const far = rs.some((r) => r.id === 'P1') && rs.some((r) => r.id === 'M33-5')
-  const rest = far ? rs.filter((r) => r.id !== 'P1' && r.id !== 'M33-5') : rs
-  return [...(far ? ["the zone's floor area ratio (P1; also M33-5)"] : []), ...rest.map(rule)].join(' and ')
+  const { both, rest } = splitFarPair(rs, (r) => r.id)
+  return [...(both ? ["the zone's floor area ratio (P1; also M33-5)"] : []), ...rest.map(rule)].join(' and ')
 }
 /** "M33-2: …" from the engine becomes "Road access (M33-2): …". */
 const named = (line: string) => line.replace(/^([A-Z][A-Za-z0-9()/+-]*): /, (_, id: string) => `${capital(shortName(id as RuleRef['id'], id))} (${id}): `)

@@ -66,3 +66,6 @@ export function createEngineClient<J extends Job>(onResult: (out: JobResult<J> |
     },
   }
 }
+
+/** A worker client for one kind of engine job. */
+export type EngineClient<J extends Job> = ReturnType<typeof createEngineClient<J>>

@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
-import { WebMercatorViewport, type Layer, type PickingInfo } from '@deck.gl/core'
+import { PolygonLayer } from '@deck.gl/layers'
+import { WebMercatorViewport, type Layer } from '@deck.gl/core'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -12,16 +12,17 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import { openRing, pointInRing, type Pt } from './geo'
-import { settleOutline } from './settleOutline'
+import { pointInRing, type Pt } from './geo'
+import { ringOf, settleOutline } from './settleOutline'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
-import { stationLabel, type StationMatch } from './stations'
+import type { StationMatch } from './stations'
+import { crossingLayers, edgeLayers, edgesOf, stationLayers, tooltip, type Edge } from './mapLayers'
 import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
-import { ACCENT_RGB, ESTIMATED_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
+import { ACCENT_RGB, ESTIMATED_RGB, INK, TAGGED_RGB } from './theme'
 
 const ASOK: Pt = [100.5604, 13.7378]
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
@@ -50,6 +51,8 @@ type Props = {
   sun: SunMoment | null
   /** The measured line from the plot to the nearest station, drawn while that measurement is in use. */
   station: StationMatch | null
+  /** Pixels of the map covered by the floating panel, on the left (desktop) or at the bottom (mobile sheet). */
+  inset: { left: number; bottom: number }
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
@@ -64,32 +67,13 @@ type Props = {
   handleRef: React.MutableRefObject<MapHandle | null>
 }
 
-type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean }
 
-const polygonOf = (f: GeoJSONStoreFeatures): Pt[] | null =>
-  f.geometry.type === 'Polygon' ? openRing(f.geometry.coordinates[0] as Pt[]) : null
-
-/** The camera fit keeps the envelope this far inside the map's edges, and never zooms out past FIT_MIN_ZOOM. */
+/** The camera fit keeps the envelope this far inside the visible map, and never zooms out past FIT_MIN_ZOOM. */
 const FIT_MARGIN_PX = 40
 const FIT_MIN_ZOOM = 14
 
-/** How far along the station line, from the plot, its label sits. */
-const STATION_LABEL_FROM_PLOT_M = 35
-
 /** Terra Draw rejects coordinates finer than its default precision of 9 decimals. */
 const roundCoord = (v: number) => Math.round(v * 1e9) / 1e9
-
-const fmtM = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
-
-function tooltip({ object, layer }: PickingInfo) {
-  if (!object || layer?.id !== 'envelope') return null
-  const s = object as SolidSlab
-  return {
-    html: `<strong>Storey ${s.storey}</strong><br>${fmtM(s.baseZ)}–${fmtM(s.topZ)} m above ground<br>${s.areaM2.toLocaleString('en-US', { maximumFractionDigits: 0 })} m² floor plate${s.withinCap ? '' : '<br><em>beyond the floor-area cap</em>'}`,
-    className: 'slab-tip',
-    style: {},
-  }
-}
 
 export function MapView(props: Props) {
   const { mode, plot, roads, buildings, solids, crossing, design, focusedLineId, sun, station, handleRef } = props
@@ -185,14 +169,14 @@ export function MapView(props: Props) {
 
     const guard = (f: GeoJSONStoreFeatures) => {
       const res = ValidateNotSelfIntersecting(f)
-      cb.current.onReject(res.valid ? null : polygonOf(f))
+      cb.current.onReject(res.valid ? null : ringOf(f))
       return res
     }
 
     const emit = () => {
       if (plotId === null) return
       const f = draw!.getSnapshotFeature(plotId)
-      if (f) cb.current.onPlot(polygonOf(f))
+      if (f) cb.current.onPlot(ringOf(f))
     }
 
     const enter = (next: 'roads' | 'editing') => {
@@ -268,7 +252,7 @@ export function MapView(props: Props) {
         cb.current.onDrawCorners(null)
         emit()
         const f = draw!.getSnapshotFeature(plotId)
-        lastGood = f ? polygonOf(f) : null
+        lastGood = f ? ringOf(f) : null
         enter('roads')
       })
       draw.on('change', (ids) => {
@@ -326,7 +310,7 @@ export function MapView(props: Props) {
               [Math.min(...lons), Math.min(...lats)],
               [Math.max(...lons), Math.max(...lats)],
             ],
-            { padding: { top: 220, bottom: 80, left: 120, right: 120 }, pitch: 50, bearing: -20, duration: 800, maxZoom: 18.5 },
+            { padding: { top: 200, bottom: 80 + cb.current.inset.bottom, left: 80 + cb.current.inset.left, right: 80 }, pitch: 50, bearing: -20, duration: 800, maxZoom: 18.5 },
           )
           fitPending.current = true
           return true
@@ -346,21 +330,7 @@ export function MapView(props: Props) {
     }
   }, [handleRef])
 
-  const edges = useMemo<Edge[]>(() => {
-    if (!plot || plot.length < 3) return []
-    return plot.map((a, i) => {
-      const b = plot[(i + 1) % plot.length]
-      const road = roads.get(i)
-      const width = road?.widthM
-      return {
-        index: i,
-        path: [a, b],
-        mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-        label: road ? `${edgeName(i)}  road ${width ? `${fmtM(width)} m` : 'width?'}` : edgeName(i),
-        road: Boolean(road),
-      }
-    })
-  }, [plot, roads])
+  const edges = useMemo(() => edgesOf(plot, roads), [plot, roads])
 
   // Interleaved placement under Terra Draw's handles; MapboxOverlay reads it, the layer types don't declare it.
   const at = useMemo(() => ({ beforeId }), [beforeId])
@@ -408,130 +378,25 @@ export function MapView(props: Props) {
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
 
   // Casters: the context buildings near the design and the design itself. Keyed on the design, not the
-  // plot outline, so a corner drag does not recompute shadows every frame.
-  const shadowLayer = useMemo(() => {
+  // plot outline, so a corner drag does not recompute shadows every frame, and apart from the sun, so the
+  // sun slider only rebuilds the shadow quads.
+  const casters = useMemo(() => {
     const origin = design?.volumes[0]?.polygon[0]
-    if (!sun || !origin) return null
+    if (!origin) return null
     const [lon0, lat0] = origin
     const near = buildings.filter((b) => Math.abs(b.ring[0][0] - lon0) < 0.002 && Math.abs(b.ring[0][1] - lat0) < 0.002)
-    const casters = [...near.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), ...(design?.volumes ?? [])]
-    return sunShadowLayer(casters, sun, at)
-  }, [sun, buildings, design, at])
+    return [...near.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), ...(design?.volumes ?? [])]
+  }, [buildings, design])
+  const shadowLayer = useMemo(() => (sun && casters ? sunShadowLayer(casters, sun, at) : null), [casters, sun, at])
 
-  const edgeLayers = useMemo(() => {
-    const picking = mode === 'roads'
-    return [
-      new PathLayer<Edge>({
-        id: 'plot-edges',
-        ...at,
-        data: edges,
-        getPath: (e) => e.path,
-        getWidth: (e) => (e.road ? 6 : picking ? 4 : 0),
-        widthUnits: 'pixels',
-        getColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [...INK_RGB, picking ? 70 : 0]),
-        capRounded: true,
-        pickable: picking,
-        autoHighlight: picking,
-        highlightColor: [...ACCENT_RGB, 170],
-        updateTriggers: { getWidth: picking, getColor: picking },
-        parameters: { depthCompare: 'always' },
-      }),
-      new TextLayer<Edge>({
-        id: 'edge-labels',
-        data: edges,
-        getPosition: (e) => e.mid,
-        getText: (e) => e.label,
-        getSize: 12,
-        getColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [...INK_RGB, 200]),
-        fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
-        fontWeight: 500,
-        characterSet: 'auto',
-        background: true,
-        getBackgroundColor: [255, 255, 255, 230],
-        backgroundPadding: [4, 2],
-        getPixelOffset: [0, -12],
-        parameters: { depthCompare: 'always' },
-      }),
-    ]
-  }, [edges, mode, at])
+  const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at), [edges, mode, at])
 
-  const stationLayers = useMemo(
-    () =>
-      station && station.distanceM > 0
-        ? [
-            new PathLayer<StationMatch>({
-              id: 'station-line',
-              ...at,
-              data: [station],
-              getPath: (s) => [s.from, s.to],
-              getWidth: 2,
-              widthUnits: 'pixels',
-              getColor: [...INK_RGB, 220],
-              parameters: { depthCompare: 'always' },
-            }),
-            new TextLayer<StationMatch>({
-              id: 'station-label',
-              data: [station],
-              // Near the plot end, so the label stays in view when the station is off screen.
-              getPosition: (s) => {
-                const f = Math.min(0.5, STATION_LABEL_FROM_PLOT_M / s.distanceM)
-                return [s.from[0] + f * (s.to[0] - s.from[0]), s.from[1] + f * (s.to[1] - s.from[1])]
-              },
-              getText: (s) => `${fmtM(s.distanceM)} m to ${stationLabel(s)}`,
-              getSize: 12,
-              getColor: [...INK_RGB, 255],
-              fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
-              fontWeight: 500,
-              background: true,
-              getBackgroundColor: [255, 255, 255, 235],
-              backgroundPadding: [4, 2],
-              parameters: { depthCompare: 'always' },
-            }),
-          ]
-        : [],
-    [station, at],
-  )
+  const stationLayerList = useMemo(() => stationLayers(station, at), [station, at])
 
-  const crossingLayers = useMemo(
-    () =>
-      crossing
-        ? [
-            new ScatterplotLayer<Pt>({
-              id: 'crossing',
-              data: [crossing],
-              getPosition: (p) => p,
-              getRadius: 9,
-              radiusUnits: 'pixels',
-              billboard: true,
-              stroked: true,
-              filled: true,
-              getFillColor: [255, 255, 255, 220],
-              getLineColor: [...INK_RGB, 255],
-              lineWidthMinPixels: 2,
-              parameters: { depthCompare: 'always' },
-            }),
-            new TextLayer<Pt>({
-              id: 'crossing-label',
-              data: [crossing],
-              getPosition: (p) => p,
-              getText: () => 'Edges cross here',
-              getSize: 12,
-              getColor: [...INK_RGB, 255],
-              fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
-              fontWeight: 600,
-              background: true,
-              getBackgroundColor: [255, 255, 255, 240],
-              backgroundPadding: [5, 3],
-              getPixelOffset: [0, -22],
-              parameters: { depthCompare: 'always' },
-            }),
-          ]
-        : [],
-    [crossing],
-  )
+  const crossingLayerList = useMemo(() => crossingLayers(crossing), [crossing])
 
   useEffect(() => {
-    const map = (window as unknown as { __gm?: { map: maplibregl.Map } }).__gm?.map
+    const map = mapRef.current
     if (map && buildings.length && map.getLayer('building')) map.setLayoutProperty('building', 'visibility', 'none')
   }, [buildings, beforeId])
 
@@ -545,25 +410,30 @@ export function MapView(props: Props) {
     const points = solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
     const fit = () => {
       const { clientWidth: width, clientHeight: height } = map.getContainer()
+      const { left, bottom } = cb.current.inset
       const c = map.getCenter()
       const inside = (zoom: number) => {
         const vp = new WebMercatorViewport({ width, height, longitude: c.lng, latitude: c.lat, zoom, pitch: map.getPitch(), bearing: map.getBearing() })
         return points.every((p) => {
           const [x, y] = vp.project(p)
-          return x >= FIT_MARGIN_PX && x <= width - FIT_MARGIN_PX && y >= FIT_MARGIN_PX && y <= height - FIT_MARGIN_PX
+          return x >= left + FIT_MARGIN_PX && x <= width - FIT_MARGIN_PX && y >= FIT_MARGIN_PX && y <= height - bottom - FIT_MARGIN_PX
         })
       }
       let zoom = map.getZoom()
       while (!inside(zoom) && zoom > FIT_MIN_ZOOM) zoom -= 0.25
       if (zoom < map.getZoom()) map.easeTo({ zoom, duration: 700 })
     }
-    if (map.isMoving()) map.once('moveend', fit)
-    else fit()
+    if (!map.isMoving()) return fit()
+    // A later plot or a cleared one must not run this fit when the current move ends.
+    map.once('moveend', fit)
+    return () => {
+      map.off('moveend', fit)
+    }
   }, [solids])
 
   useEffect(() => {
-    overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayers, ...stationLayers, ...crossingLayers] })
-  }, [shadowLayer, buildingLayer, designLayerList, envelopeLayer, edgeLayers, stationLayers, crossingLayers])
+    overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayerList, ...stationLayerList, ...crossingLayerList] })
+  }, [shadowLayer, buildingLayer, designLayerList, envelopeLayer, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

@@ -1,0 +1,154 @@
+import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import type { PickingInfo } from '@deck.gl/core'
+import type { Pt } from './geo'
+import type { SolidSlab } from './engineBridge'
+import type { RoadMark } from './plotModel'
+import { stationLabel, type StationMatch } from './stations'
+import { ACCENT_RGB, INK_RGB, edgeName } from './theme'
+import { fmt } from './format'
+
+/** Interleaved placement under Terra Draw's handles; MapboxOverlay reads it, the layer types don't declare it. */
+export type Placement = { beforeId?: string }
+
+/** Drawn over the 3D buildings and the envelope, never hidden behind them. */
+const ON_TOP = { parameters: { depthCompare: 'always' as const } }
+
+/** Map labels are small pills in the app's font. */
+const LABEL = {
+  ...ON_TOP,
+  fontFamily: '"Geist Variable", "IBM Plex Sans Thai Looped", system-ui, sans-serif',
+  fontWeight: 600,
+  characterSet: 'auto' as const,
+  getSize: 12,
+  background: true,
+  backgroundPadding: [7, 3, 7, 3] as [number, number, number, number],
+  backgroundBorderRadius: 9,
+  getBorderColor: [21, 23, 28, 30] as [number, number, number, number],
+  getBorderWidth: 1,
+}
+
+/** How far along the station line, from the plot, its label sits. */
+const STATION_LABEL_FROM_PLOT_M = 35
+
+const fmtM = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
+
+export function tooltip({ object, layer }: PickingInfo) {
+  if (!object || layer?.id !== 'envelope') return null
+  const s = object as SolidSlab
+  return {
+    html: `<strong>Storey ${s.storey}</strong><br>${fmtM(s.baseZ)}–${fmtM(s.topZ)} m above ground<br>${fmt(s.areaM2)} m² floor plate${s.withinCap ? '' : '<br><em>beyond the floor-area cap</em>'}`,
+    className: 'slab-tip',
+    style: {},
+  }
+}
+
+export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean }
+
+export function edgesOf(plot: Pt[] | null, roads: ReadonlyMap<number, RoadMark>): Edge[] {
+  if (!plot || plot.length < 3) return []
+  return plot.map((a, i) => {
+    const b = plot[(i + 1) % plot.length]
+    const road = roads.get(i)
+    const width = road?.widthM
+    return {
+      index: i,
+      path: [a, b],
+      mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      label: road ? `${edgeName(i)} · road ${width ? `${fmtM(width)} m` : 'width?'}` : edgeName(i),
+      road: Boolean(road),
+    }
+  })
+}
+
+/** The plot's edges, pickable while road edges are being marked, and their letters; a road edge is an accent pill. */
+export function edgeLayers(edges: Edge[], picking: boolean, at: Placement) {
+  return [
+    new PathLayer<Edge>({
+      id: 'plot-edges',
+      ...at,
+      ...ON_TOP,
+      data: edges,
+      getPath: (e) => e.path,
+      getWidth: (e) => (e.road ? 6 : picking ? 4 : 0),
+      widthUnits: 'pixels',
+      getColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [...INK_RGB, picking ? 70 : 0]),
+      capRounded: true,
+      pickable: picking,
+      autoHighlight: picking,
+      highlightColor: [...ACCENT_RGB, 170],
+      updateTriggers: { getWidth: picking, getColor: picking },
+    }),
+    new TextLayer<Edge>({
+      id: 'edge-labels',
+      ...LABEL,
+      data: edges,
+      getPosition: (e) => e.mid,
+      getText: (e) => e.label,
+      getColor: (e) => (e.road ? [255, 255, 255, 255] : [...INK_RGB, 230]),
+      getBackgroundColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [255, 255, 255, 240]),
+      getPixelOffset: [0, -14],
+    }),
+  ]
+}
+
+/** The measured line from the plot to the nearest station, with its distance. */
+export function stationLayers(station: StationMatch | null, at: Placement) {
+  if (!station || station.distanceM <= 0) return []
+  return [
+    new PathLayer<StationMatch>({
+      id: 'station-line',
+      ...at,
+      ...ON_TOP,
+      data: [station],
+      getPath: (s) => [s.from, s.to],
+      getWidth: 2,
+      widthUnits: 'pixels',
+      getColor: [...INK_RGB, 220],
+    }),
+    new TextLayer<StationMatch>({
+      id: 'station-label',
+      ...LABEL,
+      data: [station],
+      // Near the plot end, so the label stays in view when the station is off screen.
+      getPosition: (s) => {
+        const f = Math.min(0.5, STATION_LABEL_FROM_PLOT_M / s.distanceM)
+        return [s.from[0] + f * (s.to[0] - s.from[0]), s.from[1] + f * (s.to[1] - s.from[1])]
+      },
+      getText: (s) => `${fmtM(s.distanceM)} m to ${stationLabel(s)}`,
+      getColor: [...INK_RGB, 255],
+      getBackgroundColor: [255, 255, 255, 240],
+      fontWeight: 500,
+    }),
+  ]
+}
+
+/** Where a rejected outline crosses itself, or the corner a reshape left on another edge. */
+export function crossingLayers(crossing: Pt | null) {
+  if (!crossing) return []
+  return [
+    new ScatterplotLayer<Pt>({
+      id: 'crossing',
+      ...ON_TOP,
+      data: [crossing],
+      getPosition: (p) => p,
+      getRadius: 9,
+      radiusUnits: 'pixels',
+      billboard: true,
+      stroked: true,
+      filled: true,
+      getFillColor: [255, 255, 255, 220],
+      getLineColor: [192, 40, 31, 255],
+      lineWidthMinPixels: 2,
+    }),
+    new TextLayer<Pt>({
+      id: 'crossing-label',
+      ...LABEL,
+      data: [crossing],
+      getPosition: (p) => p,
+      getText: () => 'Edges cross here',
+      getColor: [255, 255, 255, 255],
+      getBackgroundColor: [192, 40, 31, 255],
+      getPixelOffset: [0, -24],
+    }),
+  ]
+}

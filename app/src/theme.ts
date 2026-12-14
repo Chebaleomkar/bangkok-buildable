@@ -1,7 +1,7 @@
-export const ACCENT = '#2f45b4'
-export const ACCENT_RGB: [number, number, number] = [47, 69, 180]
-export const INK = '#23262b'
-export const INK_RGB: [number, number, number] = [35, 38, 43]
+/** Plan indigo (index.css --accent): the envelope, road edges and everything that is the user's proposal. */
+export const ACCENT_RGB: [number, number, number] = [61, 47, 217]
+export const INK = '#15171c'
+export const INK_RGB: [number, number, number] = [21, 23, 28]
 export const TAGGED_RGB: [number, number, number] = [196, 199, 204]
 export const ESTIMATED_RGB: [number, number, number] = [226, 228, 231]
 
