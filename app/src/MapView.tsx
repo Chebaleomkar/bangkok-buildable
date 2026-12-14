@@ -336,14 +336,16 @@ export function MapView(props: Props) {
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
 
-  // Casters: the context buildings near the plot and the selected design. Rebuilt only when one of them or the moment changes.
+  // Casters: the context buildings near the design and the design itself. Keyed on the design, not the
+  // plot outline, so a corner drag does not recompute shadows every frame.
   const shadowLayer = useMemo(() => {
-    if (!sun || !plot) return null
-    const [lon0, lat0] = plot[0]
+    const origin = design?.volumes[0]?.polygon[0]
+    if (!sun || !origin) return null
+    const [lon0, lat0] = origin
     const near = buildings.filter((b) => Math.abs(b.ring[0][0] - lon0) < 0.002 && Math.abs(b.ring[0][1] - lat0) < 0.002)
     const casters = [...near.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), ...(design?.volumes ?? [])]
     return sunShadowLayer(casters, sun, at)
-  }, [sun, plot, buildings, design, at])
+  }, [sun, buildings, design, at])
 
   const edgeLayers = useMemo(() => {
     const picking = mode === 'roads'

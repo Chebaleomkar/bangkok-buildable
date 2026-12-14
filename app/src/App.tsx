@@ -42,7 +42,8 @@ export default function App() {
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
   const [tab, setTab] = useState<Tab>('rules')
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
-  const [focusedLine, setFocusedLine] = useState<string | null>(null)
+  // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
+  const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
@@ -172,17 +173,20 @@ export default function App() {
     setTab(next)
     const bar = button.parentElement
     const panel = bar?.closest('.panel')
-    if (bar && panel && panel.scrollTop > bar.offsetTop) return
-    requestAnimationFrame(() => bar?.scrollIntoView({ block: 'start' }))
+    if (!bar || !panel) return
+    const gap = bar.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    if (gap > 1) requestAnimationFrame(() => panel.scrollBy({ top: gap }))
   }
 
   const designsState = input ? costs?.designs ?? null : null
-  const designViews = useMemo(() => {
-    if (!input || designsState?.state !== 'ready') return []
-    return designsState.designs.map((d) => toDesignView(d, { plot: input.plot, roads: input.roads ?? [] }))
-  }, [designsState, input])
+  // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
+  const designViews = useMemo(
+    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)) : []),
+    [designsState],
+  )
   const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
   const shown = tab === 'designs' ? selected : null
+  const focusedLine = focus && focus.of === designsState ? focus.lineId : null
 
   return (
     <div className={`app tab-${tab}`}>
@@ -237,9 +241,9 @@ export default function App() {
             moment={moment}
             onSelect={(id) => {
               setPickedDesign(id)
-              setFocusedLine(null)
+              setFocus(null)
             }}
-            onFocusLine={(id) => setFocusedLine((cur) => (cur === id ? null : id))}
+            onFocusLine={(id) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState })}
             onMoment={setMoment}
           />
         ) : (
