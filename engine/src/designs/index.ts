@@ -140,17 +140,6 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
       assumptions: { groundFloorHeightM: a.groundFloorHeightM, typicalFloorHeightM: a.typicalFloorHeightM },
     });
     const first = run(volumes);
-    // The checker tests every rule. A floor area cap the user switched off is reported, not failed, so the design can be read against the budget shown.
-    if (first.status === 'checked') {
-      for (const l of first.lines) {
-        if (l.result !== 'FAIL' || !capsOff.some((id) => id === l.ruleId)) continue;
-        l.result = 'INFO';
-        l.pass = null;
-        l.note = `Switched off by you, so not tested. With it on this design would fail: it holds a floor area ratio of ${l.measured?.toFixed(2)} against a limit of ${l.required}. ${l.note}`.trim();
-      }
-      first.summary.failedRuleIds = [...new Set(first.lines.filter((l) => l.result === 'FAIL').map((l) => l.ruleId))];
-      first.summary.pass = first.summary.failedRuleIds.length === 0;
-    }
     // A design with nothing placed, or one the checker would not measure, is shown with no volumes
     // and one failing line that says so. An empty volume list alone would read as a pass.
     const rejected = first.status === 'checked' ? null : `The checker could not measure this design: ${first.errors.map((e) => e.message).join(' ')}`;
@@ -200,7 +189,7 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const courtyard = build('courtyard', place(courtyardBlock, openCourtyard));
   // Null only if the checker rejects the plot itself, which analyze has already accepted.
   if (!tower || !twin || !courtyard) return [];
-  const max = maxFloorArea(ctx, build, [tower, twin, courtyard]);
+  const max = maxFloorArea(ctx, build, [tower, twin, courtyard], capsOff);
   return max ? [tower, twin, courtyard, max] : [];
 }
 
@@ -211,7 +200,11 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
  * The three typologies that pass are candidates too. The one with the most floor area that the
  * checker passes wins. If none passes, the largest is returned with its FAIL lines.
  */
-function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Design | null, typologies: Design[]): Design | null {
+function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Design | null, typologies: Design[], capsOff: readonly RuleId[]): Design | null {
+  // The checker tests every rule and its verdict stands. For the search alone, a design that fails nothing but a floor area
+  // cap the user switched off is as good as passing, so the result can go past that cap. Its checklist still shows the FAIL.
+  const acceptable = (d: Design) => d.check.summary.failedRuleIds.every((id) => capsOff.some((off) => off === id));
+  const pastCaps = (d: Design): Design => (d.check.summary.pass ? d : { ...d, notes: [...d.notes, `You switched off ${capsOff.join(' and ')}, so this design goes past ${capsOff.length === 1 ? 'that floor area limit' : 'those floor area limits'}. The checklist still tests every rule and shows the failure.`] });
   const largeProject = RULES['M33-2'].params.largeProjectAboveM2;
   const specs: SteppedSpec[] = [{ buildingClass: 'wide', limitM2: ctx.gfaLimitM2, frontCutM: 0, rearCutM: null }];
   if (ctx.gfaLimitM2 > largeProject) specs.push({ buildingClass: 'wide', limitM2: largeProject, frontCutM: 0, rearCutM: null });
@@ -226,7 +219,7 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
   if (stepped.length === 0) return build('max-area', noUsableFloor(ctx));
 
   const asMax = (d: Design): Design => ({ ...d, id: 'max-area', name: TITLES['max-area'].name, summary: `${TITLES['max-area'].summary} Here that is the ${d.name.toLowerCase()} massing.`, notes: [`No larger massing passes every measured rule, so this is the ${d.name.toLowerCase()}.`, ...d.notes] });
-  const passingTypology = typologies.filter((d) => d.check.summary.pass).sort((p, q) => q.check.summary.gfaM2 - p.check.summary.gfaM2)[0];
+  const passingTypology = typologies.filter(acceptable).sort((p, q) => q.check.summary.gfaM2 - p.check.summary.gfaM2)[0];
   let first: Design | null = null;
   for (let i = 0; i < stepped.length; i++) {
     const candidate = stepped[i]!;
@@ -234,7 +227,7 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
     const design = build('max-area', candidate.massing);
     if (!design) return null;
     first ??= design;
-    if (design.check.summary.pass) return design;
+    if (acceptable(design)) return pastCaps(design);
     // A deep footprint can fail the frontage test alone. Limiting its depth to three times its width fixes that.
     const failed = design.check.summary.failedRuleIds;
     if (failed.length === 1 && failed[0] === 'B52(6)+B53' && candidate.spec.rearCutM === null) {

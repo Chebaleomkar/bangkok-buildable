@@ -33,6 +33,9 @@ describe('client-facing text', () => {
   };
   const inputs: Record<string, EngineInput> = {
     demo: DEMO,
+    demoNoCaps: { ...DEMO, enabledRules: engine.RULE_IDS.filter((id) => id !== 'P1' && id !== 'M33-5') },
+    // A large hotel on an 11 m road fails its use condition, so the adapted tower and courtyard are not drawn.
+    demoHotel: { ...DEMO, roads: [{ edgeIndex: 10, rowWidthM: 11 }], buildingType: 'hotel', hotelRooms: 200 },
     rectangle: { ...RECT_40x60, zone: 'พ.5' },
     lowRiseOnly: NARROW_ROAD,
     gfaCapped: BIG_12M,
@@ -66,7 +69,7 @@ describe('client-facing text', () => {
 
   it('walks the notes it is meant to: tightest cases, the corner cut-off, a part outside, a gap, a bad volume, both access limits', () => {
     const all = strings.map(([, text]) => text).join('\n');
-    for (const phrase of ['Tightest case:', 'at the corner of edges A and B', 'outside the plot', 'the buildings of tower and slab 2', 'Part 1: the footprint has no area', 'Exempt (small residential)', 'so this shows the largest building under 23 m', 'floor area is capped at 30,000 m²', 'is not modelled. This tool models zones', 'Road width on edge C', 'Edge A has no length']) {
+    for (const phrase of ['Tightest case:', 'at the corner of edges A and B', 'outside the plot', 'the buildings of tower and slab 2', 'Part 1: the footprint has no area', 'Exempt (small residential)', 'so this shows the largest building under 23 m', 'floor area is capped at 30,000 m²', 'is not modelled. This tool models zones', 'Road width on edge C', 'Edge A has no length', 'so this design goes past those floor area limits', 'and the adapted form (Tower on podium (slender)) fails', 'so the tower is slender', 'so the block is an L']) {
       expect(all, phrase).toContain(phrase);
     }
     expect(strings.length).toBeGreaterThan(5000);
@@ -240,15 +243,14 @@ describe('designs follow the floor area budget of the analysis (QA)', () => {
     expect(design.check.summary.pass).toBe(true);
   });
 
-  it('with both floor-area-ratio rules off it grows toward the envelope, and the two caps are reported, not failed', () => {
+  it('with both floor-area-ratio rules off it grows toward the envelope, and the checker still fails the two caps', () => {
     const { analysis, design } = maxArea(off(['P1', 'M33-5']));
     expect(analysis.budgets.maxGfaM2).toBe(Infinity);
     expect(design.check.summary.gfaM2).toBeGreaterThan(0.95 * analysis.budgets.envelopeAreaM2);
     expect(design.check.summary.gfaM2).toBeLessThanOrEqual(analysis.budgets.envelopeAreaM2 + 1e-6);
-    expect(design.check.summary).toMatchObject({ pass: true, failedRuleIds: [] });
-    const caps = design.check.lines.filter((l) => l.ruleId === 'P1' || l.ruleId === 'M33-5');
-    expect(caps.map((l) => [l.result, l.pass])).toEqual([['INFO', null], ['INFO', null]]);
-    expect(caps[0]!.note).toContain('Switched off by you, so not tested');
+    // The checker has no switches: its verdict on the two caps stands, and the design says why it goes past them.
+    expect(design.check.summary).toMatchObject({ pass: false, failedRuleIds: ['P1', 'M33-5'] });
+    expect(design.notes.at(-1)).toBe('You switched off P1 and M33-5, so this design goes past those floor area limits. The checklist still tests every rule and shows the failure.');
     expect(design.areaStatement.farAllowed).toBeNull();
   });
 

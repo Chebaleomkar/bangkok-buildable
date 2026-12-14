@@ -68,9 +68,9 @@ How the adapted forms work:
 - The slender plate is at least 12 m long, at least the 3 m usable width, and at most three times as long as it is wide. The tower is at most ten times as tall as its narrow side. All three are design assumptions, listed in `DESIGN_ASSUMPTIONS`.
 - The open courtyard is a spine wing with a return at one end (L) or both (U). A return reaches at least 6 m past the spine. The design's `name` and `summary` say which shape it is; the id stays `courtyard`.
 
-**Max floor area follows the budget (QA).** `generateDesigns` took its target from min(max GFA, zone FAR × plot). It now takes `budgets.maxGfaM2`, and what the envelope holds when that is infinite. Demo plot with P1 and M33-5 off: 49,462 m² on 71 storeys against an envelope of 50,128 m² (was 24,918). The open-space rules hold it under the envelope. The checker has no switches, so its P1 and M33-5 lines would fail; for a cap the user switched off, the design turns that FAIL into INFO with the note "Switched off by you, so not tested. With it on this design would fail…". With both off the tower and the courtyard read as a poor fit, since they hold under a quarter of 50,128 m².
+**Max floor area follows the budget (QA).** `generateDesigns` took its target from min(max GFA, zone FAR × plot). It now takes `budgets.maxGfaM2`, and what the envelope holds when that is infinite. Demo plot with P1 and M33-5 off: 49,462 m² on 71 storeys against an envelope of 50,128 m² (was 24,918). The open-space rules hold it under the envelope. The checker has no switches, so that design's checklist fails P1 and M33-5 and `summary.pass` is false. Its last note says so: "You switched off P1 and M33-5, so this design goes past those floor area limits. The checklist still tests every rule and shows the failure." With both off the tower and the courtyard read as a poor fit, since they hold under a quarter of 50,128 m².
 
-**Speed.** Same bench as report 09, 5 passes, same machine and session: before p50 27, p99 92.7, max 110 ms; after p50 27.8, p99 94.3, max 122 ms. None over 150 ms. The first version of the L and U search took the p99 to 190 ms; it now tries the eight longest spines only.
+**Speed.** Same bench as report 09, 5 passes, same machine and session: before p50 26.2, p99 92.7, max 110 ms; after p50 27.8, p99 94.3, max 122 ms. None over 150 ms. The demo plot is not in the bench; one cold call of `generateDesigns` on it took 200 to 250 ms, not measured warm. The first version of the L and U search took the p99 to 190 ms; it now tries the eight longest spines only.
 
 ## Decisions
 
@@ -81,6 +81,8 @@ How the adapted forms work:
 | The zone refusal rides on `status: 'invalid'` | A new status would break the app's narrowing | A status of its own |
 | M55-45/46 is UNVERIFIED on the rule record | The row states the tool's choice, which RULES C5 marks unverified. `research/rules.json` says CONFIRMED for the MR text, so the status-sync test has one named exception | Split the row: the MR text, and the tool's choice |
 | The podium stays 6 m from every boundary | The brief asked for the podium on the low-rise setbacks. A podium joined to a tower is one building, and M33-4 holds the whole of a high-rise to 6 m, so the checker fails it | none |
+| With a cap switched off, the max floor area design goes past it and the checker's FAIL stands | QA asked for the target to follow the budget. Only the checker decides pass (DECISIONS), so the search accepts a design whose only failures are switched-off caps and leaves the verdict alone. The card will read as failing two checks | Give the checker the switches, so the line reads "switched off" |
+| `npm test` in `eval/` exits 0 when every failing row is listed in `RULINGS.md` with its recorded value | So a new, unexplained failure is the only thing that turns the run red. The summary line still gives 133 of 140 and the 7 | none |
 | Rule IDs stay in notes where they cite a rule, such as "(M33-4)" | The brief's test bans internal names and P3b, not rule IDs, and standing order 14 keeps IDs visible | Move every ID out of prose into a field |
 
 ## App changes needed (gm-builder-2)
@@ -89,16 +91,15 @@ None is needed for the build. These make the app show what the engine now says:
 
 1. `design-ui/Checklist.tsx`: an INFO line with `notChecked` reads "Not checked"; an INFO line without it (M33-1, an exempt B50, a switched-off cap) reads "Info". `adapter.ts` must copy `notChecked` to `FindingLine`.
 2. `Results.tsx`: when `result.status === 'invalid'` and `result.refusal` is set, show `refusal.note` as the zone message.
-3. `design-ui/AreaStatement.tsx`: its own definitions of GFA and built-up area still say "after any exemptions" and that a basement car park does not count. The engine notes no longer say so.
-4. `Results.tsx` near line 228 still says the road is taken as a straight line and errs strict on concave plots (from report 09).
-5. The cards can show `design.name` as is: it is now "Tower on podium (slender)" or "Courtyard (L-shape)" where the adapted form was used.
+3. `design-ui/AreaStatement.tsx` line 8: the GFA definition still says "after any exemptions the rules allow". The engine takes none and its notes say so.
+4. The cards can show `design.name` as is: it is now "Tower on podium (slender)" or "Courtyard (L-shape)" where the adapted form was used.
 
 ## Gaps
 
 - **Two more eval rows differ by ruling.** Cases 6 and 13 expected "M33-2 does not fail" on a low-rise-only plot. The brief asks for a failing M33-2 line there, so both rows now fail and are in `RULINGS.md`. The pass count is 133 of 140, as before, because the two harness rows now pass.
 - **The L on the demo plot is thin.** Its return wing is 8 m wide and reaches 7.1 m. It is an L by the rule set here, and a reviewer may read it as a bar.
 - **The slender tower is close to a slab.** 29.6 × 9.9 m on 30 storeys. The slenderness limit of ten is my assumption, not a source.
-- **Switched-off rules other than the two caps** are not honoured by the designs: the checker tests every rule, and the designs are placed against every setback.
+- **Switched-off rules other than the two caps** are not honoured by the designs: they are placed against every setback.
 - **Tiny tiers in the max floor area design.** With the road on edge K the stack has tiers of 0 to 7 m². They were there before this brief and pass the checker. Not fixed.
 - **P4 for พ.5 cites one clause string** for the rule, "Use table and legend 1–3; ข้อ ๒๒ (๘) (๙) (๑๐) for พ.5". The Thai quote shown is still the legend, not the clause.
 - **The open-courtyard search is bounded**: eight spines, six returns per end. Two bench plots that fitted an L under the full search do not under the bounded one.

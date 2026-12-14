@@ -91,7 +91,8 @@ export interface SiteContext {
 const UNDER_THRESHOLD_MARGIN_M2 = 1;
 
 export function siteContext(plot: Plot, frame: RoadFrame, assumptions: Assumptions, zone: Zone, buildingType: BuildingType, maxGfaM2: number, maxGfaExclusive: boolean, lowRiseOnly = false): SiteContext {
-  // Designs are candidates for a permit, so they are placed against every rule, whatever the user switched off to explore the envelope.
+  // Designs are candidates for a permit, so they are placed against every setback, whatever the user switched off to explore the
+  // envelope. Only the floor area target follows the switches: the caller passes it in from the analysis budget.
   const enabled = new Set(RULE_IDS);
   const levels = (slabs: LocalSlab[]): Level[] => slabs.map((slab) => ({ slab, shape: null }));
   // With no access road for a high-rise or extra-large building (M33-2) there is no 'wide' class to design in.
