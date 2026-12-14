@@ -158,11 +158,10 @@ describe('rule table', () => {
     ]);
   });
 
-  it('labels every MR 33 rule UNVERIFIED with no Thai text, and gives every rule a source link', () => {
+  it('gives every rule a source link and its Thai clause text', () => {
     for (const rule of Object.values(RULES)) {
       expect(rule.source.url).toMatch(/^https:\/\//);
-      if (rule.id.startsWith('M33-')) expect([rule.status, rule.source.thai]).toEqual(['UNVERIFIED', null]);
-      else expect(rule.source.thai).toBeTruthy();
+      expect(rule.source.thai, rule.id).toBeTruthy();
     }
   });
 });

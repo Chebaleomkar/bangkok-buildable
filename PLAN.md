@@ -21,8 +21,8 @@ What wins: a tool whose numbers are right and traceable, a visible chain from ru
 
 ## 2. The zone
 
-**Decision (orchestrator, 14 Dec): ย.10 (2013 plan) around Asok, Sukhumvit.** One zone, done properly. Reasons:
-- **Rules.** The zone-table rows are clean primary text: FAR 8, OSR 4%, no setback or height cap in the plan itself, and condo of any size allowed without road conditions (RULES P1–P4). High-rise and large-building rules apply on top (M33-x).
+**Decision (Omkar, 14 Dec, after my trace of the official sheets): the demo zone is พ.5 (2013 plan), around Asok, Sukhumvit.** My first answer (ย.10) was wrong; see `research/corrections.md` #1. One zone, done properly. Reasons:
+- **Rules.** Clean primary text for พ.5 (gazette ข้อ ๒๒): FAR 10, OSR 3% of total floor area (never below the building-control minimum), ≥ 50% of the open space permeable planting (P2b), no setback or height cap in the plan, condo of any size allowed without road conditions, hotel > 80 rooms needs ROW ≥ 12 m or a station within 500 m (RULES P1–P5). High-rise and large-building rules apply on top (M33-x).
 - **Site data.** OSM sample, 400 m radius around each spot (Overpass, 14 Dec 2026):
 
 | Spot | Buildings | with `height` | with `building:levels` | Road width tags | Road lane tags |
@@ -35,9 +35,8 @@ What wins: a tool whose numbers are right and traceable, a visible chain from ru
 
 Verdict: OSM footprints are dense and good everywhere except Ratchada. **Heights come from `building:levels` × floor height** (Asok: ~45% tagged), with a default for the rest, drawn in a different shade and labelled "estimated". No road has a width tag, so **road width is a user input** with a default taken from `lanes` (about 3 m per lane + shoulders, labelled "estimate"). Overture was not sampled (decision 9: skip unless OSM heights are unusable).
 
-**Risk to resolve first (UNVERIFIED): the Asok core may not be ย.10.** A secondary source describes Asok–Phrom Phong as a red (พ.5) commercial area, and the Sukhumvit frontage is likely พ.5 with brown (ย.8–ย.10) behind it. I could not query BMA's zoning layer: every `bangkok.go.th` server resets connections from this network (RULES: blocked, probably geo-restricted). Therefore:
-- Build the rule table data-driven for ย.8–ย.10 and พ.3–พ.5 (one table, same engine). The demo zone is a config value.
-- The zone polygon is needed for the "plot outside the zone" check. Options, in order: (a) Omkar downloads `LUP_POLYGON` from https://data.go.th/dataset/lup_polygon or queries `https://cpudgiapp.bangkok.go.th/arcgis/rest/services/GI_Platform/BMAGI_Planing/MapServer` from his own browser or network; (b) drive his Chrome to https://gidapp.bangkok.go.th/bmaZoning/ and read the zone at the demo plot; (c) hand-trace from the official map sheet. From this machine, data.go.th's API returns Cloudflare "Access Denied", the BMA ArcGIS server times out, and Exa's remote fetcher also times out on it, so only Omkar's own browser or network is likely to work. **I need him to choose (a) or (b).** Do not rely on a live BMA call from the app (CORS and blocking); bake the polygon into the repo as GeoJSON.
+**Zone finding (closed).** The official BMA 1:15,000 district sheets (Watthana 1039, Khlong Toei 1033, 2013 plan) put the Asok core in the red block พ.5-3 (north-east of Sukhumvit) and พ.5-4 (south-west). ย.10-4 begins east of the Asok–Din Daeng road. I georeferenced the sheets on their printed UTM 47N grid (WGS84; fit residual ≤ 1 m), traced the zones from a 200 dpi raster, and baked the result as `research/zone.geojson` (±700 m box). **Likely error ±20 m at zone edges** (edges follow OSM roads to a median of about 17 m). The demo plot is ≥ 230 m from any zone edge. The tool must still keep the zone as a config value and show the plan year with the code.
+- Data: `research/zone.geojson`, `research/demo-plot.geojson`, `research/site/buildings.geojson`, `research/site/roads.geojson`. The BMA servers are still unreachable from this machine, so the sheets came through a Wayback copy.
 
 ## 3. Rule stack in one paragraph
 
@@ -100,7 +99,7 @@ Generator: for each archetype, choose a footprint inside the allowed footprint o
 | No road edge chosen | Default to nothing selected → block the result and ask. Do not guess a road. |
 | Road width missing | Use the lanes estimate, label it estimate; allow override. |
 | Plot touches two roads | Corner logic (B51 splay, minimum over roads). |
-| Plot outside the zone / outside the baked polygon | Show a banner: "outside ย.10 (2013 plan)"; keep drawing allowed, results disabled or greyed. Plot straddling two zones: use the more restrictive zone and say so. |
+| Plot outside the zone / outside the baked polygon | Show a banner: "outside พ.5 (2013 plan)"; keep drawing allowed, results disabled or greyed. Plot straddling two zones: use the more restrictive zone and say so. |
 | Very large plot (> 30,000 m²) or very small (< 100 m²) | M33-2 wider road rule, or "below the size where this model applies". |
 | Condo with road < 10 m (M33-2 fails) | Show that a high-rise is not allowed by access rules; designs that need it are marked FAIL, not hidden. |
 | Rapid edits (dragging vertices) | Debounce geometry to animation frames; keep the previous result visible. |
@@ -124,20 +123,21 @@ Each item stays UNVERIFIED in `RULES.md` until it is closed.
 
 | # | Open question | Why it matters | How to close it |
 |---|---|---|---|
-| 1 | Zone polygon, and the real 2013 zone at Asok (ย.10, ย.9 or พ.5) | Decides which FAR and OSR row the demo uses, and drives the "plot outside the zone" check | Omkar's own browser or network (BMA layer or `LUP_POLYGON`) |
+| 1 | ~~Zone polygon, and the real 2013 zone at Asok~~ **Closed 14 Dec.** พ.5, traced from the official sheets (`research/zone.geojson`, ±20 m) | | Optional: compare with the BMA layer if someone can reach it |
 | 2 | ~~Clean copy of bylaw articles 52–55~~ **Closed 14 Dec.** Read in full from the ASA copy; B52, B53, B55 confirmed, B54 corrected from 8 m to 9 m | | Optional: cross-check against the BMA-hosted PDF |
-| 3 | Thai text of MR 33, and whether later amendments exist after 2008 | Only an English translation read; M33-2 to M33-6 drive every high-rise result | Royal Gazette or Council of State text |
+| 3 | ~~Thai text of MR 33~~ **Closed (R3):** read, amended through MR 69 (2021); M33-1 to M33-7 confirmed | Only an English translation read; M33-2 to M33-6 drive every high-rise result | Royal Gazette or Council of State text |
 | 4 | Is "road width" in B49, B50 and M33-2 the right of way or the carriageway? | Changes setbacks and the height slope | Thai wording plus BMA permit practice |
-| 5 | How the 500 m station condition (P4) is measured | Decides eligibility for hotels and commercial in ย.10 | Annex text of the 2013 gazette |
-| 6 | What counts toward FAR (parking, balconies, basements, stair cores) | Changes every floor-area total | 2013 gazette and BMA guidance |
+| 5 | ~~How the 500 m station condition is measured~~ **Closed:** from the platform boundary, gazette ข้อ ๓๗. Which stations count is open but moot at Asok. The road condition itself is wider than ROW (RULES P7) | | RULES P5 "Station measure" |
+| 6 | What counts toward FAR (parking, balconies, basements, stair cores) | Changes every floor-area total | **Narrowed:** the plan lists no exemptions; no source found that exempts parking or basements (RULES P3b). Needs a BMA permit officer or a worked permit example |
 | 7 | Extension basis for the 2013 plan (RULES L3) | Legal status only; no numbers change | Extension gazettes |
-| 8 | Bylaw parking ratio for condos | Parked outside v1 | Bylaw parking chapter |
+| 8 | ~~Bylaw parking ratio~~ **Closed.** Read bylaw art. 83–85 (RULES PK1–PK3). Stall and ramp standards (art. 92–107) not read | | |
+| 9 | FAR bonuses (RULES P6) are in the 2013 plan, up to +20% | The base FAR 10 may be exceeded legally | Not modelled; say so in the UI |
 
 ## 10. What I need from you (and what the build must not assume)
 
-1. **Zone polygon.** Pick (a) download `LUP_POLYGON` and send the GeoJSON, or (b) let me drive your Chrome to the BMA zoning viewer. I won't touch your browser without your say-so.
-2. **Demo plot.** I propose a real, irregular, ~2,000–4,000 m² plot near Asok on a road ≥ 12 m ROW, chosen once the polygon says ย.10 or พ.x. The builder can use any plot while that is open.
-3. **Parking** is out of v1 unless someone finds the bylaw ratio.
+1. ~~Zone polygon~~ Done (`research/zone.geojson`).
+2. ~~Demo plot~~ Done (`research/demo-plot.geojson`: the Robinson footprint on Sukhumvit, 2,492 m²; caveats in the file). Omkar may prefer another plot.
+3. **ROW of Sukhumvit Road at the plot** stays a user input, default 30 m (RULES §4, secondary source).
 
 ## 11. Proposed lines for `DECISIONS.md`
 

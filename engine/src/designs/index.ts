@@ -1,0 +1,169 @@
+// generateDesigns: four concept designs for a plot, each with its volumes, the independent
+// checker's verdict and an area statement. The generators place volumes; only the checker says
+// whether they pass. A typology that does not fit is still returned, with its FAIL lines.
+import type { EngineInput, EngineResult } from '../analyze';
+import { check, type CheckLine, type CheckSummary, type Volume } from '../checker';
+import { parsePlot } from '../plot';
+import { RULES } from '../rules';
+import { ASSUMPTION_INFO, type RuleId } from '../types';
+import { resolveMarket, type AssumptionValue, type MarketInputs } from './market';
+import {
+  courtyardBlock, frontCutForOpenSpace, massingGfa, nominalBox, siteContext, steppedEnvelope, towerOnPodium, twinSlabs, TYPOLOGY_ASSUMPTIONS,
+  type Massing, type SiteContext, type SteppedSpec, type VolumeRole,
+} from './massing';
+import { roadFrame } from './rects';
+import { areaStatement, type AreaStatement } from './statement';
+
+export type DesignId = 'tower-podium' | 'twin-slabs' | 'courtyard' | 'max-area';
+
+/** A checker volume with the floors always given and the part of the design it plays. */
+export interface DesignVolume extends Volume {
+  floors: number;
+  role: VolumeRole;
+  footprintM2: number;
+}
+
+export interface Design {
+  id: DesignId;
+  name: string;
+  /** One line on what the typology is. */
+  summary: string;
+  /**
+   * The generator's own claim that the typology was placed inside the envelope at or above its
+   * minimum size. False means it is shown at a nominal size so the checker can say why not.
+   * Whether the design passes is `check.summary.pass`, never this flag.
+   */
+  fits: boolean;
+  /** How it was placed, what was cut back, or why it does not fit. */
+  notes: string[];
+  /** The massing parameters the generator settled on (storeys, plate area, gap, and so on). */
+  parameters: Record<string, number>;
+  /** Volumes in the checker's contract: outer rings only, no overlap in 3D. */
+  volumes: DesignVolume[];
+  /** The independent checker's verdict on exactly these volumes. */
+  check: { lines: CheckLine[]; summary: CheckSummary };
+  areaStatement: AreaStatement;
+}
+
+export interface DesignOptions {
+  /** Overrides for the market assumptions of the area statement. */
+  market?: Partial<MarketInputs>;
+}
+
+/** The lines that measure geometry: containment, setbacks, the height plane and spacing between buildings. */
+export const GEOMETRIC_CHECK_IDS: readonly (RuleId | 'PLOT')[] = ['PLOT', 'B49', 'B50', 'B51', 'M55-50', 'B54', 'B55', 'M33-4', 'M33-3', 'M55-48'];
+
+const typology = (key: keyof typeof TYPOLOGY_ASSUMPTIONS, label: string, unit: string): AssumptionValue => ({ key, label, value: TYPOLOGY_ASSUMPTIONS[key], unit, kind: 'ASSUMPTION', source: 'Design assumption (brief 04). Not law.', range: null });
+
+/** The assumptions behind the massings, for the UI to list. The minimum usable width is here by Ruling 2. */
+export const DESIGN_ASSUMPTIONS: readonly AssumptionValue[] = [
+  typology('towerPlateMinM2', 'Tower floor plate, smallest', 'm²'),
+  typology('towerPlateMaxM2', 'Tower floor plate, largest', 'm²'),
+  typology('towerPlateMaxAspect', 'Tower floor plate, longest side over shortest', 'ratio'),
+  typology('podiumStoreys', 'Podium storeys, preferred', 'storeys'),
+  typology('podiumStoreysMin', 'Podium storeys, fewest', 'storeys'),
+  typology('slabDepthMaxM', 'Slab block depth, largest', 'm'),
+  typology('slabDepthMinM', 'Slab block depth, smallest', 'm'),
+  typology('slabLengthMinM', 'Slab block length, smallest', 'm'),
+  typology('courtyardStoreysMin', 'Courtyard block storeys, fewest', 'storeys'),
+  typology('courtyardStoreysMax', 'Courtyard block storeys, most', 'storeys'),
+  typology('wingDepthM', 'Courtyard wing depth, preferred', 'm'),
+  typology('wingDepthMinM', 'Courtyard wing depth, smallest', 'm'),
+  { key: 'courtyardYardMinM', label: 'Courtyard yard width, smallest', value: RULES['M55-48'].params.bothMidM, unit: 'm', kind: 'ASSUMPTION', source: 'Design assumption: taken equal to the M55-48 gap between facing walls with openings. The rule itself is about separate buildings.', range: null },
+];
+
+const TITLES: Readonly<Record<DesignId, { name: string; summary: string }>> = {
+  'tower-podium': { name: 'Tower on podium', summary: 'One slender tower set back where the road-width height plane allows the most height, on a low podium toward the road.' },
+  'twin-slabs': { name: 'Twin slabs', summary: 'Two parallel slab blocks with the fire-access gap between them, lower than the tower.' },
+  courtyard: { name: 'Courtyard block', summary: 'A perimeter ring of 8 to 12 floors round an open yard that counts as open space.' },
+  'max-area': { name: 'Max floor area', summary: 'The most floor area that passes every rule: the ceiling to read the FAR cap against.' },
+};
+
+export function generateDesigns(input: EngineInput, analysis: EngineResult, options: DesignOptions = {}): Design[] {
+  if (analysis.status === 'invalid') return [];
+  const parsed = parsePlot(input.plot, input.roads ?? []);
+  const frame = parsed.ok ? roadFrame(parsed.plot) : null;
+  if (!parsed.ok || !frame) return [];
+  const { plot } = parsed;
+  const a = analysis.assumptions;
+  const exclusive = analysis.sizeRegime.gfaHeldBelowExtraLarge;
+  const ctx = siteContext(plot, frame, a, analysis.zone, input.buildingType, Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2), exclusive);
+
+  const market = resolveMarket(input.buildingType, options.market);
+  const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Engine assumption (Ruling 2). Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
+  const storeyTop = (n: number) => a.groundFloorHeightM + (n - 1) * a.typicalFloorHeightM;
+
+  const build = (id: DesignId, massing: Massing): Design => {
+    const volumes = massing.parts.map((part): DesignVolume => ({
+      polygon: part.ring.map((p) => plot.frame.toLonLat(p)),
+      baseZ: part.fromStorey === 1 ? 0 : storeyTop(part.fromStorey - 1),
+      topZ: storeyTop(part.toStorey),
+      floors: part.toStorey - part.fromStorey + 1,
+      role: part.role,
+      footprintM2: part.areaM2,
+    }));
+    const result = check({
+      plot: input.plot, roads: input.roads, zone: input.zone, buildingType: input.buildingType, volumes,
+      nearStation: input.nearStation, hotelRooms: input.hotelRooms,
+      assumptions: { groundFloorHeightM: a.groundFloorHeightM, typicalFloorHeightM: a.typicalFloorHeightM },
+    });
+    // The plot and zone were accepted by analyze, and every volume has area and height, so the checker has nothing to reject.
+    if (result.status !== 'checked') throw new Error(`generateDesigns: the checker rejected ${id}: ${result.errors.map((e) => e.message).join(' ')}`);
+    return {
+      id, ...TITLES[id], fits: massing.fits, notes: massing.notes, parameters: massing.parameters, volumes,
+      check: { lines: result.lines, summary: result.summary },
+      areaStatement: areaStatement({ summary: result.summary, budgets: analysis.budgets, zone: analysis.zone, buildingType: input.buildingType, market: market.inputs, assumptions: [...market.assumptions, minWidth], hotelRooms: input.hotelRooms }),
+    };
+  };
+
+  const towerMassing = towerOnPodium(ctx);
+  const tower = build('tower-podium', towerMassing);
+  const twin = build('twin-slabs', twinSlabs(ctx, towerMassing.fits ? towerMassing.parameters.storeys! : null));
+  const courtyard = build('courtyard', courtyardBlock(ctx));
+  return [tower, twin, courtyard, maxFloorArea(ctx, build, [tower, twin, courtyard])];
+}
+
+/**
+ * The search for design 4. Candidates are the envelope stacked to each floor-area limit a rule
+ * sets (the cap; 30,000 m², over which M33-2 asks an 18 m road; just under 10,000 m² and 23 m,
+ * where M33-4 and M33-2 stop applying; the small residential class B50 exempts), each held back from the road as far as open space needs.
+ * The three typologies that pass are candidates too. The one with the most floor area that the
+ * checker passes wins. If none passes, the largest is returned with its FAIL lines.
+ */
+function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Design, typologies: Design[]): Design {
+  const largeProject = RULES['M33-2'].params.largeProjectAboveM2;
+  const specs: SteppedSpec[] = [{ buildingClass: 'wide', limitM2: ctx.gfaLimitM2, frontCutM: 0, rearCutM: null }];
+  if (ctx.gfaLimitM2 > largeProject) specs.push({ buildingClass: 'wide', limitM2: largeProject, frontCutM: 0, rearCutM: null });
+  specs.push({ buildingClass: 'low', limitM2: ctx.lowGfaLimitM2, frontCutM: 0, rearCutM: null });
+  specs.push({ buildingClass: 'small-residential', limitM2: ctx.smallGfaLimitM2, frontCutM: 0, rearCutM: null });
+
+  const place = (spec: SteppedSpec) => {
+    const withCut = { ...spec, frontCutM: frontCutForOpenSpace(ctx, spec) };
+    const massing = steppedEnvelope(ctx, withCut);
+    return { spec: withCut, massing, gfaM2: massingGfa(massing) };
+  };
+  const stepped = specs.map(place).filter((c) => c.massing.fits).sort((p, q) => q.gfaM2 - p.gfaM2);
+  if (stepped.length === 0) return build('max-area', nominalBox(ctx));
+
+  const asMax = (d: Design): Design => ({ ...d, id: 'max-area', name: TITLES['max-area'].name, summary: `${TITLES['max-area'].summary} Here that is the ${d.name.toLowerCase()} massing.`, notes: [`No larger massing passes every rule, so this is the ${d.name.toLowerCase()}.`, ...d.notes] });
+  const passingTypology = typologies.filter((d) => d.check.summary.pass).sort((p, q) => q.check.summary.gfaM2 - p.check.summary.gfaM2)[0];
+  let first: Design | null = null;
+  for (let i = 0; i < stepped.length; i++) {
+    const candidate = stepped[i]!;
+    if (passingTypology && passingTypology.check.summary.gfaM2 >= candidate.gfaM2) return asMax(passingTypology);
+    const design = build('max-area', candidate.massing);
+    first ??= design;
+    if (design.check.summary.pass) return design;
+    // A deep footprint can fail the frontage test alone. Limiting its depth to three times its width fixes that.
+    const failed = design.check.summary.failedRuleIds;
+    if (failed.length === 1 && failed[0] === 'B52(6)+B53' && candidate.spec.rearCutM === null) {
+      const us = candidate.massing.parts.filter((p) => p.fromStorey === 1).flatMap((p) => p.ring.map((q) => ctx.frame.toUV(q)));
+      const width = Math.max(...us.map((p) => p[0])) - Math.min(...us.map((p) => p[0]));
+      const front = Math.min(...us.map((p) => p[1]));
+      stepped.splice(i + 1, 0, place({ ...candidate.spec, frontCutM: 0, rearCutM: front + 2.8 * width }));
+      stepped.sort((p, q) => q.gfaM2 - p.gfaM2);
+    }
+  }
+  return passingTypology ? asMax(passingTypology) : first!;
+}
+
