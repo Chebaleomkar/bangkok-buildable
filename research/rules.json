@@ -1,0 +1,752 @@
+[
+ {
+  "id": "P1",
+  "label": "Plan FAR cap (2013 plan)",
+  "kind": "area-budget",
+  "params": {
+   "far_by_zone": {
+    "ย.5": 4,
+    "ย.6": 4.5,
+    "ย.7": 5,
+    "ย.8": 6,
+    "ย.9": 7,
+    "ย.10": 8,
+    "พ.3": 7,
+    "พ.4": 8,
+    "พ.5": 10
+   },
+   "gfa_max": "FAR x plot_area",
+   "plan": "2013",
+   "definition": "total floor area of all floors of all buildings / land used as building site"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๗ ย่อหน้าสอง + ข้อ ๑๗–๒๒ ย่อหน้าสุดท้าย; ตารางสรุป (ก)",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": "มีอัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดินไม่เกิน ๑๐ : ๑"
+ },
+ {
+  "id": "P2",
+  "label": "Plan OSR minimum (2013 plan)",
+  "kind": "area-budget",
+  "params": {
+   "osr_pct_by_zone": {
+    "ย.5": 7.5,
+    "ย.6": 6.5,
+    "ย.7": 6,
+    "ย.8": 5,
+    "ย.9": 4.5,
+    "ย.10": 4,
+    "พ.3": 4.5,
+    "พ.4": 4,
+    "พ.5": 3
+   },
+   "denominator": "total_floor_area",
+   "never_below": "building-control open-space minimum (take the larger)",
+   "min_open_space": "OSR x GFA"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๑๗–๒๒ ย่อหน้าสุดท้าย (๒); ตารางสรุป (ข)",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": "มีอัตราส่วนของที่ว่างต่อพื้นที่อาคารรวมไม่น้อยกว่าร้อยละสาม แต่อัตราส่วนของที่ว่างต้องไม่ต่ำกว่าเกณฑ์ขั้นต่ำของที่ว่างอันปราศจากสิ่งปกคลุมตามกฎหมายว่าด้วยการควบคุมอาคาร"
+ },
+ {
+  "id": "P2b",
+  "label": "Permeable planted area >= 50% of open space",
+  "kind": "area-budget",
+  "params": {
+   "permeable_share_of_open_space_min": 0.5,
+   "applies_to_open_space": "the open space required by P2 (reading UNVERIFIED)"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๑๗–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": "และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง"
+ },
+ {
+  "id": "P3",
+  "label": "No setback and no height cap in the plan table for ย.5-ย.10 and พ.x",
+  "kind": "flag",
+  "params": {
+   "setback_front_side_rear_m": null,
+   "height_max_m": null,
+   "note": "Table rows have values only for ย.1, ย.2 and the ก zones"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ตารางสรุป แถว ที่ว่างด้านหน้า/ข้าง/หลัง และ ความสูงสูงสุด (ช่องว่าง)",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "P3b",
+  "label": "What counts as floor area for FAR (parking, balconies, basements, cores)",
+  "kind": "flag",
+  "params": {
+   "v1_assumption": "count every roofed floor incl. parking; balcony per M33-1",
+   "gazette_definition": "floor area of all floors of all buildings, no exemptions listed in the gazette definition",
+   "found": {
+    "plan_exemption": "only art. 54 bonus public parking (see P6)",
+    "bylaw_def_floor_area": "floors people can enter or use, inside outer face of beams/walls, balconies included (bylaw art. 2 (62))",
+    "not_found": "any source that exempts parking, basement or cores from plan FAR"
+   }
+  },
+  "applies_to": "all",
+  "status": "UNVERIFIED",
+  "clause": "ข้อ ๔",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": "อัตราส่วนพื้นที่อาคารรวมทุกชั้นของอาคารทุกหลังต่อพื้นที่ดินที่ใช้เป็นที่ตั้งอาคาร"
+ },
+ {
+  "id": "P4",
+  "label": "Use eligibility, zone ย.10 (2013 plan)",
+  "kind": "eligibility",
+  "params": {
+   "zone": "ย.10",
+   "conditions": {
+    "1": {
+     "row_min_m": 12,
+     "or_station_within_m": 500
+    },
+    "2": {
+     "row_min_m": 16,
+     "or_station_within_m": 500
+    },
+    "3": {
+     "row_min_m": 30,
+     "or_station_within_m": 500
+    }
+   },
+   "rows": [
+    {
+     "use": "condo",
+     "size": "any",
+     "cond": null
+    },
+    {
+     "use": "hotel",
+     "rooms_max": 80,
+     "cond": null
+    },
+    {
+     "use": "hotel",
+     "rooms_over": 80,
+     "cond": "1"
+    },
+    {
+     "use": "commercial",
+     "area_max_m2": 10000,
+     "cond": "1"
+    },
+    {
+     "use": "commercial",
+     "area_over_m2": 10000,
+     "cond": "2"
+    },
+    {
+     "use": "office",
+     "area_max_m2": 10000,
+     "cond": null
+    },
+    {
+     "use": "office",
+     "area_over_m2": 10000,
+     "cond": "1"
+    }
+   ],
+   "station_measure": "from the boundary of the station platform (BMA manual); straight-line reading is mine; which plot point counts is not stated",
+   "size_basis": "commercial/office: operating area; condo: total floor area; hotel: rooms",
+   "station_measure_source": "https://3d-cpd.bangkok.go.th/bmaall/BangkokMasterPlan.pdf",
+   "station_measure_status": "SINGLE-SOURCE"
+  },
+  "applies_to": "zone=ย.10",
+  "status": "CONFIRMED (table); UNVERIFIED (ย.10 annex clause not re-read; station measure)",
+  "clause": "ตารางสรุป คอลัมน์ ย.๑๐; ข้อ ๑๗",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "P5",
+  "label": "Use eligibility, zone พ.5 (2013 plan)",
+  "kind": "eligibility",
+  "params": {
+   "zone": "พ.5",
+   "conditions": {
+    "1": {
+     "row_min_m": 12,
+     "or_station_within_m": 500
+    },
+    "2": {
+     "row_min_m": 16,
+     "or_station_within_m": 500
+    },
+    "3": {
+     "row_min_m": 30,
+     "or_station_within_m": 500
+    }
+   },
+   "rows": [
+    {
+     "use": "condo",
+     "size": "any",
+     "cond": null
+    },
+    {
+     "use": "hotel",
+     "rooms_max": 80,
+     "cond": null
+    },
+    {
+     "use": "hotel",
+     "rooms_over": 80,
+     "cond": "1"
+    },
+    {
+     "use": "commercial",
+     "area_max_m2": 10000,
+     "cond": null
+    },
+    {
+     "use": "commercial",
+     "area_over_m2": 10000,
+     "cond": "2"
+    },
+    {
+     "use": "office",
+     "area_max_m2": 10000,
+     "cond": null
+    },
+    {
+     "use": "office",
+     "area_over_m2": 10000,
+     "cond": "1"
+    },
+    {
+     "use": "convention",
+     "cond": "2"
+    }
+   ],
+   "station_measure": "from the boundary of the station platform (BMA manual); straight-line reading is mine; which plot point counts is not stated",
+   "size_basis": "commercial/office: operating area (พื้นที่ประกอบการ); condo: total floor area; hotel: rooms",
+   "station_measure_source": "https://3d-cpd.bangkok.go.th/bmaall/BangkokMasterPlan.pdf",
+   "station_measure_status": "SINGLE-SOURCE"
+  },
+  "applies_to": "zone=พ.5",
+  "status": "CONFIRMED (use table); SINGLE-SOURCE (station measure)",
+  "clause": "ข้อ ๒๒ (๘) (๙) (๑๐) (๑๓); ตารางสรุป คอลัมน์ พ.๕",
+  "source_url": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+  "thai_quote": "(๘) โรงแรม … เกิน ๘๐ ห้อง เว้นแต่ที่ตั้งอยู่ริมถนนสาธารณะที่มีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร หรือตั้งอยู่ภายในระยะ ๕๐๐ เมตร จากบริเวณโดยรอบสถานีรถไฟฟ้าขนส่งมวลชน"
+ },
+ {
+  "id": "B49",
+  "label": "Height <= 2 x horizontal distance to opposite boundary of nearest public road",
+  "kind": "height-plane",
+  "params": {
+   "slope": 2,
+   "reference": "opposite boundary of the nearest public road, measured perpendicular",
+   "exception": "within 100 m of a public road >= 80 m wide with >= 12 m access: use the widest road",
+   "road_edge_rule": "minimum over all road edges (C5, stricter)"
+  },
+  "applies_to": "edges on a public road",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๔๙",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": "ความสูงของอาคารไม่ว่าจากจุดหนึ่งจุดใด ต้องไม่เกิน ๒ เท่าของระยะราบ วัดจากจุดนั้นไปตั้งฉากกับแนวถนนด้านตรงข้ามของถนนสาธารณะที่อยู่ใกล้อาคารนั้นที่สุด"
+ },
+ {
+  "id": "M55-44",
+  "label": "Same 2:1 rule in MR 55; rooftop equipment not counted (MR 68)",
+  "kind": "height-plane",
+  "params": {
+   "slope": 2,
+   "rooftop_equipment_excluded": true
+  },
+  "applies_to": "edges on a public road",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๔๔",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+  "thai_quote": "ความสูงของอาคารไม่ว่าจากจุดหนึ่งจุดใด ต้องไม่เกินสองเท่าของระยะราบ"
+ },
+ {
+  "id": "M55-45/46",
+  "label": "Two roads / corner: use the wider road; corner length along the narrower road <= 60 m",
+  "kind": "height-plane",
+  "params": {
+   "wider_road_governs": true,
+   "corner_length_max_m": 60,
+   "between_parallel_roads_max_m": 60,
+   "v1_decision": "minimum over all road edges (stricter)"
+  },
+  "applies_to": "plots with 2+ road edges",
+  "status": "CONFIRMED (MR 55); UNVERIFIED (bylaw has an equal clause)",
+  "clause": "ข้อ ๔๕, ข้อ ๔๖",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "B50",
+  "label": "Road setback by road width",
+  "kind": "footprint-offset",
+  "params": {
+   "bands": [
+    {
+     "road_width_lt_m": 6,
+     "rule": ">= 3 m from road centre line"
+    },
+    {
+     "road_width_lt_m": 10,
+     "rule": ">= 6 m from road centre line"
+    },
+    {
+     "road_width_m": [
+      10,
+      20
+     ],
+     "rule": ">= 1/10 of road width from road boundary"
+    },
+    {
+     "road_width_gt_m": 20,
+     "rule": ">= 2 m from road boundary"
+    }
+   ],
+   "applies_if": "> 2 floors or > 8 m, large, commercial, factory, public, warehouse",
+   "exempt_if": "residential <= 3 floors or <= 10 m AND <= 1000 m2",
+   "width_meaning": "v1 treats user input as ROW (UNVERIFIED)"
+  },
+  "applies_to": "edges on a public road",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๐",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": "(๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … อย่างน้อย ๒ เมตร"
+ },
+ {
+  "id": "M55-41",
+  "label": "Same road setback numbers in MR 55",
+  "kind": "footprint-offset",
+  "params": {
+   "same_as": "B50"
+  },
+  "applies_to": "edges on a public road",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๔๑",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "B51",
+  "label": "Corner cut-off 4 m on roads 3-8 m wide when corner angle < 135 deg",
+  "kind": "footprint-offset",
+  "params": {
+   "road_width_m": [
+    3,
+    8
+   ],
+   "corner_angle_lt_deg": 135,
+   "cutoff_m": 4
+  },
+  "applies_to": "corner plots",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๑",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": "รั้วหรือกำแพงกั้นเขตต้องปาดมุมมีระยะไม่น้อยกว่า ๔ เมตร"
+ },
+ {
+  "id": "M55-50",
+  "label": "Windowed wall distance to boundary 2 m (<= 9 m high), 3 m (9-23 m)",
+  "kind": "footprint-offset",
+  "params": {
+   "bands": [
+    {
+     "height_max_m": 9,
+     "distance_m": 2
+    },
+    {
+     "height_range_m": [
+      9,
+      23
+     ],
+     "distance_m": 3
+    }
+   ],
+   "solid_wall_min_m": 0.5,
+   "on_boundary_if": "height <= 15 m and neighbour consents in writing",
+   "above_23_m": "M33-4 (6 m)"
+  },
+  "applies_to": "non-road edges",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๐",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+  "thai_quote": "อาคารที่มีความสูงไม่เกิน ๙ เมตร … ไม่น้อยกว่า ๒ เมตร … เกิน ๙ เมตร แต่ไม่ถึง ๒๓ เมตร … ไม่น้อยกว่า ๓ เมตร"
+ },
+ {
+  "id": "M55-48",
+  "label": "Spacing between buildings of one owner (< 23 m)",
+  "kind": "footprint-offset",
+  "params": {
+   "both_9_23_m_windowed": 6,
+   "one_le9_one_9_23": 5,
+   "both_le9": 4,
+   "unit": "m"
+  },
+  "applies_to": "multi-building designs",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๔๘ (แก้ไขโดย MR 61)",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M55-33",
+  "label": "Residential open space >= 30% of largest single floor (non-residential 10%)",
+  "kind": "area-budget",
+  "params": {
+   "residential_pct": 30,
+   "other_pct": 10,
+   "denominator": "largest_single_floor"
+  },
+  "applies_to": "residential",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๓๓ (๑)",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+  "thai_quote": "ไม่น้อยกว่า ๓๐ ใน ๑๐๐ ส่วนของพื้นที่ชั้นใดชั้นหนึ่งที่มากที่สุดของอาคาร"
+ },
+ {
+  "id": "B52(1)/(2)",
+  "label": "Open space >= 30% of land (residential), 10% (non-residential), 30% if mixed",
+  "kind": "area-budget",
+  "params": {
+   "residential_pct": 30,
+   "other_pct": 10,
+   "mixed_pct": 30,
+   "denominator": "land_area"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๒ (๑)(๒)",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": "อาคารอยู่อาศัย ต้องมีที่ว่างไม่น้อยกว่า ๓๐ ใน ๑๐๐ ส่วนของพื้นที่ที่ดิน"
+ },
+ {
+  "id": "B52(6)+B53",
+  "label": "Front open space 6 m (12 m if > 3 floors), continuous >= 1/6 of building perimeter, or 1/8 if on a public road",
+  "kind": "footprint-offset",
+  "params": {
+   "front_width_m": 6,
+   "front_width_over_3_floors_m": 12,
+   "continuous_length_fraction_of_perimeter": "1/6",
+   "alt_B53": {
+    "frontage_fraction": "1/8",
+    "within_m_of_road": 20
+   },
+   "internal_road_min_m": 6,
+   "headroom_m": 5
+  },
+  "applies_to": "buildings > 2 floors or > 8 m",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๒ (๖), ข้อ ๕๓",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": "ถ้าสูงเกิน ๓ ชั้น ให้มีที่ว่างกว้างไม่น้อยกว่า ๑๒ เมตร … ๑ ใน ๖ ของความยาวเส้นรอบรูปภายนอกอาคาร"
+ },
+ {
+  "id": "B54",
+  "label": "Openings facing a private boundary: >= 2 m (<= 2 floors or <= 9 m), >= 3 m (>= 3 floors or > 9 m)",
+  "kind": "footprint-offset",
+  "params": {
+   "bands": [
+    {
+     "floors_max": 2,
+     "height_max_m": 9,
+     "distance_m": 2
+    },
+    {
+     "floors_min": 3,
+     "or_height_over_m": 9,
+     "distance_m": 3
+    }
+   ],
+   "v1": "apply whichever is stricter"
+  },
+  "applies_to": "non-road edges",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๔",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": "ชั้น ๒ ลงมาหรือสูงไม่เกิน ๙ เมตร ต้องอยู่ห่างเขตที่ดินไม่น้อยกว่า ๒ เมตร … ชั้น ๓ ขึ้นไปหรือสูงเกิน ๙ เมตร ต้องห่างไม่น้อยกว่า ๓ เมตร"
+ },
+ {
+  "id": "B55",
+  "label": "Clear space round the building >= 1 m (<= 15 m high), >= 2 m (> 15 m)",
+  "kind": "footprint-offset",
+  "params": {
+   "bands": [
+    {
+     "height_max_m": 15,
+     "distance_m": 1
+    },
+    {
+     "height_over_m": 15,
+     "distance_m": 2
+    }
+   ]
+  },
+  "applies_to": "all edges",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๕",
+  "source_url": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-1",
+  "label": "High-rise >= 23 m; extra-large >= 10,000 m2 total or on any floor; area definitions",
+  "kind": "flag",
+  "params": {
+   "high_rise_m": 23,
+   "extra_large_m2": 10000,
+   "floor_area_includes": "verandas, balconies",
+   "floor_area_excludes": "roof sundeck, outside stairs",
+   "vacant_land_includes": "structures <= 1.20 m, outdoor car parks",
+   "bylaw_extra_large": "total floor area of all floors in one building >= 10,000 m2 (bylaw art. 2 (102))",
+   "large_building": "> 2,000 m2 total, or height >= 15 m and > 1,000 m2 (bylaw art. 2 (101))"
+  },
+  "applies_to": "all",
+  "status": "UNVERIFIED (translation only)",
+  "clause": "ข้อ ๑ (กฎกระทรวงฉบับที่ ๓๓ พ.ศ. ๒๕๓๕)",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-2",
+  "label": "Plot side >= 12 m on a public road with >= 10 m passage area (>= 18 m if GFA > 30,000 m2); 12 m strip kept vacant",
+  "kind": "eligibility",
+  "params": {
+   "side_min_m": 12,
+   "road_min_m": 10,
+   "road_min_m_if_gfa_over_30000": 18,
+   "vacant_strip_m": 12,
+   "gt_30000_thai_paraphrase": {
+    "side_min_m": 12,
+    "row_min_m": 18,
+    "strip_width_m": 12,
+    "access_land_may_be_other_owner": true,
+    "source": "https://www.khaosod.co.th/newspaper/newspaper-inside-pages/news_6545197"
+   },
+   "passage_area_means": "ROW (เขตทาง)"
+  },
+  "applies_to": "high-rise / extra-large",
+  "status": "UNVERIFIED (translation) for <=30,000 m2; SINGLE-SOURCE (Thai paraphrase) for >30,000 m2",
+  "clause": "ข้อ ๒",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-3",
+  "label": "Uncovered road >= 6 m wide all round the building",
+  "kind": "footprint-offset",
+  "params": {
+   "road_width_m": 6
+  },
+  "applies_to": "high-rise / extra-large",
+  "status": "UNVERIFIED (translation only)",
+  "clause": "ข้อ ๓",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-4",
+  "label": "Outermost part >= 6 m from other land and from the public road",
+  "kind": "footprint-offset",
+  "params": {
+   "distance_m": 6,
+   "applies_above_and_below_ground": true
+  },
+  "applies_to": "high-rise / extra-large",
+  "status": "UNVERIFIED (translation only)",
+  "clause": "ข้อ ๔",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-5",
+  "label": "Whole-plot FAR <= 10 : 1",
+  "kind": "area-budget",
+  "params": {
+   "far_max": 10
+  },
+  "applies_to": "high-rise / extra-large",
+  "status": "UNVERIFIED (translation only)",
+  "clause": "ข้อ ๕",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-6",
+  "label": "Vacant land >= 30% of plot (residential), 10% (other), 30% if mixed",
+  "kind": "area-budget",
+  "params": {
+   "residential_pct": 30,
+   "other_pct": 10,
+   "mixed_pct": 30,
+   "denominator": "land_area"
+  },
+  "applies_to": "high-rise / extra-large",
+  "status": "UNVERIFIED (translation only)",
+  "clause": "ข้อ ๖",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "M33-7",
+  "label": "No residential use below ground",
+  "kind": "flag",
+  "params": {
+   "residential_below_ground": false
+  },
+  "applies_to": "all",
+  "status": "UNVERIFIED (translation only)",
+  "clause": "ข้อ ๗",
+  "source_url": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+  "thai_quote": ""
+ },
+ {
+  "id": "P6",
+  "label": "FAR bonus measures (not modelled in v1)",
+  "kind": "flag",
+  "params": {
+   "cap_total_pct_of_far": 20,
+   "measures": [
+    {
+     "clause": "ข้อ ๕๒",
+     "pct_max": 20,
+     "what": "low-income or below-market housing in the project; extra floor area <= 4 x that housing",
+     "applies": "residential"
+    },
+    {
+     "clause": "ข้อ ๕๓",
+     "pct_max": 20,
+     "what": "public building providing public open space; extra floor area <= 5 x that open area; zones ย.8-ย.10, พ.2-พ.5",
+     "applies": "public building"
+    },
+    {
+     "clause": "ข้อ ๕๔",
+     "pct_max": 20,
+     "what": "public building within 500 m of a mass-transit station adding public car parking; <= 30 m2 per added car; that parking is exempt from FAR and OSR",
+     "applies": "public building"
+    },
+    {
+     "clause": "ข้อ ๕๕",
+     "pct_min": 5,
+     "pct_max": 20,
+     "what": "water retention >= 1 m3 per 50 m2 of land gives +5%, proportionally more up to +20%",
+     "applies": "any building"
+    },
+    {
+     "clause": "ข้อ ๕๖",
+     "levels_pct": {
+      "1": 5,
+      "2": 10,
+      "3": 15,
+      "4": 20
+     },
+     "what": "energy-conservation certification (Thai Green Building Institute or approved equivalent)",
+     "applies": "any building"
+    }
+   ],
+   "v1": "show base FAR as the cap; state that up to +20% is possible and not modelled",
+   "osr_on_bonus_area": "UNVERIFIED"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๕๑–๕๗",
+  "source_url": "https://webportal.bangkok.go.th/public/user_files_editor/76/law/tk10.pdf",
+  "thai_quote": "ให้มีอัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดินรวมกันเพิ่มได้ไม่เกินร้อยละยี่สิบ"
+ },
+ {
+  "id": "PK1",
+  "label": "Which buildings must provide car parking",
+  "kind": "eligibility",
+  "params": {
+   "rules": [
+    {
+     "use": "condo",
+     "applies_if": "each unit >= 60 m2"
+    },
+    {
+     "use": "hotel",
+     "applies_if": "any"
+    },
+    {
+     "use": "office",
+     "applies_if": "work rooms >= 300 m2"
+    },
+    {
+     "use": "commercial",
+     "applies_if": "commercial use >= 300 m2"
+    },
+    {
+     "use": "large_building",
+     "applies_if": "total floor area > 2000 m2, or height >= 15 m and > 1000 m2"
+    }
+   ],
+   "area_for_uses_4_to_18": "sum of rooms of the same use, excluding toilets, lifts, vaults, unused document stores"
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๘๓ (bylaw B.E. 2544); ข้อ ๒ (MR 7)",
+  "source_url": "https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/03_Yota/Legis_Building_2544.pdf",
+  "thai_quote": "(๓) อาคารอยู่อาศัยรวมหรืออาคารชุด ที่มีพื้นที่ห้องชุดแต่ละห้องชุดตั้งแต่ ๖๐ ตารางเมตรขึ้นไป"
+ },
+ {
+  "id": "PK2",
+  "label": "Number of car spaces by use",
+  "kind": "area-budget",
+  "params": {
+   "output": "required_car_spaces",
+   "round": "a fraction counts as 1 car for each type",
+   "condo": {
+    "per_unit": 1,
+    "units_min_m2": 60
+   },
+   "hotel": {
+    "rooms_le_100": {
+     "first_rooms": 30,
+     "first_cars": 10,
+     "then_rooms_per_car": 5
+    },
+    "rooms_gt_100": {
+     "first_100_rooms": "as above (24 cars)",
+     "then_rooms_per_car": 10
+    }
+   },
+   "hotel_hall_m2_per_car": 10,
+   "restaurant": {
+    "first_150_m2_cars": 10,
+    "then_m2_per_car": 20
+   },
+   "department_store_m2_per_car": 20,
+   "office_m2_per_car": 60,
+   "commercial_building_m2_per_car": 60
+  },
+  "applies_to": "all",
+  "status": "CONFIRMED",
+  "clause": "ข้อ ๘๔ (bylaw B.E. 2544)",
+  "source_url": "https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/03_Yota/Legis_Building_2544.pdf",
+  "thai_quote": "(๓) อาคารอยู่อาศัยรวมหรืออาคารชุด ให้มีที่จอดรถ ๑ คันต่อ ๑ ห้องชุด; (๒) โรงแรมที่มีห้องพักไม่เกิน ๑๐๐ ห้อง ให้มีที่จอดรถไม่น้อยกว่า ๑๐ คัน สำหรับห้องพัก ๓๐ ห้องแรก ส่วนที่เกิน ๓๐ ห้องให้มีที่จอดรถ ๑ คันต่อจำนวนห้องพัก ๕ ห้อง"
+ },
+ {
+  "id": "PK3",
+  "label": "Large building: 1 car per 120 m2 or sum by use, whichever is greater",
+  "kind": "area-budget",
+  "params": {
+   "output": "required_car_spaces",
+   "large_building_m2_per_car": 120,
+   "rule": "max(sum by use (PK2), floor_area/120)",
+   "large_building_def": "total floor area > 2000 m2, or height >= 15 m and > 1000 m2 (bylaw art. 2 (101))",
+   "base_area_open": "which floors count in the building area is UNVERIFIED"
+  },
+  "applies_to": "large buildings",
+  "status": "CONFIRMED (text); UNVERIFIED (floor-area base)",
+  "clause": "ข้อ ๘๔ (๑๖), ข้อ ๘๕ (bylaw B.E. 2544)",
+  "source_url": "https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/03_Yota/Legis_Building_2544.pdf",
+  "thai_quote": "(๑๖) อาคารขนาดใหญ่ ให้มีที่จอดรถ ๑ คันต่อพื้นที่อาคาร ๑๒๐ ตารางเมตร หรือให้มีที่จอดรถตามจำนวนที่กำหนดของแต่ละประเภทของอาคารที่ใช้เป็นที่ประกอบกิจการในอาคารขนาดใหญ่นั้นรวมกัน ทั้งนี้ให้ถือที่จอดรถจำนวนที่มากกว่าเป็นเกณฑ์บังคับ"
+ }
+]
