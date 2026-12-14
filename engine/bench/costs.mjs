@@ -1,7 +1,8 @@
 // The app's costs job, before and after everyRuleCost: the demo plot with 0 to 3 geometric rules switched off.
 // Run: cd eval && npx tsx ../engine/bench/costs.mjs [--passes 9]
 // "old" prices each switched-off rule with its own ruleCosts call, as app/src/engineBridge.ts did up to b070833.
-// Sides alternate within each pass so background load hits both. Each pass also checks both sides agree.
+// The side that runs first swaps every pass, so warm-up and background load favour neither; with no rule
+// off both do the same work, so that case is the control. Each pass also checks both sides agree.
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { analyze, everyRuleCost, generateDesigns, GEOMETRIC_RULE_IDS, RULE_IDS, ruleCosts } from '../src/index.ts';
@@ -30,13 +31,15 @@ const stats = (xs) => {
 
 const cases = [[], ['B49'], ['B49', 'M33-4'], ['B49', 'M33-4', 'B55']];
 let mismatches = 0;
-for (const f of [() => old(DEMO), () => everyRuleCost(DEMO), () => analyze(DEMO)]) f(); // warm up the JIT on both paths
+for (let i = 0; i < 3; i++) for (const f of [() => old(DEMO), () => everyRuleCost(DEMO), () => analyze(DEMO)]) f(); // warm up the JIT on both paths
 for (const off of cases) {
   const input = { ...DEMO, enabledRules: RULE_IDS.filter((id) => !off.includes(id)) };
   const t = { old: [], new: [], analyze: [], designs: [] };
   for (let i = 0; i < passes; i++) {
-    const [a, before] = time(() => old(input));
-    const [b, after] = time(() => everyRuleCost(input));
+    const oldFirst = i % 2 === 0;
+    const first = time(oldFirst ? () => old(input) : () => everyRuleCost(input));
+    const second = time(oldFirst ? () => everyRuleCost(input) : () => old(input));
+    const [[a, before], [b, after]] = oldFirst ? [first, second] : [second, first];
     if (after.length !== GEOMETRIC_RULE_IDS.length || !isDeepStrictEqual(sorted(before), sorted(after))) mismatches++;
     t.old.push(a);
     t.new.push(b);

@@ -11,7 +11,6 @@ const reference = (input: EngineInput) => {
     ...switchedOff.map((id) => ruleCosts({ ...input, enabledRules: [...enabled, id] }).find((c) => c.ruleId === id)!),
   ];
 };
-const byRule = (costs: { ruleId: RuleId }[]) => [...costs].sort((a, b) => a.ruleId.localeCompare(b.ruleId));
 const without = (...ids: RuleId[]) => RULE_IDS.filter((id) => !ids.includes(id));
 
 const NARROW_ROAD: EngineInput = {
@@ -38,11 +37,12 @@ describe('everyRuleCost', () => {
 
   for (const [name, input] of [['40 x 60 rectangle', RECT_40x60], ['narrow plot on a 6 m road', NARROW_ROAD]] as const) {
     for (const off of switchedOff) {
-      it(`${name}, ${off.join(' + ')} off: same figures as pricing each switched-off rule separately`, () => {
+      it(`${name}, ${off.join(' + ')} off: same figures, in the same order, as pricing each switched-off rule separately`, () => {
         const switched = { ...input, enabledRules: without(...off) };
         const costs = everyRuleCost(switched);
         expect(costs.map((c) => c.ruleId).sort()).toEqual([...GEOMETRIC_RULE_IDS].sort());
-        expect(byRule(costs)).toEqual(byRule(reference(switched)));
+        // Order too: the headline takes the first of equal shapers.
+        expect(costs).toEqual(reference(switched));
       });
     }
   }

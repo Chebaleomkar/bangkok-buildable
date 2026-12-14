@@ -558,12 +558,12 @@ function costs(input: EngineInput, withSwitchedOff: boolean): RuleCost[] {
     unbounded: off.stoppedBy === 'max-storeys',
   });
   const base = measure(r.enabled);
-  return GEOMETRIC_RULE_IDS.flatMap((ruleId) => {
-    if (r.enabled.has(ruleId)) {
-      const without = new Set(r.enabled);
-      without.delete(ruleId);
-      return [cost(ruleId, base, measure(without))];
-    }
-    return withSwitchedOff ? [cost(ruleId, measure(new Set(r.enabled).add(ruleId)), base)] : [];
+  const on = GEOMETRIC_RULE_IDS.filter((id) => r.enabled.has(id)).map((ruleId) => {
+    const without = new Set(r.enabled);
+    without.delete(ruleId);
+    return cost(ruleId, base, measure(without));
   });
+  if (!withSwitchedOff) return on;
+  const off = GEOMETRIC_RULE_IDS.filter((id) => !r.enabled.has(id));
+  return [...on, ...off.map((ruleId) => cost(ruleId, measure(new Set(r.enabled).add(ruleId)), base))];
 }
