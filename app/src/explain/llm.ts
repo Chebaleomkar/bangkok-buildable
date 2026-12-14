@@ -1,10 +1,11 @@
 import type { ExplainFacts } from './facts'
-import { ground } from './ground'
-import { SECTION_TITLES, type ExplainDoc, type ExplainSection, type SectionId } from './ruleBased'
+import { ground, wordingProblems } from './ground'
+import { ruleBased, SECTION_TITLES, type ExplainDoc, type ExplainSection, type SectionId } from './ruleBased'
 
 /**
- * The optional AI wording. It sends the facts object and nothing else (no plot outline, no inputs
- * beyond what the facts hold), then keeps the reply only if every number in it is grounded.
+ * The optional AI wording. It sends the rule-based text for the model to rephrase, and the facts object
+ * for reference, and nothing else (no plot outline, no inputs beyond what the facts hold). It keeps the
+ * reply only if every number in it is grounded and it changed nothing but the wording.
  */
 
 const ENDPOINT = '/api/explain'
@@ -27,23 +28,37 @@ export function aiEnabled(): Promise<boolean> {
 
 export type AiResult = { kind: 'ready'; doc: ExplainDoc } | { kind: 'withheld'; ungrounded: string[] } | { kind: 'failed'; message: string }
 
+/** The rule-based explanation as the model sees it: "## " headings, paragraphs split by blank lines. */
+export function docText(doc: ExplainDoc): string {
+  return doc.sections.map((s) => [`## ${s.title}`, ...s.paragraphs].join('\n\n')).join('\n\n')
+}
+
+/** The panel sends the facts without designs when their section is hidden, so `ruleBased` leaves it out too. */
+export const sourceText = (facts: ExplainFacts) => docText(ruleBased(facts, true))
+
 export async function aiExplain(facts: ExplainFacts, signal: AbortSignal): Promise<AiResult> {
+  const source = sourceText(facts)
   let res: Response
   try {
-    res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ facts }), signal })
+    res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ facts, source }), signal })
   } catch (e) {
     if (signal.aborted) throw e
     return { kind: 'failed', message: 'the AI service could not be reached' }
   }
   const body = (await res.json().catch(() => ({}))) as { text?: unknown; error?: unknown }
   if (!res.ok || typeof body.text !== 'string') return { kind: 'failed', message: typeof body.error === 'string' ? body.error : `the AI service answered ${res.status}` }
-  return checkReply(body.text, facts)
+  return checkReply(body.text, facts, source)
 }
 
-/** The guard, applied to the whole reply, headings included. */
-export function checkReply(text: string, facts: ExplainFacts): AiResult {
+/** The guards, applied to the whole reply, headings included: the numbers, then the wording. */
+export function checkReply(reply: string, facts: ExplainFacts, source: string): AiResult {
+  // gpt-oss writes "M33‑4" and "floor‑area" with a non-breaking hyphen; the IDs must read as the text's.
+  const text = reply.replace(/[\u2010\u2011]/g, '-')
   const g = ground(text, facts)
-  return g.ok ? { kind: 'ready', doc: parseSections(text) } : { kind: 'withheld', ungrounded: g.ungrounded }
+  if (!g.ok) return { kind: 'withheld', ungrounded: g.ungrounded }
+  // The panel prints this message, so it names no rule code, Thai text or symbol from the reply.
+  if (wordingProblems(text, source).length) return { kind: 'failed', message: 'the AI reply changed more than the wording' }
+  return { kind: 'ready', doc: parseSections(text) }
 }
 
 const ID_BY_TITLE = new Map(Object.entries(SECTION_TITLES).map(([id, title]) => [title.toLowerCase(), id as SectionId]))
@@ -64,11 +79,11 @@ export function parseSections(text: string): ExplainDoc {
       const title = heading[1].replace(/\*\*/g, '')
       current = { id: ID_BY_TITLE.get(title.toLowerCase()) ?? 'build', title, paragraphs: [] }
       sections.push(current)
-    } else if (!line.trim()) flush()
+    } else if (!line.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) flush()
     else {
       const bullet = /^\s*[-*]\s+/.test(line)
       if (bullet) flush()
-      para.push(line.replace(/^\s*[-*]\s+/, '').replace(/\*\*/g, ''))
+      para.push(line.replace(/^\s*[-*]\s+/, '').replace(/\*\*/g, '').replace(/(^|[\s(])\*(?=\S)([^*]*?\S)\*/g, '$1$2'))
     }
   }
   flush()
