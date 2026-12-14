@@ -84,6 +84,17 @@ Later runs were taken with the CPU at 51% from other sessions and Chrome tabs. I
 - One bug was found and fixed. With no envelope, `[]` was passed fresh on every render, which rebuilt the layer per frame and held the drag at 38 fps.
 - A first attempt drove the drag through CDP round trips, which gave about 3.6 moves a second. That is not a real drag, so its 110 fps is not reported as the result.
 
+### After merging the designs engine
+
+My last merge of `main` brought the engine's designs and M33-4 changes. The acceptance was re-run against them:
+- 12 m condo: 21 storeys, 68.5 m, 48,382 m³. The envelope and table total are both 14,706 m².
+- B49 off: 321.3 m. M33-4 off: 87,126 m³.
+- The designs seam now calls `generateDesigns` and lists "Tower on podium, Twin slabs, Courtyard block, Max floor area".
+- The floor-area note now shows the engine's `FLOOR_AREA_BASIS_NOTE` and `FAR_BONUS_NOTE`.
+- The engine's unused local is fixed, so `noUnusedLocals` and `noUnusedParameters` are back on in `app/tsconfig.app.json`, and `tsc -b` is clean.
+
+The screenshots and the table above predate this merge, so their figures differ by under 0.01%.
+
 ## Screenshots
 
 All from production except where noted:
@@ -114,7 +125,7 @@ All from production except where noted:
 | Zone by traced polygon, with the most restrictive modelled zone (by engine FAR) on a straddle | PLAN §7 | |
 | Baked `research/site` copied to `app/public/site/`. Live OSM is used only outside the baked extent | Coordinator's instruction | |
 | Buildings with their centroid or most corners on the plot are hidden | Coordinator and DECISIONS. A string key keeps the neighbour layer from rebuilding per drag frame | A ghost outline toggle |
-| `noUnusedLocals`/`noUnusedParameters` off in `app/tsconfig.app.json`. Oxlint's unused-variable rule covers the app | `tsc -b` type-checks imported engine source under app flags, and `engine/src/checker/check.ts:287` has an unused local I may not edit | Turn them back on once the engine fix on `designs` lands |
+| `noUnusedLocals`/`noUnusedParameters` were turned off while the engine had an unused local, and turned back on once the engine fix landed | `tsc -b` type-checks imported engine source under app flags | |
 | `@turf/turf` replaced by the three turf modules used | Smaller main chunk | |
 | Look: paper #f6f6f3, ink #23262b, one ultramarine accent #2f45b4, IBM Plex Sans with Plex Sans Thai Looped, sentence-case headings, numbered steps only for the three inputs | STANDING 9. Loopless Thai made "พ.5" read as "w.5". Ultramarine reads as drafting blue and stays clear of the terracotta default | A print view |
 | Buttons for "Draw plot" and "Load demo plot" stay disabled until the map has loaded | Found in testing: a click before MapLibre's `load` did nothing | |
@@ -135,4 +146,5 @@ All from production except where noted:
 - Area, perimeter and edge lengths in the inputs come from the app's UTM shoelace, the same projection as the engine. The engine's `plotAreaM2` is shown in the floor-area ledger.
 - The crossing marker stays up to 6 s after the drag becomes valid again.
 - `window.__gm` exposes map, draw and deck for browser checks.
-- Design UI is not built. `app/src/design-ui/` is left for the design-ui branch.
+- Design UI is not built. The seam lists the design names only, and `app/src/design-ui/` is left for the design-ui branch.
+- The costs worker now also runs `generateDesigns`, so cost lines can arrive later after an input change.
