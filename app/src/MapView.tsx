@@ -20,7 +20,7 @@ import { stationLabel, type StationMatch } from './stations'
 import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
-import { ACCENT_RGB, ESTIMATED_RGB, GREY_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
+import { ACCENT_RGB, ESTIMATED_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
 
 const ASOK: Pt = [100.5604, 13.7378]
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
@@ -41,7 +41,6 @@ type Props = {
   roads: ReadonlyMap<number, RoadMark>
   buildings: Building[]
   solids: SolidSlab[]
-  greyed: boolean
   crossing: Pt | null
   /** The selected concept design: drawn in 3D, and the envelope dims behind it. */
   design: DesignView | null
@@ -83,7 +82,7 @@ function tooltip({ object, layer }: PickingInfo) {
 }
 
 export function MapView(props: Props) {
-  const { mode, plot, roads, buildings, solids, greyed, crossing, design, focusedLineId, sun, station, handleRef } = props
+  const { mode, plot, roads, buildings, solids, crossing, design, focusedLineId, sun, station, handleRef } = props
   const dim = design !== null
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
@@ -368,13 +367,13 @@ export function MapView(props: Props) {
         pickable: !dim,
         autoHighlight: true,
         highlightColor: [...ACCENT_RGB, 150],
-        getFillColor: (s) => (greyed ? [...GREY_RGB, 50] : dim ? [...ACCENT_RGB, 6] : s.withinCap ? [...ACCENT_RGB, 26] : [...ACCENT_RGB, 9]),
-        getLineColor: (s) => (greyed ? [...GREY_RGB, 160] : dim ? [...ACCENT_RGB, 40] : s.withinCap ? [...ACCENT_RGB, 150] : [...ACCENT_RGB, 60]),
+        getFillColor: (s) => (dim ? [...ACCENT_RGB, 6] : s.withinCap ? [...ACCENT_RGB, 26] : [...ACCENT_RGB, 9]),
+        getLineColor: (s) => (dim ? [...ACCENT_RGB, 40] : s.withinCap ? [...ACCENT_RGB, 150] : [...ACCENT_RGB, 60]),
         lineWidthMinPixels: 1,
-        updateTriggers: { getFillColor: [greyed, dim], getLineColor: [greyed, dim] },
+        updateTriggers: { getFillColor: [dim], getLineColor: [dim] },
         parameters: { depthWriteEnabled: false },
       }),
-    [solids, greyed, dim, at],
+    [solids, dim, at],
   )
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])

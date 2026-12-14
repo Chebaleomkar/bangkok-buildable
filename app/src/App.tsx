@@ -308,7 +308,6 @@ export default function App() {
           defaults={roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' }))}
           costs={input ? costs : null}
           enabled={enabled}
-          greyed={zone.blocked !== null}
           onToggleRule={toggleRule}
         />
         )}
@@ -319,7 +318,6 @@ export default function App() {
         roads={plot.roads}
         buildings={visibleBuildings}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
-        greyed={zone.blocked !== null}
         crossing={crossing}
         design={shown}
         focusedLineId={focusedLine}

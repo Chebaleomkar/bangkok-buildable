@@ -16,7 +16,6 @@ type Props = {
   defaults: { edge: number; widthM: number; origin: 'estimate' | 'sourced' }[]
   costs: Costs | null
   enabled: ReadonlySet<RuleId>
-  greyed: boolean
   onToggleRule(id: RuleId): void
 }
 
@@ -32,7 +31,7 @@ const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unch
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
-export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
+export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, onToggleRule }: Props) {
   if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') {
     return (
       <div className="results">
@@ -70,7 +69,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
     )
   }
   return (
-    <div className={`results${greyed ? ' greyed' : ''}`} aria-disabled={greyed}>
+    <div className="results">
       {defaults.length > 0 && (
         <section className="outcome-note">
           {defaults.map((d) => (
