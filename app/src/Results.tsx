@@ -123,14 +123,14 @@ function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
  * Typed optional here so the headline is ready before the field lands; the fields read are the ones announced.
  */
 type AccessCap = {
-  kind: 'low-rise-only'
+  kind: 'low-rise-only' | 'gfa-capped'
   reason: string
   note: string
   highRiseIfAccess?: { roadWidthM?: number; achievableGfaM2?: number; envelopeHeightM?: number }
 }
 const accessCap = (r: Analysed): AccessCap | null => {
   const regime = (r as { regime?: Partial<AccessCap> }).regime
-  return regime?.kind === 'low-rise-only' ? (regime as AccessCap) : null
+  return regime?.kind === 'low-rise-only' || regime?.kind === 'gfa-capped' ? (regime as AccessCap) : null
 }
 
 /** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
@@ -152,7 +152,7 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
     <section className="headline" aria-live="polite">
       {cap && (
         <div className="headline-cap" role="note">
-          <p><strong>Low-rise only:</strong> {cap.note || cap.reason}</p>
+          <p><strong>{cap.kind === 'low-rise-only' ? 'Low-rise only' : 'Capped by road access'}:</strong> {prose(cap.note || cap.reason)}</p>
           {alt && alt.roadWidthM !== undefined && (alt.achievableGfaM2 !== undefined || alt.envelopeHeightM !== undefined) && (
             <p className="aside">
               With a {fmt(alt.roadWidthM, 1)} m road:
