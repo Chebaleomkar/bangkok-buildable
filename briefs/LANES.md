@@ -16,7 +16,7 @@ The orchestrator (gm-builder) owns this file. One writer per path. Omkar granted
 | 11 break-it QA | gm-QA-tester | none | nothing (messages only) | running |
 | 12 doc fact sheet | gm-orchestrator | none | `D:\research\gm-doc\` (outside the repo) | running |
 
-| 15 client-text accuracy (engine) | fresh subagent after 09 | client-text | `engine/` | queued (after 09) |
+| 15 client-text accuracy + design fit (engine) | subagent | client-text | `engine/` | DONE 7a3d70d (175 tests; 4/4 designs fit the demo) |
 
 | 16 explain panel (rule-based + LLM harness) | subagent | explain | `app/src/explain/`, `api/` | MERGED (43 tests); mount by gm-builder-2 |
 
