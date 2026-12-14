@@ -1,5 +1,5 @@
 import stationsRaw from '../../research/site/stations.geojson?raw'
-import { fromUtm, toUtm, type Pt } from './geo'
+import { fromUtm, pointInRing, toUtm, type Pt } from './geo'
 
 type Feature = {
   geometry: { type: 'Polygon'; coordinates: Pt[][] }
@@ -46,26 +46,10 @@ function nearestOnSegment(p: Pt, a: Pt, b: Pt): Pt {
   return [a[0] + t * dx, a[1] + t * dy]
 }
 
-function inside(p: Pt, ring: Pt[]): boolean {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit
-  }
-  return hit
-}
-
 /** Shortest straight line between two polygons on the UTM plane: boundary to boundary, 0 when they overlap. */
 function between(a: Pt[], b: Pt[]): { d: number; pa: Pt; pb: Pt } {
-  if (a.some((p) => inside(p, b))) {
-    const p = a.find((q) => inside(q, b))!
-    return { d: 0, pa: p, pb: p }
-  }
-  if (b.some((p) => inside(p, a))) {
-    const p = b.find((q) => inside(q, a))!
-    return { d: 0, pa: p, pb: p }
-  }
+  const overlap = a.find((p) => pointInRing(p, b)) ?? b.find((p) => pointInRing(p, a))
+  if (overlap) return { d: 0, pa: overlap, pb: overlap }
   let best = { d: Infinity, pa: a[0], pb: b[0] }
   const scan = (pts: Pt[], ring: Pt[], flip: boolean) => {
     for (const p of pts) {
@@ -84,11 +68,12 @@ function between(a: Pt[], b: Pt[]): { d: number; pa: Pt; pb: Pt } {
 /** The nearest mapped station to the plot, or null when none lies inside the data's coverage. */
 export function nearestStation(plot: Pt[]): StationMatch | null {
   const utm = plot.map(toUtm)
-  let best: (StationMatch & { d: number }) | null = null
-  for (const s of STATIONS) {
-    const { d, pa, pb } = between(utm, s.ring)
-    if (!best || d < best.d) best = { name: s.name, line: s.line, approximate: s.approximate, distanceM: d, from: fromUtm(pa), to: fromUtm(pb), d }
+  let best: { station: (typeof STATIONS)[number]; d: number; pa: Pt; pb: Pt } | null = null
+  for (const station of STATIONS) {
+    const line = between(utm, station.ring)
+    if (!best || line.d < best.d) best = { station, ...line }
   }
   if (!best || best.d > COVERAGE_M) return null
-  return { name: best.name, line: best.line, approximate: best.approximate, distanceM: best.d, from: best.from, to: best.to }
+  const { station, d, pa, pb } = best
+  return { name: station.name, line: station.line, approximate: station.approximate, distanceM: d, from: fromUtm(pa), to: fromUtm(pb) }
 }

@@ -1,0 +1,105 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`nearestStation > demo: same station, distance and end points as before 1`] = `
+{
+  "approximate": false,
+  "distanceM": 57.7565076470154,
+  "from": [
+    100.5594939,
+    13.737902099999994,
+  ],
+  "line": "BTS Sukhumvit Line",
+  "name": "Asok",
+  "to": [
+    100.5598689,
+    13.737530399999999,
+  ],
+}
+`;
+
+exports[`nearestStation > east 300 m: same station, distance and end points as before 1`] = `
+{
+  "approximate": true,
+  "distanceM": 52.482288724477215,
+  "from": [
+    100.562013,
+    13.738114100000002,
+  ],
+  "line": "MRT Blue Line",
+  "name": "Sukhumvit",
+  "to": [
+    100.56153181061477,
+    13.738052689579389,
+  ],
+}
+`;
+
+exports[`nearestStation > far away: same station, distance and end points as before 1`] = `null`;
+
+exports[`nearestStation > north 600 m: same station, distance and end points as before 1`] = `
+{
+  "approximate": false,
+  "distanceM": 498.59188699932776,
+  "from": [
+    100.5592338,
+    13.743481200000002,
+  ],
+  "line": "BTS Sukhumvit Line",
+  "name": "Nana",
+  "to": [
+    100.5560472,
+    13.740224300000001,
+  ],
+}
+`;
+
+exports[`nearestStation > north-east 180 m: same station, distance and end points as before 1`] = `
+{
+  "approximate": true,
+  "distanceM": 104.80060898529955,
+  "from": [
+    100.5606939,
+    13.739102099999995,
+  ],
+  "line": "MRT Blue Line",
+  "name": "Sukhumvit",
+  "to": [
+    100.5614678,
+    13.738531999999994,
+  ],
+}
+`;
+
+exports[`nearestStation > over the platform: same station, distance and end points as before 1`] = `
+{
+  "approximate": false,
+  "distanceM": 0,
+  "from": [
+    100.5597829,
+    13.737418699999997,
+  ],
+  "line": "BTS Sukhumvit Line",
+  "name": "Asok",
+  "to": [
+    100.5597829,
+    13.737418699999997,
+  ],
+}
+`;
+
+exports[`nearestStation > south-west 900 m: same station, distance and end points as before 1`] = `
+{
+  "approximate": false,
+  "distanceM": 781.360818163662,
+  "from": [
+    100.55365650000002,
+    13.733358099999995,
+  ],
+  "line": "BTS Sukhumvit Line",
+  "name": "Nana",
+  "to": [
+    100.5559261,
+    13.7400633,
+  ],
+}
+`;

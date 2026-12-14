@@ -1,7 +1,6 @@
 import {
   analyze,
-  GEOMETRIC_RULE_IDS,
-  ruleCosts,
+  everyRuleCost,
   type EngineInput,
   type EngineResult,
   type RuleCost,
@@ -45,13 +44,7 @@ export function runAnalyze(input: EngineInput): Analysis {
 }
 
 export function runCosts(input: EngineInput): Costs {
-  const enabled = new Set<RuleId>(input.enabledRules ?? GEOMETRIC_RULE_IDS)
   const byRule: Costs['byRule'] = {}
-  for (const cost of ruleCosts(input)) byRule[cost.ruleId] = cost
-  for (const id of GEOMETRIC_RULE_IDS) {
-    if (enabled.has(id)) continue
-    const withRule = ruleCosts({ ...input, enabledRules: [...enabled, id] }).find((c) => c.ruleId === id)
-    if (withRule) byRule[id] = withRule
-  }
+  for (const cost of everyRuleCost(input)) byRule[cost.ruleId] = cost
   return { byRule, designs: runDesigns(input) }
 }

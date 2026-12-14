@@ -521,6 +521,18 @@ export interface RuleCost {
  * class is picked afresh each time and the figures match what the user sees on switching it off.
  */
 export function ruleCosts(input: EngineInput): RuleCost[] {
+  return costs(input, false);
+}
+
+/**
+ * ruleCosts, plus a cost for each switched-off geometric rule: what it would cost if switched back on.
+ * That is the analysis with the rule on, against the analysis as it is, so it takes one extra envelope.
+ */
+export function everyRuleCost(input: EngineInput): RuleCost[] {
+  return costs(input, true);
+}
+
+function costs(input: EngineInput, withSwitchedOff: boolean): RuleCost[] {
   const resolved = resolve(input);
   if (!resolved.ok) return [];
   const r = resolved.value;
@@ -535,19 +547,23 @@ export function ruleCosts(input: EngineInput): RuleCost[] {
       stoppedBy: e.stoppedBy,
     };
   };
+  type Measure = ReturnType<typeof measure>;
+  const cost = (ruleId: RuleId, on: Measure, off: Measure): RuleCost => ({
+    ruleId,
+    volumeDeltaM3: off.volume - on.volume,
+    footprintDeltaM2: off.footprint - on.footprint,
+    floorAreaDeltaM2: off.area - on.area,
+    buildableDeltaM2: off.buildable - on.buildable,
+    heightDeltaM: off.height - on.height,
+    unbounded: off.stoppedBy === 'max-storeys',
+  });
   const base = measure(r.enabled);
-  return GEOMETRIC_RULE_IDS.filter((id) => r.enabled.has(id)).map((ruleId) => {
+  const on = GEOMETRIC_RULE_IDS.filter((id) => r.enabled.has(id)).map((ruleId) => {
     const without = new Set(r.enabled);
     without.delete(ruleId);
-    const off = measure(without);
-    return {
-      ruleId,
-      volumeDeltaM3: off.volume - base.volume,
-      footprintDeltaM2: off.footprint - base.footprint,
-      floorAreaDeltaM2: off.area - base.area,
-      buildableDeltaM2: off.buildable - base.buildable,
-      heightDeltaM: off.height - base.height,
-      unbounded: off.stoppedBy === 'max-storeys',
-    };
+    return cost(ruleId, base, measure(without));
   });
+  if (!withSwitchedOff) return on;
+  const off = GEOMETRIC_RULE_IDS.filter((id) => !r.enabled.has(id));
+  return [...on, ...off.map((ruleId) => cost(ruleId, measure(new Set(r.enabled).add(ruleId)), base))];
 }

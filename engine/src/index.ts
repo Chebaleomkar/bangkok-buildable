@@ -1,4 +1,4 @@
-export { analyze, ruleCosts, zoneRefusal } from './analyze';
+export { analyze, everyRuleCost, ruleCosts, zoneRefusal } from './analyze';
 export type { Refusal, AccessRegime, AppliedRule, Budgets, EngineInput, EngineResult, FloorRow, OpenSpaceBudget, RuleCost, SizeRegime, Slab } from './analyze';
 export { check } from './checker';
 export type { CheckInput, CheckLine, CheckResult, CheckSummary, CheckWhere, Volume } from './checker';

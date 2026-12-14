@@ -5,8 +5,10 @@ proj4.defs(UTM47N, '+proj=utm +zone=47 +datum=WGS84 +units=m +no_defs')
 
 export type Pt = [number, number]
 
-export const toUtm = ([lng, lat]: Pt): Pt => proj4('EPSG:4326', UTM47N, [lng, lat]) as Pt
-export const fromUtm = ([x, y]: Pt): Pt => proj4(UTM47N, 'EPSG:4326', [x, y]) as Pt
+// Built once: proj4(from, to, point) parses both projections on every call.
+const utm = proj4('EPSG:4326', UTM47N)
+export const toUtm = ([lng, lat]: Pt): Pt => utm.forward([lng, lat]) as Pt
+export const fromUtm = ([x, y]: Pt): Pt => utm.inverse([x, y]) as Pt
 
 export function openRing(ring: Pt[]): Pt[] {
   const first = ring[0]
