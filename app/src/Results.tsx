@@ -30,6 +30,21 @@ const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unch
 const m2 = (n: number) => `${fmt(n)} m²`
 
 export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
+  if (gate === 'no-plot') {
+    return (
+      <div className="results">
+        <section className="first-run">
+          <h2>Three inputs, then the answer</h2>
+          <ol>
+            <li><strong>Plot.</strong> Draw it on the map, or load the demo plot near Asok.</li>
+            <li><strong>Road.</strong> Mark the edges that face a public road and enter each road's width.</li>
+            <li><strong>Building type.</strong> Condominium, hotel or office.</li>
+          </ol>
+          <p className="aside">You then get how much floor area the plan allows, how much fits under the setbacks and height plane, and concept designs checked rule by rule.</p>
+        </section>
+      </div>
+    )
+  }
   if (gate !== 'ready') {
     return (
       <div className="results">
@@ -70,6 +85,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
           ))}
         </section>
       )}
+      {result.status === 'ok' && <Headline r={result} />}
       <Outcome r={result} onToggleRule={onToggleRule} />
       <Budget r={result} />
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
@@ -78,6 +94,23 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
     </div>
   )
 })
+
+/** The answer in one line: what can be built, and whether the plan's cap or the envelope stops it. */
+function Headline({ r }: { r: Analysed }) {
+  const b = r.budgets
+  const capBinds = b.envelopeAreaM2 > b.maxGfaM2
+  return (
+    <section className="headline" aria-live="polite">
+      <p className="headline-figure">
+        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built here
+      </p>
+      <p>
+        The plan allows {m2(b.maxGfaM2)}. The setbacks and height plane fit {m2(b.envelopeAreaM2)}
+        {capBinds ? ', so the plan’s cap is the limit.' : ', so the envelope is the limit, not the cap.'}
+      </p>
+    </section>
+  )
+}
 
 function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): void }) {
   return (

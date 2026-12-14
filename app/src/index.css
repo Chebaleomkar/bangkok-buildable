@@ -193,3 +193,10 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .station { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .station .prompt, .station .aside { margin: 6px 0 0; }
 button.link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+
+.headline { padding-top: 22px; }
+.headline p { margin: 0; }
+.headline-figure { font-size: 15px; margin-bottom: 6px !important; }
+.headline-figure strong { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; margin-right: 4px; }
+.first-run ol { margin: 0 0 12px; padding-left: 20px; }
+.first-run li { margin: 0 0 6px; }
