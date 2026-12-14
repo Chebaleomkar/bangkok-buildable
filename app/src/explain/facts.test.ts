@@ -51,15 +51,32 @@ describe('the rule-based text', () => {
     expect(ground(text, facts)).toMatchObject({ ok: true })
   })
 
-  it('passes the guard on other inputs too', () => {
-    for (const input of [
-      { ...DEMO_INPUT, roads: [{ edgeIndex: 10, rowWidthM: 12 }] },
-      { ...DEMO_INPUT, buildingType: 'hotel' as const },
-      { ...DEMO_INPUT, roads: [{ edgeIndex: 8, rowWidthM: 31 }, { edgeIndex: 10, rowWidthM: 12 }], enabledRules: undefined },
-    ]) {
-      const f = demoFacts(input)
-      const t = ruleBased(f, true).sections.flatMap((s) => s.paragraphs).join('\n')
-      expect(ground(t, f), JSON.stringify(input.roads)).toMatchObject({ ok: true })
-    }
+  const variants = {
+    'edge K at 12 m': { ...DEMO_INPUT, roads: [{ edgeIndex: 10, rowWidthM: 12 }] },
+    hotel: { ...DEMO_INPUT, buildingType: 'hotel' as const },
+    'two roads': { ...DEMO_INPUT, roads: [{ edgeIndex: 8, rowWidthM: 31 }, { edgeIndex: 10, rowWidthM: 12 }] },
+    'a 6 m soi only (low-rise only)': { ...DEMO_INPUT, roads: [{ edgeIndex: 10, rowWidthM: 6 }] },
+    'zone ย.10': { ...DEMO_INPUT, zone: 'ย.10' as const },
+  }
+
+  it.each(Object.entries(variants))('on %s: passes the guard and repeats no paragraph', (_, input) => {
+    const f = demoFacts(input)
+    const paragraphs = ruleBased(f, true).sections.flatMap((s) => s.paragraphs)
+    expect(ground(paragraphs.join('\n'), f)).toMatchObject({ ok: true })
+    expect(new Set(paragraphs).size).toBe(paragraphs.length)
+    if (f.access?.ifRoadM) expect(paragraphs.join('\n')).toContain(`A road of ${f.access.ifRoadM.text} or more`)
+  })
+
+  it('on the 6 m soi: names the access limit once and the road that would lift it', () => {
+    const f = demoFacts(variants['a 6 m soi only (low-rise only)'])
+    expect(f.access?.kind).toBe('low-rise-only')
+    expect(f.access?.ifRoadM?.text).toBe('10.0 m')
+    const text = ruleBased(f, false).sections.flatMap((s) => s.paragraphs).join('\n')
+    expect(text.split(f.access!.note).length).toBe(2)
+  })
+
+  it('covers both limits: the floor-area cap and the envelope', () => {
+    const limits = new Set([facts, ...Object.values(variants).map((v) => demoFacts(v))].map((f) => f.limitedBy))
+    expect(limits).toEqual(new Set(['floor-area-cap', 'envelope']))
   })
 })

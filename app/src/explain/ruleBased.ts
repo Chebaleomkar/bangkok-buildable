@@ -45,8 +45,11 @@ function build(f: ExplainFacts): string[] {
       : f.limitedBy === 'envelope'
         ? `So ${f.fits.achievableGfaM2.text} can be built, and the setbacks and height plane are what limit it: they leave less than the plan allows.`
         : `So ${f.fits.achievableGfaM2.text} can be built, limited only by the setbacks and height plane.`
-  const out = [`On this ${f.plot.areaM2.text} plot in ${f.zone}, for a ${f.buildingType}, ${allowed} ${fits} ${limit}`, sentence(f.sizeRegime)]
+  // The engine's class sentence already embeds the access note on a low-rise-only plot.
+  const regime = f.access ? f.sizeRegime.replace(f.access.note, '').trim() : f.sizeRegime
+  const out = [`On this ${f.plot.areaM2.text} plot in ${f.zone}, for a ${f.buildingType}, ${allowed} ${fits} ${limit}`]
   if (f.access) out.push(`${f.access.kind === 'low-rise-only' ? 'Low-rise only' : 'Capped by road access'}: ${sentence(f.access.note)}`)
+  if (regime) out.push(sentence(regime))
   if (f.fits.stoppedByStoreyLimit) out.push('No switched-on rule limits the height, so the envelope stops at the model’s storey limit.')
   return out
 }
@@ -98,7 +101,7 @@ function designLine(d: DesignFact, all: DesignFact[]): string {
   const lowest = placed.every((x) => x.heightM.value >= d.heightM.value)
   const trade = [most ? 'the most floor area of the set' : 'less floor area than the largest', tallest ? 'the tallest' : lowest ? 'the lowest' : null].filter(Boolean).join(', ')
   const poor = !d.fits && d.note ? ` ${sentence(d.note)}` : ''
-  return `${d.name}: ${verdict}. ${d.gfaM2.text} of floor area in ${d.floors.text}, ${d.heightM.text} high, FAR ${d.farUsed.text}${d.yieldText ? `, ${d.yieldText}` : ''}. Trade-off: ${trade}.${poor}`
+  return `${d.name}: ${verdict}. ${d.gfaM2.text} of floor area in ${d.floors.text}, ${d.heightM.text} high, ${d.farUsed.text}${d.yieldText ? `, ${d.yieldText}` : ''}. Trade-off: ${trade}.${poor}`
 }
 
 export function ruleBased(f: ExplainFacts, withDesigns: boolean): ExplainDoc {

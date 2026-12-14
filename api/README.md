@@ -17,14 +17,15 @@ The key is read on the server only. It never reaches the browser bundle.
 
 ## Test it locally
 
-1. Install the Vercel CLI and link the folder once: `npm i -g vercel`, then `vercel link` at the repo root. `vercel dev` needs a linked project, which means a login.
-2. At the repo root, create `.env.local` with one line: `EXPLAIN_API_KEY=<your Anthropic key>`. Files matching `.env*` are git-ignored.
-3. At the repo root, run `vercel dev`. It builds the app and serves `/api/explain` on http://localhost:3000.
-4. In a second terminal, from `app/`, run `node scripts/explain-smoke.mts`. It posts the demo-plot facts and prints the reply, then `GROUNDED` or `REJECTED` with the numbers that were not in the facts.
-5. Open http://localhost:3000, load the demo plot and mark the road. The "AI wording (beta)" switch appears in the "Explain this result" panel.
+1. At the repo root, create a file named `.env` (not `.env.local`, which `vercel dev` did not load in testing) with one line: `EXPLAIN_API_KEY=<your Anthropic key>`. Files matching `.env*` are git-ignored.
+2. At the repo root, run `npx vercel dev --local`. `--local` needs no login and does not link or create a Vercel project. It builds the app and serves it, with `/api/explain`, on http://localhost:3000.
+3. In a second terminal, from `app/`, run `node scripts/explain-smoke.mts`. It posts the demo-plot facts and prints the reply, then `GROUNDED` or `REJECTED` with the numbers that were not in the facts.
+4. Once the panel is mounted in the app, open http://localhost:3000, load the demo plot and mark the road. The "AI wording (beta)" switch appears in the "Explain this result" panel. `vercel dev` serves a production build, so restart it after app changes.
 
-To switch the AI path off, delete the line from `.env.local` and restart `vercel dev`.
+To switch the AI path off, delete the line from `.env` and restart `vercel dev`.
 
 ## Deploying
 
 Do not add `EXPLAIN_API_KEY` to the Vercel project until Omkar decides to. Without it the function deploys and answers 501.
+
+Before a key goes to production, note that `POST` forwards any JSON object up to 64 KB to the model on that key. It has no auth and no rate limit. Each call is capped at 8,000 output tokens. Add a rate limit (or a spend cap on the key) first. The time a real model call takes has not been measured against the function timeout.

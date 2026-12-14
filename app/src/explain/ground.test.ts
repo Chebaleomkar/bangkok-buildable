@@ -47,7 +47,7 @@ describe('the grounding guard accepts a faithful reply', () => {
 
   it('cites rule IDs, clauses and the plan year', () => {
     accepts('B49 (Bangkok bylaw on building control B.E. 2544, ข้อ ๔๙) and M33-4 shape it; P1 and M33-5 set the cap under the 2013 plan.')
-    accepts('B52(1)/(2) and P2 set the open space. The 2:1 height plane applies.')
+    accepts('B52(1)/(2) and P2 set the open space. The height plane is two to one.')
   })
 
   it('lets small unitless counts through', () => {
@@ -84,6 +84,18 @@ describe('the grounding guard rejects an invented number', () => {
 
   it('a rule ID the facts never mention', () => {
     rejects('M55-48 does not apply.', '48')
+  })
+
+  it('a floor area ratio the zone does not have, even a small one', () => {
+    rejects('The zone FAR is 8.', '8')
+    rejects('FAR 12 applies here.', '12')
+    rejects('A 9:1 ratio is allowed.', '9:1')
+    accepts(`The zone FAR is ${facts.allowed.zoneFar.value}, and M33-5 caps any plot at 10:1.`)
+  })
+
+  it('a bare number that only exists with a unit', () => {
+    rejects('It holds 500 units.', '500')
+    rejects(`The plot is ${plot.text.replace(' m²', '')} in total.`)
   })
 
   it('a large number spelled out', () => {

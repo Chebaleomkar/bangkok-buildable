@@ -95,6 +95,12 @@ export function num(id: string, raw: number, unit: Unit, digits = DIGITS[unit]):
   return { id, value, unit, text: unit === '' ? shown : unit === '%' ? `${shown}%` : `${shown} ${unit}` }
 }
 
+/** A floor area ratio, written "FAR 10" so the guard reads it as one. */
+const farNum = (id: string, raw: number, digits: number): Num => {
+  const n = num(id, raw, '', digits)
+  return { ...n, text: `FAR ${n.text}` }
+}
+
 const ruleRef = (id: RuleId): RuleRef => {
   const r = RULES[id]
   return { id, label: r.label, status: r.status, source: `${r.source.document}, ${r.source.clause}` }
@@ -180,7 +186,7 @@ export function buildFacts({ input, result, costs }: ExplainSource): ExplainFact
             gfaM2: num(`design.${d.id}.gfa`, s.gfaM2, 'm²'),
             heightM: num(`design.${d.id}.height`, s.heightM, 'm'),
             floors: num(`design.${d.id}.floors`, s.floors, 'storeys'),
-            farUsed: num(`design.${d.id}.far`, a.farUsed, '', 2),
+            farUsed: farNum(`design.${d.id}.far`, a.farUsed, 2),
             yieldText: a.yield.value === null ? null : `${Math.round(a.yield.value).toLocaleString('en-US')} ${a.yield.label}`,
             note: d.notes[0] === undefined ? null : prose(d.notes[0]),
           }
@@ -207,7 +213,7 @@ export function buildFacts({ input, result, costs }: ExplainSource): ExplainFact
     allowed: {
       maxGfaM2: capped ? num('allowed.maxGfa', b.maxGfaM2, 'm²') : null,
       bindingRules: b.gfaBindingRuleIds.map(ruleRef),
-      zoneFar: num('zone.far', result.zone.far, ''),
+      zoneFar: farNum('zone.far', result.zone.far, 1),
       farCapM2: num('allowed.farCap', b.farCapM2, 'm²'),
       m33_5CapM2: num('allowed.m33_5Cap', b.m33_5CapM2, 'm²'),
     },

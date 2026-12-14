@@ -4,7 +4,8 @@
  * units agree. Only type imports here, so the smoke script can run this file under plain Node.
  */
 
-export type NumUnit = 'm²' | 'm' | 'm³' | '%' | 'storeys' | null
+/** 'far' is a floor area ratio: a number after "FAR" or before ":1". */
+export type NumUnit = 'm²' | 'm' | 'm³' | '%' | 'storeys' | 'far' | null
 
 export interface FoundNumber {
   /** The text as written, unit included. */
@@ -37,6 +38,9 @@ const UNITS: [RegExp, Exclude<NumUnit, null>][] = [
   [/^[\s-]?(?:m\b|metres?\b|meters?\b)/i, 'm'],
 ]
 
+const FAR_BEFORE = /\b(?:FAR|floor area ratio)(?:\s*(?:of|is|at|was|to|up to|=|:))*\s*$/i
+const RATIO_AFTER = /^\s?:\s?1\b/
+
 /** Spelled-out numbers above ten are not checked against the facts, so a reply that uses one is withheld. */
 const NUMBER_WORDS = /\b(?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b/i
 
@@ -59,8 +63,10 @@ export function extractNumbers(text: string): FoundNumber[] {
       break
     }
     const unitHit = UNITS.map(([re, u]) => [re.exec(rest), u] as const).find(([hit]) => hit)
-    const end = src.length - rest.length + (unitHit?.[0]?.[0].length ?? 0)
-    out.push({ raw: src.slice(m.index, end).trim(), value, step, unit: unitHit?.[1] ?? null })
+    const ratio = RATIO_AFTER.exec(rest)
+    const far = !unitHit && (ratio !== null || FAR_BEFORE.test(src.slice(0, m.index)))
+    const end = src.length - rest.length + (unitHit?.[0]?.[0].length ?? ratio?.[0].length ?? 0)
+    out.push({ raw: src.slice(m.index, end).trim(), value, step, unit: far ? 'far' : (unitHit?.[1] ?? null) })
     // The unit is consumed, so the 2 of "m2" is not read as a number.
     NUMBER.lastIndex = end
   }
@@ -89,14 +95,14 @@ export function factNumbers(facts: unknown): FoundNumber[] {
 
 const roundTo = (x: number, step: number) => Math.round(x / step) * step
 
-/** Unitless whole numbers this small read as counts ("three rules", "2:1"), so they need no fact. */
+/** Unitless whole numbers this small read as counts ("three rules", "point 4"), so they need no fact. A FAR is never a count. */
 const isSmallCount = (n: FoundNumber) => n.unit === null && n.step >= 1 && n.value <= 10
 
 function grounded(n: FoundNumber, facts: readonly FoundNumber[]): boolean {
   if (isSmallCount(n)) return true
   return facts.some((f) => {
-    // A unit in the reply must be the fact's unit; a bare number may restate any fact.
-    if (n.unit !== null && f.unit !== n.unit) return false
+    // Units must agree, and a bare number matches only a bare fact: "500" is not the "500 m" radius.
+    if (f.unit !== n.unit) return false
     const tol = n.step * 1e-6
     return Math.abs(roundTo(Math.abs(f.value), n.step) - n.value) <= tol
   })

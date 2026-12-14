@@ -53,7 +53,7 @@
       "id": "zone.far",
       "value": 10,
       "unit": "",
-      "text": "10.0"
+      "text": "FAR 10.0"
     },
     "farCapM2": {
       "id": "allowed.farCap",
@@ -301,7 +301,7 @@
         "id": "design.tower-podium.far",
         "value": 0,
         "unit": "",
-        "text": "0.00"
+        "text": "FAR 0.00"
       },
       "yieldText": "0 Condo units",
       "note": "No tower fits: no storey at or above 23 m has room for a 600 m² rectangular plate inside the setbacks. Nothing is drawn."
@@ -335,7 +335,7 @@
         "id": "design.twin-slabs.far",
         "value": 6.64,
         "unit": "",
-        "text": "6.64"
+        "text": "FAR 6.64"
       },
       "yieldText": "227 Condo units",
       "note": "Two slabs of 35 storeys, each 25.3 × 9.3 m, end to end along plot edge 10."
@@ -374,7 +374,7 @@
         "id": "design.courtyard.far",
         "value": 0,
         "unit": "",
-        "text": "0.00"
+        "text": "FAR 0.00"
       },
       "yieldText": "0 Condo units",
       "note": "No courtyard block fits: at 8 storeys there is no room for a rectangular ring of 8 m wings round a 6 m yard inside the setbacks. Nothing is drawn."
@@ -408,7 +408,7 @@
         "id": "design.max-area.far",
         "value": 10,
         "unit": "",
-        "text": "10.00"
+        "text": "FAR 10.00"
       },
       "yieldText": "342 Condo units",
       "note": "The whole allowed footprint on each of 25 storeys, stepping back under the B49 plane."

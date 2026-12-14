@@ -24,8 +24,9 @@ Built on branch `explain`, from `origin/main` at `ebf2580`. The panel is not mou
 
 - **Fact side.** The guard reads each typed `{ value, unit }` field and every number written inside the facts' strings: rule labels, sources, notes and gap text.
 - **Reading numbers.** It reads thousands written with commas, thin spaces or plain spaces, and decimals. It reads Thai digits. It reads the multipliers `k`, `thousand` and `million`. It reads the units `m²`, `m2`, "sq m", "square metres", `m³`, `%`, "percent", `m`, "metres", "storeys", "floors" and "levels", including hyphenated forms such as "12-storey". A hyphen is never read as a minus sign. A unit's own digit, such as the 2 in `m2`, is not read as a number.
-- **Matching.** A reply number matches when the fact, rounded to the precision the reply wrote, equals it. "24,918" must match exactly. "25k" may match 24,918, but "30k" may not. A reply number with a unit needs a fact with the same unit. A bare number may restate any fact.
-- **Small counts.** Unitless whole numbers up to 10 pass without a fact ("three rules", "2:1"). "4 m" and "9 storeys" do not.
+- **FAR.** A number after "FAR" or "floor area ratio", or before ":1", is read as a floor area ratio. It must match a FAR in the facts. The facts write ratios as "FAR 10.0" and "FAR 6.64" so they are read the same way.
+- **Matching.** A reply number matches when the fact, rounded to the precision the reply wrote, equals it. "24,918" must match exactly. "25k" may match 24,918, but "30k" may not. Units must agree. A bare number matches only a bare fact, so "500 units" does not match the "500 m" station radius.
+- **Small counts.** Bare whole numbers up to 10 pass without a fact ("three rules", "point 4"). "4 m", "9 storeys" and "FAR 8" do not.
 - **Rule IDs.** These need no special case. "M33-4" passes because 33 and 4 are in the facts. "M55-48" is rejected when the facts never mention it. "33 storeys" is rejected because the 33 in the facts has no unit.
 - **Spelled-out numbers.** Numbers above ten written as words ("twenty", "thousand") withhold the reply, because the guard cannot check them.
 
@@ -69,9 +70,9 @@ Max floor area: passes every rule the checker measures. 24,918 m² of floor area
 
 ## What I ran
 
-- `npx vitest run` in `app/`: 35 tests in 4 files, all passing.
-  - `facts.test.ts` (8 tests): the demo facts snapshot; no coordinates in the facts; the zone label carries its plan year; the gap rows are parsed. The rule-based text has its sections and states the headline numbers. It passes the guard on the demo plot and on three other inputs (edge K at 12 m, hotel, two roads).
-  - `ground.test.ts` (16 tests): number reading, then 5 faithful replies accepted and 9 kinds of invented number rejected.
+- `npx vitest run` in `app/`: 43 tests in 4 files, all passing.
+  - `facts.test.ts` (14 tests): the demo facts snapshot; no coordinates in the facts; the zone label carries its plan year; the gap rows are parsed. The rule-based text has its sections and states the headline numbers. It passes the guard and repeats no paragraph on the demo plot and on five other inputs: edge K at 12 m, hotel, two roads, a 6 m soi only (low-rise only), and zone ย.10 (2013 plan). The low-rise case states the access note once and names the 10.0 m road that would lift it. The inputs cover both limits, the floor-area cap and the envelope.
+  - `ground.test.ts` (17 tests): number reading, then 4 groups of faithful replies accepted and 11 kinds of invented number rejected, including "The zone FAR is 8.", "FAR 12", "9:1" and "500 units".
   - `api.test.ts` (7 tests): 501 without a key on GET and POST, with no upstream call. The path stays off for an incomplete OpenAI-compatible setup. GET reports enabled without the key. Bad bodies are rejected before any call. The Anthropic request shape is checked. A refusal, `max_tokens` or an upstream error gives 502. The OpenAI-compatible path is tested.
   - `llm.test.ts` (5 tests): a faithful reply is kept and split into sections. An invented "45-storey" withholds the reply. The panel renders the plain text and no AI switch when the server has not said it is enabled.
 - `npm run build` (`tsc -b && vite build`) passes. oxlint is clean.
@@ -80,6 +81,7 @@ Max floor area: passes every rule the checker measures. 24,918 m² of floor area
   - The handler sent `x-api-key`, `anthropic-version: 2026-10-21` and `claude-sonnet-5-5`.
   - A faithful reply printed `GROUNDED: all 7 numbers` (exit 0).
   - A reply with "26,000 m²" and "40-storey" printed `REJECTED: not in the facts: 26,000 m², 40-storey` (exit 2).
+- `npx vercel dev --local` with a fake key in `.env` and `EXPLAIN_BASE_URL` pointed at a fake upstream. It served the built app at `/` and the function at `/api/explain`. The smoke script ran against it: `GET` returned `200 {"enabled":true,...}` and `POST` returned `GROUNDED`. With the key in `.env.local` instead, the function answered `{"enabled":false}`, so the README says `.env`. Both files are git-ignored and were deleted afterwards.
 - `npx vercel build`. It succeeded locally and produced `functions/api/explain.func` (runtime `nodejs24.x`) beside the static app. Calling the compiled `GET` with no env returned `501 {"enabled":false}`. The static output's leak grep is also clean. `vercel.json` needs no `functions` key.
 
 ## Decisions
@@ -104,16 +106,17 @@ With more time I would add these:
 
 ## Deviations
 
-- `app/src/explain/demo/` and `app/src/explain/fixtures/` are new folders inside the permitted path.
+- `app/src/explain/demo/` and `app/src/explain/fixtures/` are new folders inside the permitted path, plus `app/src/explain/.gitattributes`, which keeps the fixture's line endings as LF.
 - `app/package-lock.json` changed with `package.json`. That was needed for `npm ci`.
 
 ## Open questions and follow-ups
 
-- **Stray Vercel project.** Running `npx vercel build --yes` from the worktree linked it to a new, empty Vercel project named `agent-ab08beab4d2e8ce41` under chebaleomkars-projects. The CLI was already logged in. Nothing was deployed. Omkar may want to delete that project; I did not, because deletion is his call. The local `.vercel/` folder is git-ignored.
+- **Stray Vercel project, needs action.** Running `npx vercel build --yes` from the worktree created a new Vercel project named `agent-ab08beab4d2e8ce41` under chebaleomkars-projects, because the CLI was already logged in. It is connected to the GitHub repo: it posted a commit status on `f361053`. So it will probably try to build every push and use up the Hobby plan's build quota. Omkar should delete it, or disconnect its Git integration. I did not, because deleting it is his call. The local `.vercel/` folder is git-ignored.
+- **The preview build did not run.** Vercel's status on `f361053` is "failure" for both projects, linking to `upgradeToPro=build-rate-limit`. That is the build rate limit, not this code. So routing of `/api/explain` on a real deployment is still unverified.
+- **POST is open.** `POST` forwards any JSON object up to 64 KB to the model on the server's key. It has no auth and no rate limit. Put a rate limit or a spend cap in place before a key goes to production. The time a real model call takes is unmeasured against the function timeout.
 - **Node 26.x.** The Vercel project settings say Node 26.x. The local `vercel build` rejected that ("invalid or discontinued") until I set 24.x in the local, ignored `.vercel/project.json`. Production deploys of `bangkok-buildable` work today, so this may be local-CLI only. Watch it if the function fails to deploy.
 - **Not verified:**
   - routing of `/api/explain` on a real Vercel deployment;
-  - `vercel dev`;
   - a live model call: no key was used.
   - The panel in the real app, or in a browser: it is not mounted, and no screenshot was taken.
 
@@ -136,4 +139,4 @@ It renders nothing while the facts are null: no plot, a gate not ready, or an in
 
 ## SHA
 
-See the commit on `explain`, which the orchestrator's reply names.
+`f361053` is the first commit. The follow-up commit on `explain` tightens the guard (FAR, bare numbers), removes the repeated access note, adds the variant tests, and fixes the README's local steps.
