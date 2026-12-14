@@ -8,6 +8,7 @@ import { toUtm, type Pt } from './geo'
 import { edgeName } from './theme'
 import { fmt } from './format'
 import { NumberField } from './NumberField'
+import { STATIONS_DATE, stationLabel, type StationMatch } from './stations'
 
 type Props = {
   mode: DrawMode
@@ -33,8 +34,11 @@ type Props = {
   onWidth(edge: number, widthM: number | null): void
   onBuildingType(t: BuildingType): void
   onHeights(h: HeightsDraft): void
+  station: StationMatch | null
+  stationOverride: boolean | null
   nearStation: boolean | null
-  onNearStation(near: boolean): void
+  /** null hands the answer back to the station data. */
+  onNearStation(near: boolean | null): void
 }
 
 const TYPES: { id: BuildingType; label: string }[] = [
@@ -131,7 +135,7 @@ export function Inputs(p: Props) {
                 )
               })}
             </ul>
-            <StationToggle near={p.nearStation} onChange={p.onNearStation} />
+            <StationToggle near={p.nearStation} station={p.station} overridden={p.stationOverride !== null} onChange={p.onNearStation} />
           </>
         )}
       </section>
@@ -187,7 +191,8 @@ export function Inputs(p: Props) {
 const STATION_RADIUS_M = RULES.P4.params.stationRadiusM
 
 /** P4 and P7 accept station proximity instead of a wide road. Not set is shown as not set, never as a silent "no". */
-function StationToggle({ near, onChange }: { near: boolean | null; onChange(near: boolean): void }) {
+function StationToggle({ near, station, overridden, onChange }: { near: boolean | null; station: StationMatch | null; overridden: boolean; onChange(near: boolean | null): void }) {
+  const measured = station && `${fmt(station.distanceM)} m to ${stationLabel(station)} (OSM, ${STATIONS_DATE})${station.approximate ? ', approximate: the MRT platform is not mapped' : ''}`
   return (
     <div className="station">
       <label className="edge-pick">
@@ -196,10 +201,16 @@ function StationToggle({ near, onChange }: { near: boolean | null; onChange(near
       </label>
       <p className={near === null ? 'prompt' : 'aside'}>
         {near === null
-          ? 'Not set: check manually. Until you set it, the rules that accept a nearby station (P4, P7) treat the plot as not near one.'
-          : near
-            ? 'Set by you: the plot is within the station distance. P4 and P7 accept this instead of a wider road.'
-            : 'Set by you: not within the station distance.'}
+          ? 'Not set: no mapped station near this plot. Check manually. Until you set it, the rules that accept a nearby station (P4, P7) treat the plot as not near one.'
+          : !overridden && measured
+            ? `Auto: ${measured}. Untick or tick to change it.`
+            : `Set by you: ${near ? 'within' : 'not within'} the station distance.${measured ? ` The data says ${measured}.` : ''}`}
+        {overridden && station && (
+          <>
+            {' '}
+            <button type="button" className="link" onClick={() => onChange(null)}>Use the measured value</button>
+          </>
+        )}
       </p>
     </div>
   )
