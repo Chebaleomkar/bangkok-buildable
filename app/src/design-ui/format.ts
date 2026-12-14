@@ -1,10 +1,14 @@
-const grouped = (digits: number) => new Intl.NumberFormat('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+/** A non-finite number (an uncapped budget, a 0/0) prints as a dash, never ∞ or NaN. */
+const grouped = (digits: number) => {
+  const f = new Intl.NumberFormat('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return { format: (n: number) => (Number.isFinite(n) ? f.format(n) : '—') }
+}
 const int = grouped(0)
 const two = grouped(2)
 
-export const fmtArea = (m2: number) => `${int.format(m2)} m²`
+export const fmtArea = (m2: number) => (Number.isFinite(m2) ? `${int.format(m2)} m²` : '—')
 export const fmtRatio = (r: number) => two.format(r)
-export const fmtPercent = (f: number) => `${Math.round(f * 100)}%`
+export const fmtPercent = (f: number) => (Number.isFinite(f) ? `${Math.round(f * 100)}%` : '—')
 export const fmtInt = (n: number) => int.format(n)
 
 /** Thai baht in millions, as feasibility sheets quote them. */

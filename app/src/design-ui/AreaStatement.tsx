@@ -77,10 +77,10 @@ export function AreaStatement({ design }: { design: DesignView }) {
             </tr>
             <tr>
               <th scope="row"><Term name="Gross floor area" def={DEFINITIONS.gfa} /></th>
-              <td className="num">{fmtArea(a.maxGfaM2)}</td>
+              <td className="num">{Number.isFinite(a.maxGfaM2) ? fmtArea(a.maxGfaM2) : <span className="dui-pending">No cap (FAR rules off)</span>}</td>
               <td className="num">
                 {fmtArea(a.gfaM2)}
-                <span className="dui-sub">{a.maxGfaM2 > 0 ? `${fmtPercent(a.gfaM2 / a.maxGfaM2)} of the cap` : ''}</span>
+                <span className="dui-sub">{Number.isFinite(a.maxGfaM2) && a.maxGfaM2 > 0 ? `${fmtPercent(a.gfaM2 / a.maxGfaM2)} of the cap` : ''}</span>
               </td>
             </tr>
             <tr>
