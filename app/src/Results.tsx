@@ -30,18 +30,10 @@ const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unch
 const m2 = (n: number) => `${fmt(n)} m²`
 
 export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
-  if (gate === 'no-plot') {
+  if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') {
     return (
       <div className="results">
-        <section className="first-run">
-          <h2>Three inputs, then the answer</h2>
-          <ol>
-            <li><strong>Plot.</strong> Draw it on the map, or load the demo plot near Asok.</li>
-            <li><strong>Road.</strong> Mark the edges that face a public road and enter each road's width.</li>
-            <li><strong>Building type.</strong> Condominium, hotel or office.</li>
-          </ol>
-          <p className="aside">You then get how much floor area the plan allows, how much fits under the setbacks and height plane, and concept designs checked rule by rule.</p>
-        </section>
+        <FirstRun gate={gate} />
       </div>
     )
   }
@@ -94,6 +86,35 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
     </div>
   )
 })
+
+const STEPS = [
+  { title: 'Plot', todo: 'Draw it on the map, or load the demo plot near Asok.', done: 'Plot drawn.' },
+  { title: 'Road', todo: 'Mark the edges that face a public road and enter each road’s width.', done: 'Road edges and widths set.' },
+  { title: 'Building type', todo: 'Condominium, hotel or office. Condominium is selected; change it any time.', done: '' },
+] as const
+
+/** Shown until the three inputs are complete: each step ticks off as it is done, then the results replace it. */
+function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
+  const doneCount = gate === 'no-plot' ? 0 : 1
+  return (
+    <section className="first-run">
+      <h2>Three inputs, then the answer</h2>
+      <ol>
+        {STEPS.map((s, i) => {
+          const done = i < doneCount
+          const current = i === doneCount
+          return (
+            <li key={s.title} className={done ? 'is-done' : current ? 'is-current' : undefined}>
+              <strong>{s.title}.</strong> {done ? s.done : s.todo}
+              {current && gate === 'no-width' && <span className="first-run-now"> Enter the width of every marked road, within the range shown.</span>}
+            </li>
+          )
+        })}
+      </ol>
+      <p className="aside">You then get how much floor area the plan allows, how much fits under the setbacks and height plane, and concept designs checked rule by rule.</p>
+    </section>
+  )
+}
 
 /** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
 function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {

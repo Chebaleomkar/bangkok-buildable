@@ -203,3 +203,9 @@ button.link { font: inherit; color: var(--accent); background: none; border: 0; 
 .limit-rule { display: block; }
 .first-run ol { margin: 0 0 12px; padding-left: 20px; }
 .first-run li { margin: 0 0 6px; }
+
+.first-run li.is-done { color: var(--muted); }
+.first-run li.is-done strong::before { content: '✓ '; color: var(--accent); }
+.first-run li.is-current { font-weight: 500; }
+.first-run li.is-current strong { color: var(--accent); }
+.first-run-now { display: block; color: var(--accent); }
