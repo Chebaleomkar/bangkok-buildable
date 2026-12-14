@@ -23,3 +23,4 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **The pass/fail checker is separate code that measures finished volumes and never imports the envelope code** — if the generator is wrong the checklist must say FAIL, and this is how both get tested — property-based tests on random plots.
 - **Site data is pre-baked from OSM into the repo, with a runtime Overpass fallback** — avoids rate limits and keeps the demo smooth — a scheduled refresh.
 - **Stricter rule wins where Bangkok and national rules overlap, and the checklist shows both** — we can't get a legal ruling in 48 h — confirm precedence with a Thai architect.
+- **Browser checks use Kimi WebBridge in Omkar's real browser** — Omkar's call, gives real-browser control with screenshots — n/a.
