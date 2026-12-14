@@ -1,7 +1,7 @@
 // Eligibility as the envelope side reports it: may this type be built here, and does the plot
 // have the road access a high-rise or extra-large building needs.
 import type { Plot } from './plot';
-import { P4_TABLE, RULES, ZONES, type P4Band } from './rules';
+import { p4Lookup, p4SizeBasis, RULES, ZONES } from './rules';
 import type { BuildingType, RuleId, ZoneId } from './types';
 
 export interface EligibilityLine {
@@ -60,21 +60,6 @@ export function longestFrontage(plot: Plot, minRowM: number): number {
   return best;
 }
 
-export function p4Band(buildingType: BuildingType, gfaM2: number, hotelRooms: number | undefined): P4Band {
-  const p = RULES.P4.params;
-  switch (buildingType) {
-    case 'condo':
-      return 'condo';
-    case 'hotel':
-      // Without a room count the stricter band applies.
-      return hotelRooms !== undefined && hotelRooms <= p.hotelRoomBand ? 'hotel-small' : 'hotel-large';
-    case 'commercial':
-      return gfaM2 <= p.sizeBandM2 ? 'commercial-small' : 'commercial-large';
-    case 'office':
-      return gfaM2 > p.sizeBandM2 ? 'office-large' : 'office-small';
-  }
-}
-
 export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] {
   const { plot, zone, buildingType, gfaM2 } = input;
   const lines: EligibilityLine[] = [];
@@ -82,13 +67,11 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
   const widestRow = Math.max(0, ...plot.edges.map((e) => e.rowWidthM ?? 0));
 
   const p4 = RULES.P4.params;
-  const band = p4Band(buildingType, gfaM2, input.hotelRooms);
-  const cell = P4_TABLE[zone]?.[band];
+  const use = p4Lookup(zone, buildingType, gfaM2, input.hotelRooms);
+  const cell = use?.cell;
   const zoneLabel = ZONES[zone].label;
-  // The law sizes office and commercial by operating area. The engine has the floor area above ground only.
-  const sizeBasis = buildingType === 'office' || buildingType === 'commercial'
-    ? `. The size band (${gfaM2 > p4.sizeBandM2 ? 'over' : 'up to'} ${p4.sizeBandM2.toLocaleString('en-US')} m²) is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors`
-    : '';
+  const basis = use ? p4SizeBasis(buildingType, use) : '';
+  const sizeBasis = basis ? `. ${basis}` : '';
   if (cell === undefined) {
     add({ ruleId: 'P4', pass: true, unverifiedAllowed: true, requirement: `Use table for ${zoneLabel}`, finding: `UNVERIFIED: no sourced use-table row for ${buildingType} of this size in ${zoneLabel} yet. Treated as allowed${sizeBasis}` });
   } else if (cell === 'allowed') {

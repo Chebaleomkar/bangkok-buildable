@@ -204,16 +204,14 @@ describe('rule table agrees with research/rules.json', () => {
     expect([RULES.P4.params.cond1RowM, RULES.P4.params.cond2RowM, RULES.P4.params.cond3RowM]).toEqual([tiers[1].row_min_m, tiers[2].row_min_m, tiers[3].row_min_m]);
   });
 
-  it('carries the พ.5 and ย.10 use rows', () => {
-    const cellOf = (zone: 'P4' | 'P5', use: string, over: boolean) => {
-      const row = j(zone).rows.find((r: any) => r.use === use && (use === 'condo' || (over ? 'rooms_over' in r || 'area_over_m2' in r : 'rooms_max' in r || 'area_max_m2' in r)));
-      return row.cond === null ? 'allowed' : Number(row.cond);
-    };
+  it('carries the พ.5 and ย.10 use rows, band by band', () => {
+    // A rules.json row bounds its band by rooms_max / area_max_m2; the last band of a use has no upper bound.
+    const bandsOf = (key: 'P4' | 'P5', use: string) => j(key).rows.filter((r: any) => r.use === use)
+      .map((r: any) => ({ upTo: r.rooms_max ?? r.area_max_m2 ?? Infinity, cell: r.cond === null ? 'allowed' : Number(r.cond) }));
     for (const [zone, key] of [['ย.10', 'P4'], ['พ.5', 'P5']] as const) {
-      const mine = P4_TABLE[zone]!;
-      expect([mine.condo, mine['hotel-small'], mine['hotel-large'], mine['commercial-small'], mine['commercial-large'], mine['office-large']], zone).toEqual([
-        cellOf(key, 'condo', false), cellOf(key, 'hotel', false), cellOf(key, 'hotel', true), cellOf(key, 'commercial', false), cellOf(key, 'commercial', true), cellOf(key, 'office', true),
-      ]);
+      for (const use of ['condo', 'hotel', 'commercial', 'office'] as const) {
+        expect(P4_TABLE[zone]![use], `${zone} ${use}`).toEqual(bandsOf(key, use));
+      }
     }
   });
 });

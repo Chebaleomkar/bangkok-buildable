@@ -2,7 +2,7 @@
 // table from scratch. It shares the plot parser, the rule data and the types with the envelope
 // code, and nothing else (test/isolation.test.ts enforces this).
 import { parsePlot, type Plot, type PlotEdge } from '../plot';
-import { IS_RESIDENTIAL, P4_TABLE, RULES, ZONES, type P4Band } from '../rules';
+import { IS_RESIDENTIAL, p4Lookup, p4SizeBasis, RULES, ZONES } from '../rules';
 import { DEFAULT_ASSUMPTIONS, edgeName, inputError, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
 import {
   leftDistance,
@@ -558,16 +558,10 @@ export function check(input: CheckInput): CheckResult {
 
   // P4 permitted use.
   const p4 = RULES.P4.params;
-  const band: P4Band =
-    input.buildingType === 'condo' ? 'condo'
-    : input.buildingType === 'hotel' ? (input.hotelRooms !== undefined && input.hotelRooms <= p4.hotelRoomBand ? 'hotel-small' : 'hotel-large')
-    : input.buildingType === 'commercial' ? (gfaM2 <= p4.sizeBandM2 ? 'commercial-small' : 'commercial-large')
-    : gfaM2 > p4.sizeBandM2 ? 'office-large' : 'office-small';
-  const cell = P4_TABLE[input.zone]?.[band];
-  // The law sizes office and commercial by operating area. The checker has the floor area above ground only.
-  const sizeBasis = input.buildingType === 'office' || input.buildingType === 'commercial'
-    ? ` The size band (${gfaM2 > p4.sizeBandM2 ? 'over' : 'up to'} ${p4.sizeBandM2.toLocaleString('en-US')} m²) is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors.`
-    : '';
+  const found = p4Lookup(input.zone, input.buildingType, gfaM2, input.hotelRooms);
+  const cell = found?.cell;
+  const basis = found ? p4SizeBasis(input.buildingType, found) : '';
+  const sizeBasis = basis ? ` ${basis}.` : '';
   const station = input.nearStation ?? false;
   if (cell === undefined) {
     lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'INFO', note: `UNVERIFIED: no sourced use-table row for ${input.buildingType} of this size in ${zone.label} yet. Treated as allowed.${sizeBasis}` }));

@@ -168,9 +168,9 @@ describe('citations, statuses and the use table', () => {
     expect(line.note).toContain('The law says operating area');
   });
 
-  it('the same office in ย.10 (2013 plan) has no sourced row and stays unverified', () => {
+  it('the same office in ย.10 (2013 plan) is allowed from the sourced clause 17 row', () => {
     const p4 = ok(analyze({ ...RECT_40x60, plot: ring(rectangle(0, 0, 20, 30)), buildingType: 'office' })).eligibility.find((l) => l.ruleId === 'P4')!;
-    expect(p4).toMatchObject({ result: 'UNVERIFIED', unverifiedAllowed: true });
+    expect(p4).toMatchObject({ result: 'PASS', unverifiedAllowed: false });
   });
 });
 
