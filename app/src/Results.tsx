@@ -101,6 +101,7 @@ function Budget({ r }: { r: Analysed }) {
           ? `The floor-area cap binds: the envelope holds more than the plan allows${b.storeyReachingCap ? `, and the cap is reached at storey ${b.storeyReachingCap}` : ''}.`
           : 'The envelope binds: setbacks and the height plane leave less than the floor-area cap.'}
       </p>
+      <p className="aside">Floor area counts every roofed floor, parking included. FAR bonuses (P6) are not applied: they need certificates that do not exist at concept stage.</p>
       <dl className="ledger">
         <div><dt>Plot area</dt><dd>{m2(b.plotAreaM2)}</dd></div>
         <div><dt>P1, zone FAR {r.zone.far} × plot</dt><dd>{m2(b.farCapM2)}</dd></div>

@@ -199,6 +199,13 @@ function RoadNote({ mark }: { mark: RoadMark }) {
   const h = mark.hint
   if (!h) return mark.origin === 'typed' ? null : <p className="aside">No mapped road runs alongside this edge. Enter its width.</p>
   const road = `${h.name ?? 'An unnamed road'}, ${fmt(h.offsetM)} m from the edge`
+  if (mark.origin === 'sourced' && h.source) {
+    return (
+      <p className="aside">
+        Default for {h.name}: {fmt(h.source.rowM)} m right of way, <a href={h.source.url} target="_blank" rel="noreferrer">{h.source.citation}</a>. Edit it if your survey differs.
+      </p>
+    )
+  }
   if (mark.origin === 'estimate') {
     return <p className="aside">Estimate: {road}, has {h.lanes} lanes in OpenStreetMap. Replace it with the surveyed width if you have it.</p>
   }

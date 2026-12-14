@@ -2,10 +2,28 @@ import { toUtm, type Pt } from './geo'
 import type { Highway } from './sites'
 
 /** What OSM says about the road beside an edge. Never a compliance value: only a hint or a labelled estimate. */
-export type RoadHint = { name: string | null; lanes: number | null; oneway: boolean; offsetM: number; estimateM: number | null }
+export type RoadHint = {
+  name: string | null
+  lanes: number | null
+  oneway: boolean
+  offsetM: number
+  /** A prefill for the width: a sourced figure for a known road, else a lanes estimate on a two-way road. */
+  estimateM: number | null
+  source: SourcedRow | null
+}
+
+/** Road widths with a citation (RULES.md §4). Site data, not regulation; the user can always override. */
+type SourcedRow = { rowM: number; citation: string; url: string }
+const SOURCED_ROWS: { name: RegExp; row: SourcedRow }[] = [
+  {
+    name: /^(Sukhumvit Road|ถนนสุขุมวิท)$/i,
+    row: { rowM: 30, citation: "BMA Public Works director, quoted in Khaosod, 4 Aug 2021", url: 'https://www.khaosod.co.th/newspaper/newspaper-inside-pages/news_6545197' },
+  },
+]
+const sourcedRow = (road: Highway) => SOURCED_ROWS.find((k) => road.name && k.name.test(road.name))?.row ?? null
 
 /** A plot edge the user marked as facing a public road. `widthM` null means the user still has to enter it. */
-export type RoadMark = { widthM: number | null; origin: 'typed' | 'estimate' | 'empty'; hint: RoadHint | null }
+export type RoadMark = { widthM: number | null; origin: 'typed' | 'estimate' | 'sourced' | 'empty'; hint: RoadHint | null }
 
 export type PlotState = { ring: Pt[] | null; roads: ReadonlyMap<number, RoadMark> }
 
@@ -26,7 +44,8 @@ export function plotReducer(state: PlotState, action: PlotAction): PlotState {
       if (roads.has(action.edge)) roads.delete(action.edge)
       else {
         const estimateM = action.hint?.estimateM ?? null
-        roads.set(action.edge, { widthM: estimateM, origin: estimateM === null ? 'empty' : 'estimate', hint: action.hint })
+        const origin = estimateM === null ? 'empty' : action.hint?.source ? 'sourced' : 'estimate'
+        roads.set(action.edge, { widthM: estimateM, origin, hint: action.hint })
       }
       return { ...state, roads }
     }
@@ -84,9 +103,9 @@ const MAX_OFFSET_M = 40
 const MAX_ANGLE_DEG = 20
 
 /**
- * The nearest drivable OSM road running alongside edge a→b. Lanes give an estimate only on a
- * two-way road: a one-way carriageway is often half of a divided road, and its lanes say nothing
- * about the full right of way.
+ * The drivable OSM road running alongside edge a→b: a road with a sourced width if one is in range,
+ * else the nearest. Lanes give an estimate only on a two-way road: a one-way carriageway is often
+ * half of a divided road, and its lanes say nothing about the full right of way.
  */
 export function matchRoad(a: Pt, b: Pt, highways: Highway[]): RoadHint | null {
   const [ax, ay] = toUtm(a)
@@ -98,7 +117,9 @@ export function matchRoad(a: Pt, b: Pt, highways: Highway[]): RoadHint | null {
   const mx = (ax + bx) / 2
   const my = (ay + by) / 2
   let best: { road: Highway; offset: number } | null = null
+  let bestSourced: { road: Highway; offset: number } | null = null
   for (const road of highways) {
+    const sourced = sourcedRow(road) !== null
     const pts = utmPath(road)
     for (let i = 0; i + 1 < pts.length; i++) {
       const [px, py] = pts[i]
@@ -110,10 +131,15 @@ export function matchRoad(a: Pt, b: Pt, highways: Highway[]): RoadHint | null {
       if (Math.abs(ux * vx + uy * vy) < Math.cos((MAX_ANGLE_DEG * Math.PI) / 180)) continue
       const t = Math.max(0, Math.min(sl, (mx - px) * vx + (my - py) * vy))
       const offset = Math.hypot(px + vx * t - mx, py + vy * t - my)
-      if (offset <= MAX_OFFSET_M && (!best || offset < best.offset)) best = { road, offset }
+      if (offset > MAX_OFFSET_M) continue
+      if (!best || offset < best.offset) best = { road, offset }
+      if (sourced && (!bestSourced || offset < bestSourced.offset)) bestSourced = { road, offset }
     }
   }
-  if (!best) return null
-  const { name, lanes, oneway } = best.road
-  return { name, lanes, oneway, offsetM: best.offset, estimateM: lanes && !oneway ? lanes * LANE_WIDTH_M + VERGE_M : null }
+  const pick = bestSourced ?? best
+  if (!pick) return null
+  const { name, lanes, oneway } = pick.road
+  const source = sourcedRow(pick.road)
+  const estimateM = source ? source.rowM : lanes && !oneway ? lanes * LANE_WIDTH_M + VERGE_M : null
+  return { name, lanes, oneway, offsetM: pick.offset, estimateM, source }
 }
