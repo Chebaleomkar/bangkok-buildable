@@ -1,0 +1,54 @@
+// Drives the real Terra Draw polygon mode through a fake adapter at zoom-19 scale and checks that short
+// edges survive with the app's setting. Run from app/: npx tsx scripts/check-draw.mts
+import { TerraDraw, TerraDrawPolygonMode } from 'terra-draw'
+import { DRAW_POINTER_DISTANCE_PX } from '../src/drawConfig.ts'
+
+const M_PER_PX = (156543.03 * Math.cos((13.738 * Math.PI) / 180)) / 2 ** 19 // zoom 19
+const LNG0 = 100.56, LAT0 = 13.738
+const KX = 111320 * Math.cos((LAT0 * Math.PI) / 180), KY = 110574
+const project = (lng: number, lat: number) => ({ x: ((lng - LNG0) * KX) / M_PER_PX, y: (-(lat - LAT0) * KY) / M_PER_PX })
+const unproject = (x: number, y: number) => ({ lng: LNG0 + (x * M_PER_PX) / KX, lat: LAT0 - (y * M_PER_PX) / KY })
+
+function run(pointerDistance: number | undefined, metres: [number, number][], finish: 'first' | 'enter' | 'double') {
+  let cb: any
+  const adapter: any = {
+    project, unproject, setCursor() {}, getLngLatFromEvent() { return null }, setDoubleClickToZoom() {},
+    getMapEventElement() { return {} }, register(c: any) { cb = c; c.onReady?.() }, unregister() {}, render() {}, clear() {},
+    getCoordinatePrecision() { return 9 },
+  }
+  const draw = new TerraDraw({ adapter, modes: [new TerraDrawPolygonMode(pointerDistance === undefined ? {} : { pointerDistance })] })
+  draw.start(); draw.setMode('polygon')
+  let finished: any = null
+  draw.on('finish', (id: any) => { finished = draw.getSnapshot().find((f: any) => f.id === id) })
+  const ev = (m: [number, number]) => {
+    const x = m[0] / M_PER_PX, y = -m[1] / M_PER_PX
+    const { lng, lat } = unproject(x, y)
+    return { lng, lat, containerX: x, containerY: y, button: 'left', heldKeys: [], isContextMenu: false }
+  }
+  const pts = finish === 'first' ? [...metres, metres[0]] : finish === 'double' ? [...metres, metres[metres.length - 1]] : metres
+  for (const m of pts) { if (finished) break; cb.onMouseMove(ev(m)); cb.onClick(ev(m)) }
+  if (!finished && finish === 'enter') cb.onKeyUp({ key: 'Enter', heldKeys: [], preventDefault() {} })
+  if (!finished) return 'not finished'
+  const ring = finished.geometry.coordinates[0].slice(0, -1).map(([lng, lat]: number[]) => [((lng - LNG0) * KX), ((lat - LAT0) * KY)])
+  let a = 0
+  for (let i = 0; i < ring.length; i++) { const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length]; a += x1 * y2 - x2 * y1 }
+  return `${ring.length} corners, ${Math.abs(a / 2).toFixed(0)} m²`
+}
+
+const qa: [number, number][] = [[40, 0], [80, 0], [80, 3], [0, 3], [0, 0]]
+const shortEdge: [number, number][] = [[0, 0], [18.7, 0], [18.7, 4.3], [25, 4.3], [25, 30], [0, 30]]
+const cases: [string, string][] = [
+  ['QA repro, close on first corner', run(DRAW_POINTER_DISTANCE_PX, qa, 'first')],
+  ['QA repro, Enter to finish', run(DRAW_POINTER_DISTANCE_PX, qa, 'enter')],
+  ['QA repro, double-click last', run(DRAW_POINTER_DISTANCE_PX, qa, 'double')],
+  ['4.3 m edge, close on first corner', run(DRAW_POINTER_DISTANCE_PX, shortEdge, 'first')],
+]
+const expect = ['5 corners, 240 m²', '5 corners, 240 m²', '5 corners, 240 m²', '6 corners, 723 m²']
+let failed = 0
+cases.forEach(([name, got], i) => {
+  const ok = got === expect[i]
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${got}${ok ? '' : ` (expected ${expect[i]})`}`)
+})
+console.log(`Terra Draw default 40 px on the QA repro: ${run(undefined, qa, 'first')} (the bug)`)
+process.exit(failed ? 1 : 0)

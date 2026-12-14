@@ -12,6 +12,7 @@ import { Inputs } from './Inputs'
 import { Results } from './Results'
 import { DesignsPane } from './DesignsPane'
 import { nearestStation } from './stations'
+import { useGlossary } from './glossaryContext'
 import { toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 
@@ -30,10 +31,20 @@ const DEMO = (() => {
   return openRing(f.geometry.coordinates[0])
 })()
 
+function GlossaryButton() {
+  const open = useGlossary()
+  return (
+    <button type="button" className="glossary-open" onClick={() => open(null)} aria-label="What do these terms mean?" title="What do these terms mean?">
+      ?
+    </button>
+  )
+}
+
 export default function App() {
   const [plot, dispatch] = useReducer(plotReducer, EMPTY_PLOT)
   const [mode, setMode] = useState<DrawMode>('idle')
   const [mapReady, setMapReady] = useState(false)
+  const [drawCorners, setDrawCorners] = useState<number | null>(null)
   const [isDemo, setIsDemo] = useState(false)
   const [crossing, setCrossing] = useState<Pt | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
@@ -209,12 +220,16 @@ export default function App() {
     <div className={`app tab-${tab}`}>
       <aside className="panel">
         <header className="masthead">
-          <h1>Bangkok Buildable</h1>
+          <div className="masthead-row">
+            <h1>Bangkok Buildable</h1>
+            <GlossaryButton />
+          </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
         <Inputs
           mode={mode}
           mapReady={mapReady}
+          drawCorners={drawCorners}
           metrics={metrics}
           ring={ring}
           roads={plot.roads}
@@ -297,6 +312,7 @@ export default function App() {
         onReject={onReject}
         onEdgeClick={toggleRoad}
         onReady={() => setMapReady(true)}
+        onDrawCorners={setDrawCorners}
         handleRef={handle}
       />
     </div>

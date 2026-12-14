@@ -8,11 +8,13 @@ import { toUtm, type Pt } from './geo'
 import { edgeName } from './theme'
 import { fmt } from './format'
 import { NumberField } from './NumberField'
+import { Term } from './Glossary'
 import { STATIONS_DATE, stationLabel, type StationMatch } from './stations'
 
 type Props = {
   mode: DrawMode
   mapReady: boolean
+  drawCorners: number | null
   metrics: { area: number; perimeter: number; corners: number } | null
   ring: Pt[] | null
   roads: ReadonlyMap<number, RoadMark>
@@ -49,7 +51,7 @@ const TYPES: { id: BuildingType; label: string }[] = [
 
 const PLOT_HINT: Record<DrawMode, string> = {
   idle: 'Draw the plot on the map, or load the demo plot near Asok.',
-  drawing: 'Click each corner. Close the outline on the first corner, or double-click the last one.',
+  drawing: 'Click each corner. Close the outline on the first corner, double-click the last one, or press Enter.',
   roads: 'Click the edges that face a public road. Click again to unmark.',
   editing: 'Drag a corner to reshape. Drag a midpoint to add a corner; right-click a corner to delete it.',
 }
@@ -80,7 +82,10 @@ export function Inputs(p: Props) {
           )}
           {(hasPlot || p.mode === 'drawing') && <button className="quiet" onClick={p.onClear}>Clear</button>}
         </div>
-        <p className="hint">{PLOT_HINT[p.mode]}</p>
+        <p className="hint">
+          {PLOT_HINT[p.mode]}
+          {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
+        </p>
         {p.crossing && <p className="alert">Edges may not cross. That move was rejected; the crossing is marked on the map.</p>}
         {p.isDemo && hasPlot && (
           <p className="aside">
@@ -117,7 +122,7 @@ export function Inputs(p: Props) {
                     {road && (
                       <div className="road">
                         <label className="road-width">
-                          <span>Road width (right of way)</span>
+                          <span>Road width (<Term term="right of way">right of way</Term>)</span>
                           <NumberField
                             value={road.widthM}
                             min={1}
@@ -197,7 +202,7 @@ function StationToggle({ near, station, overridden, onChange }: { near: boolean 
     <div className="station">
       <label className="edge-pick">
         <input type="checkbox" checked={near === true} onChange={(e) => onChange(e.currentTarget.checked)} />
-        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform</span>
+        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform, measured from the platform boundary (plan gazette ข้อ ๓๗)</span>
       </label>
       <p className={near === null ? 'prompt' : 'aside'}>
         {near === null

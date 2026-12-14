@@ -17,6 +17,7 @@ import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { stationLabel, type StationMatch } from './stations'
+import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
 import { ACCENT_RGB, ESTIMATED_RGB, GREY_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
@@ -54,6 +55,8 @@ type Props = {
   onReject: (candidate: Pt[] | null) => void
   onEdgeClick: (edge: number) => void
   onReady: () => void
+  /** Corners placed so far while drawing, or null when not drawing. */
+  onDrawCorners: (count: number | null) => void
   handleRef: React.MutableRefObject<MapHandle | null>
 }
 
@@ -169,6 +172,7 @@ export function MapView(props: Props) {
         adapter,
         modes: [
           new TerraDrawPolygonMode({
+            pointerDistance: DRAW_POINTER_DISTANCE_PX,
             validation: guard,
             styles: {
               fillColor: INK,
@@ -214,15 +218,26 @@ export function MapView(props: Props) {
       draw.on('finish', (id, ctx) => {
         if (ctx.mode !== 'polygon' || ctx.action !== 'draw') return
         plotId = id
+        cb.current.onDrawCorners(null)
         emit()
         enter('roads')
       })
       draw.on('change', (ids) => {
         if (plotId !== null && ids.includes(plotId)) emit()
+        else if (plotId === null && draw!.getMode() === 'polygon') {
+          const drawing = draw!.getSnapshot().find((f) => f.properties.mode === 'polygon' && f.properties.currentlyDrawing)
+          if (drawing?.geometry.type === 'Polygon') {
+            // The ring in progress is the placed corners, then the cursor, then the closing point.
+            const ring = (drawing.geometry.coordinates[0] as Pt[]).slice(0, -1)
+            const distinct = ring.filter((p, i) => i === 0 || p[0] !== ring[i - 1][0] || p[1] !== ring[i - 1][1])
+            cb.current.onDrawCorners(Math.max(1, distinct.length - 1))
+          }
+        }
       })
 
       const reset = () => {
         draw!.clear()
+        cb.current.onDrawCorners(null)
         plotId = null
         cb.current.onPlot(null)
         cb.current.onReject(null)

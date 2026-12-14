@@ -53,6 +53,9 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
             {designs.map((d) => {
               const selected = d.id === selectedId
               const failing = d.testedCount - d.passCount
+              // Parts the checker did not measure (an INFO or NOT_CHECKED line with no measured value): a pass never
+              // covers them. INFO lines with a value, such as the high-rise threshold, are classifications, not gaps.
+              const unmeasured = d.lines.filter((l) => l.result !== 'PASS' && l.result !== 'FAIL' && l.result !== 'N/A' && l.measured === null)
               const cls = ['dui-option', selected ? 'is-selected' : '', d.fits ? '' : 'is-poor-fit'].filter(Boolean).join(' ')
               return (
                 <th key={d.id} scope="col" className={cls}>
@@ -60,8 +63,13 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                     <Elevation design={d} scale={scale} />
                     <span className="dui-option-name">{d.name}</span>
                     <span className={d.pass ? 'dui-passcount' : 'dui-passcount has-fail'}>
-                      {d.pass ? (d.fits ? 'Passes every check' : 'Passes its checks') : `Fails ${failing} of ${d.testedCount} checks`}
+                      {d.pass ? (d.fits ? 'Passes every measured check' : 'Passes its measured checks') : `Fails ${failing} of ${d.testedCount} measured checks`}
                     </span>
+                    {unmeasured.length > 0 && (
+                      <span className="dui-unmeasured" title={unmeasured.map((l) => `${l.label} (${l.ruleId})`).join('\n')}>
+                        Not measured: {unmeasured.map((l) => l.label).join('; ')}
+                      </span>
+                    )}
                     {!d.fits && (
                       <span className="dui-poorfit">
                         Doesn't fit this plot well{d.notes[0] ? `: ${d.notes[0]}` : ''}
@@ -78,7 +86,8 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
             <tr key={r.label}>
               <th scope="row">{r.label}</th>
               {designs.map((d) => (
-                <td key={d.id} className={d.id === selectedId ? 'is-selected' : undefined}>{r.cell(d)}</td>
+                // A design with no volumes has nothing to measure: a dash, not zeros.
+                <td key={d.id} className={d.id === selectedId ? 'is-selected' : undefined}>{d.volumes.length === 0 ? <span className="dui-pending">—</span> : r.cell(d)}</td>
               ))}
             </tr>
           ))}

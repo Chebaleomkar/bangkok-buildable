@@ -4,6 +4,8 @@ import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
 import { fmt } from './format'
+import { STATUS_WORDS } from './wording'
+import { Term } from './Glossary'
 
 type Analysed = Exclude<EngineResult, { status: 'invalid' }>
 
@@ -30,6 +32,13 @@ const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unch
 const m2 = (n: number) => `${fmt(n)} m²`
 
 export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
+  if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') {
+    return (
+      <div className="results">
+        <FirstRun gate={gate} />
+      </div>
+    )
+  }
   if (gate !== 'ready') {
     return (
       <div className="results">
@@ -70,6 +79,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
           ))}
         </section>
       )}
+      {result.status === 'ok' && <Headline r={result} costs={costs} />}
       <Outcome r={result} onToggleRule={onToggleRule} />
       <Budget r={result} />
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
@@ -79,6 +89,104 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
   )
 })
 
+const STEPS = [
+  { title: 'Plot', todo: 'Draw it on the map, or load the demo plot near Asok.', done: 'Plot drawn.' },
+  { title: 'Road', todo: 'Mark the edges that face a public road and enter each road’s width.', done: 'Road edges and widths set.' },
+  { title: 'Building type', todo: 'Condominium, hotel or office. Condominium is selected; change it any time.', done: '' },
+] as const
+
+/** Shown until the three inputs are complete: each step ticks off as it is done, then the results replace it. */
+function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
+  const doneCount = gate === 'no-plot' ? 0 : 1
+  return (
+    <section className="first-run">
+      <h2>Three inputs, then the answer</h2>
+      <ol>
+        {STEPS.map((s, i) => {
+          const done = i < doneCount
+          const current = i === doneCount
+          return (
+            <li key={s.title} className={done ? 'is-done' : current ? 'is-current' : undefined}>
+              <strong>{s.title}.</strong> {done ? s.done : s.todo}
+              {current && gate === 'no-width' && <span className="first-run-now"> Enter the width of every marked road, within the range shown.</span>}
+            </li>
+          )
+        })}
+      </ol>
+      <p className="aside">You then get how much floor area the plan allows, how much fits under the setbacks and height plane, and concept designs checked rule by rule.</p>
+    </section>
+  )
+}
+
+/**
+ * The engine's access cap, when the roads forbid a high-rise (coming from the engine as `analyze().regime`).
+ * Typed optional here so the headline is ready before the field lands; the fields read are the ones announced.
+ */
+type AccessCap = {
+  kind: 'low-rise-only'
+  reason: string
+  note: string
+  highRiseIfAccess?: { roadWidthM?: number; achievableGfaM2?: number; envelopeHeightM?: number }
+}
+const accessCap = (r: Analysed): AccessCap | null => {
+  const regime = (r as { regime?: Partial<AccessCap> }).regime
+  return regime?.kind === 'low-rise-only' ? (regime as AccessCap) : null
+}
+
+/** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
+function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
+  const b = r.budgets
+  const cap = accessCap(r)
+  const alt = cap?.highRiseIfAccess
+  const capBinds = b.envelopeAreaM2 > b.maxGfaM2
+  // Envelope-limited: the shaping rule whose removal gains the most floor area (an unbounded gain ranks first).
+  const shaper = capBinds
+    ? null
+    : Object.values(costs?.byRule ?? {})
+        .filter((c) => c.floorAreaDeltaM2 > 0)
+        .sort((x, y) => Number(y.unbounded) - Number(x.unbounded) || y.floorAreaDeltaM2 - x.floorAreaDeltaM2)[0]
+  const limitIds = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
+  return (
+    <section className="headline" aria-live="polite">
+      {cap && (
+        <div className="headline-cap" role="note">
+          <p><strong>Low-rise only:</strong> {cap.note || cap.reason}</p>
+          {alt && alt.roadWidthM !== undefined && (alt.achievableGfaM2 !== undefined || alt.envelopeHeightM !== undefined) && (
+            <p className="aside">
+              With a {fmt(alt.roadWidthM, 1)} m road:
+              {alt.achievableGfaM2 !== undefined && ` ${m2(alt.achievableGfaM2)} of floor area`}
+              {alt.achievableGfaM2 !== undefined && alt.envelopeHeightM !== undefined && ','}
+              {alt.envelopeHeightM !== undefined && ` up to ${fmt(alt.envelopeHeightM, 1)} m high`}.
+            </p>
+          )}
+        </div>
+      )}
+      <dl className="headline-figures">
+        <div><dt>Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
+        <div><dt>Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>
+        <div className="headline-limit">
+          <dt>Limited by</dt>
+          <dd>
+            {limitIds.length > 0
+              ? limitIds.map((id) => (
+                  <span key={id} className="limit-rule">
+                    <span className="rid">{id}</span> {RULES[id].label}
+                  </span>
+                ))
+              : capBinds
+                ? 'the plan’s floor-area cap'
+                : costs ? 'the setbacks and height plane' : 'measuring…'}
+          </dd>
+        </div>
+      </dl>
+      <p className="aside">
+        Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
+        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
+      </p>
+    </section>
+  )
+}
+
 function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): void }) {
   return (
     <section className="outcome">
@@ -87,7 +195,7 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
           <p className="alert">{r.message}</p>
           {r.emptiedBy.length > 0 && (
             <div className="actions">
-              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)}>Switch off {id}</button>)}
+              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)} title={id}>Switch off: {RULES[id].label}</button>)}
             </div>
           )}
         </>
@@ -116,7 +224,7 @@ function Budget({ r }: { r: Analysed }) {
     <section>
       <h2>Floor area</h2>
       <div className="bars">
-        <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />
+        <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label.toLowerCase()})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
       <p className="verdict">
@@ -132,7 +240,7 @@ function Budget({ r }: { r: Analysed }) {
         <div><dt>M33-5, FAR {RULES['M33-5'].params.maxFar} × plot</dt><dd>{m2(b.m33_5CapM2)}</dd></div>
       </dl>
 
-      <h3>Open space required</h3>
+      <h3>Open space required (<Term term="osr">open space ratio, OSR</Term>, and the other open-space rules)</h3>
       <dl className="ledger">
         {os.byRule.map((row) => (
           <div key={row.ruleId} className={os.bindingRuleIds.includes(row.ruleId) ? 'binding' : undefined}>
@@ -214,16 +322,15 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
   return (
     <li className={`rule${on ? '' : ' off'}`}>
       <div className="rule-head">
-        <span className="rid">{rule.id}</span>
-        <span className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{rule.status}</span>
+        <span className="rule-label">{rule.label}</span>
         {toggle && (
-          <label className="switch" title={on ? `Switch ${rule.id} off` : `Switch ${rule.id} on`}>
-            <input type="checkbox" checked={on} onChange={() => onToggle(rule.id)} aria-label={`${rule.id} on`} />
+          <label className="switch" title={on ? `Switch off: ${rule.label}` : `Switch on: ${rule.label}`}>
+            <input type="checkbox" checked={on} onChange={() => onToggle(rule.id)} aria-label={`${rule.label} (${rule.id}) on`} />
             <span />
           </label>
         )}
       </div>
-      <p className="rule-label">{rule.label}</p>
+      <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{STATUS_WORDS[rule.status]}</p>
       {rule.sameAs && <p className="aside">Same numbers as {rule.sameAs}, applied once there.</p>}
       {value && <p className="rule-value">{value}</p>}
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
@@ -231,6 +338,7 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
       {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
       <p className="source">
         <a href={rule.source.url} target="_blank" rel="noreferrer" title={rule.source.thai ?? undefined}>{rule.source.document}, {rule.source.clause}</a>
+        <span className="rid-small">{rule.id}</span>
       </p>
     </li>
   )

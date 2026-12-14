@@ -131,3 +131,5 @@
 .dui-design-notes ul { margin: 0; padding-left: 16px; }
 .dui-design-notes.is-poor-fit { border-left: 3px solid var(--dui-muted); padding-left: 10px; }
 .dui-poorfit-head { margin: 0 0 4px; font-weight: 600; color: var(--dui-ink); }
+
+.dui-unmeasured { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); white-space: normal; max-width: 22ch; }
