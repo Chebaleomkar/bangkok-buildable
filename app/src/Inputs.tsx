@@ -1,0 +1,209 @@
+import { DEFAULT_ASSUMPTIONS, type Assumptions, type BuildingType } from '@engine'
+import type { DrawMode } from './MapView'
+import type { RoadMark } from './plotModel'
+import type { SiteStatus } from './sites'
+import type { ZoneReading } from './zone'
+import type { FloorHeights, Gate } from './App'
+import { toUtm, type Pt } from './geo'
+import { edgeName } from './theme'
+import { fmt } from './format'
+
+type Props = {
+  mode: DrawMode
+  metrics: { area: number; perimeter: number; corners: number } | null
+  ring: Pt[] | null
+  roads: ReadonlyMap<number, RoadMark>
+  isDemo: boolean
+  crossing: boolean
+  gate: Gate
+  buildingType: BuildingType
+  zone: ZoneReading
+  heights: FloorHeights | null
+  defaults: Assumptions | null
+  hiddenCount: number
+  siteStatus: SiteStatus
+  buildingCount: number
+  onDraw(): void
+  onDemo(): void
+  onClear(): void
+  onMode(mode: 'roads' | 'editing'): void
+  onToggleRoad(edge: number): void
+  onWidth(edge: number, widthM: number | null): void
+  onBuildingType(t: BuildingType): void
+  onHeights(h: FloorHeights): void
+}
+
+const TYPES: { id: BuildingType; label: string }[] = [
+  { id: 'condo', label: 'Condominium' },
+  { id: 'hotel', label: 'Hotel' },
+  { id: 'office', label: 'Office' },
+]
+
+const PLOT_HINT: Record<DrawMode, string> = {
+  idle: 'Draw the plot on the map, or load the demo plot near Asok.',
+  drawing: 'Click each corner. Close the outline on the first corner, or double-click the last one.',
+  roads: 'Click the edges that face a public road. Click again to unmark.',
+  editing: 'Drag a corner to reshape. Drag a midpoint to add a corner; right-click a corner to delete it.',
+}
+
+
+function edgeLength(ring: Pt[], i: number) {
+  const [ax, ay] = toUtm(ring[i])
+  const [bx, by] = toUtm(ring[(i + 1) % ring.length])
+  return Math.hypot(bx - ax, by - ay)
+}
+
+export function Inputs(p: Props) {
+  const base = p.defaults ?? DEFAULT_ASSUMPTIONS
+  const heights = p.heights ?? { groundFloorHeightM: base.groundFloorHeightM, typicalFloorHeightM: base.typicalFloorHeightM }
+  const hasPlot = p.ring !== null
+
+  return (
+    <div className="inputs">
+      <section className="step">
+        <h2><span className="step-no">1</span>Plot</h2>
+        <div className="actions">
+          <button className="primary" onClick={p.onDraw}>{hasPlot || p.mode === 'drawing' ? 'Redraw' : 'Draw plot'}</button>
+          <button onClick={p.onDemo}>Load demo plot</button>
+          {hasPlot && (
+            <button onClick={() => p.onMode(p.mode === 'editing' ? 'roads' : 'editing')}>
+              {p.mode === 'editing' ? 'Done reshaping' : 'Reshape'}
+            </button>
+          )}
+          {(hasPlot || p.mode === 'drawing') && <button className="quiet" onClick={p.onClear}>Clear</button>}
+        </div>
+        <p className="hint">{PLOT_HINT[p.mode]}</p>
+        {p.crossing && <p className="alert">Edges may not cross. That move was rejected; the crossing is marked on the map.</p>}
+        {p.isDemo && hasPlot && <p className="aside">Illustrative plot (OSM footprint), not a surveyed lot.</p>}
+        <dl className="figures">
+          <div><dt>Area</dt><dd className="lead">{p.metrics ? fmt(p.metrics.area, 1) : '–'}<small> m²</small></dd></div>
+          <div><dt>Perimeter</dt><dd>{p.metrics ? fmt(p.metrics.perimeter, 1) : '–'}<small> m</small></dd></div>
+          <div><dt>Corners</dt><dd>{p.metrics ? p.metrics.corners : '–'}</dd></div>
+        </dl>
+      </section>
+
+      <section className="step">
+        <h2><span className="step-no">2</span>Road edges</h2>
+        {!p.ring ? (
+          <p className="hint">Draw a plot first.</p>
+        ) : (
+          <>
+            {p.gate === 'no-road' && (
+              <p className="prompt">Which edges face a public road? Click them on the map or tick them below. Nothing is computed until one is marked; the tool never guesses a road.</p>
+            )}
+            {p.gate === 'no-width' && <p className="prompt">Enter the right-of-way width of each marked road.</p>}
+            <ul className="edges">
+              {p.ring.map((_, i) => {
+                const road = p.roads.get(i)
+                return (
+                  <li key={i} className={road ? 'is-road' : undefined}>
+                    <label className="edge-pick">
+                      <input type="checkbox" checked={Boolean(road)} onChange={() => p.onToggleRoad(i)} />
+                      <span className="edge-name">{edgeName(i)}</span>
+                      <span className="edge-len">{fmt(edgeLength(p.ring!, i), 1)} m</span>
+                    </label>
+                    {road && (
+                      <div className="road">
+                        <label className="road-width">
+                          <span>Road width (right of way)</span>
+                          <span className="field">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min={1}
+                              step={0.5}
+                              placeholder="enter"
+                              aria-label={`Road width for edge ${edgeName(i)} in metres`}
+                              value={road.widthM ?? ''}
+                              onChange={(e) => {
+                                const v = e.currentTarget.valueAsNumber
+                                p.onWidth(i, Number.isFinite(v) && v > 0 ? v : null)
+                              }}
+                            />
+                            <small>m</small>
+                          </span>
+                        </label>
+                        <RoadNote mark={road} />
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="step">
+        <h2><span className="step-no">3</span>Building type</h2>
+        <div className="segmented" role="radiogroup" aria-label="Building type">
+          {TYPES.map((t) => (
+            <button key={t.id} role="radio" aria-checked={p.buildingType === t.id} className={p.buildingType === t.id ? 'on' : undefined} onClick={() => p.onBuildingType(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2>Zone</h2>
+        <p className="zone-label">
+          {p.zone.sourceUrl ? <a href={p.zone.sourceUrl} target="_blank" rel="noreferrer">{p.zone.label}</a> : p.zone.label}
+        </p>
+        {p.zone.blocked && <p className="banner">{p.zone.blocked}</p>}
+        {p.zone.warning && <p className="alert">{p.zone.warning}</p>}
+      </section>
+
+      <section>
+        <h2>Assumptions</h2>
+        <p className="aside">Modelling choices, not regulation values. Edit the floor heights to test a different section.</p>
+        <div className="assumptions">
+          <label>
+            <span>Ground floor, floor to floor</span>
+            <span className="field">
+              <input type="number" min={2.5} max={8} step={0.1} value={heights.groundFloorHeightM} onChange={(e) => {
+                const v = e.currentTarget.valueAsNumber
+                if (v >= 2.5 && v <= 8) p.onHeights({ ...heights, groundFloorHeightM: v })
+              }} />
+              <small>m</small>
+            </span>
+          </label>
+          <label>
+            <span>Typical floor, floor to floor</span>
+            <span className="field">
+              <input type="number" min={2.5} max={6} step={0.1} value={heights.typicalFloorHeightM} onChange={(e) => {
+                const v = e.currentTarget.valueAsNumber
+                if (v >= 2.5 && v <= 6) p.onHeights({ ...heights, typicalFloorHeightM: v })
+              }} />
+              <small>m</small>
+            </span>
+          </label>
+        </div>
+        {p.defaults && (
+          <p className="aside">
+            A floor counts as usable when it holds {fmt(p.defaults.minUsableAreaM2)} m² and a {fmt(p.defaults.minUsableWidthM)} m wide strip. The envelope stops at {p.defaults.maxStoreys} storeys if no rule ends it first.
+          </p>
+        )}
+        <p className="aside">
+          Context: {fmt(p.buildingCount)} OpenStreetMap buildings
+          {p.siteStatus.state === 'loading' ? ', loading more…' : p.siteStatus.state === 'error' ? `; live update failed (${p.siteStatus.message})` : ''}.
+          {p.hiddenCount > 0 && ` Existing buildings on the plot are hidden (${p.hiddenCount}).`}
+        </p>
+      </section>
+    </div>
+  )
+}
+
+function RoadNote({ mark }: { mark: RoadMark }) {
+  const h = mark.hint
+  if (!h) return mark.origin === 'typed' ? null : <p className="aside">No mapped road runs alongside this edge. Enter its width.</p>
+  const road = `${h.name ?? 'An unnamed road'}, ${fmt(h.offsetM)} m from the edge`
+  if (mark.origin === 'estimate') {
+    return <p className="aside">Estimate: {road}, has {h.lanes} lanes in OpenStreetMap. Replace it with the surveyed width if you have it.</p>
+  }
+  if (mark.origin === 'typed') return <p className="aside">Nearest mapped road alongside: {road}.</p>
+  if (h.lanes && h.oneway) {
+    return <p className="aside">Nearest mapped road alongside: {road}. It is a one-way carriageway of {h.lanes} lanes, often half of a divided road, so its full width is not mapped. Enter it.</p>
+  }
+  return <p className="aside">Nearest mapped road alongside: {road}, with no lane count. Enter its width.</p>
+}

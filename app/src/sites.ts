@@ -7,10 +7,10 @@ export const FETCH_MARGIN_M = 300
 export type HeightSource = 'height' | 'levels' | 'default'
 export type Building = { id: number; ring: Pt[]; height: number; source: HeightSource }
 /** A drivable OSM road centreline, kept for the road-width estimate. */
-export type Highway = { id: number; path: Pt[]; name: string | null; lanes: number | null }
+export type Highway = { id: number; path: Pt[]; name: string | null; lanes: number | null; oneway: boolean }
 export type Site = { buildings: Building[]; highways: Highway[] }
 
-const DRIVABLE = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$/
+const DRIVABLE = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$/
 
 type Tags = Record<string, string>
 type OsmWay = { id: number; tags?: Tags; geometry?: { lon: number; lat: number }[]; nodes?: number[] }
@@ -31,7 +31,7 @@ const toBuilding = (id: number, ring: Pt[], tags: Tags): Building | null =>
 function toHighway(id: number, path: Pt[], tags: Tags): Highway | null {
   if (!DRIVABLE.test(tags.highway ?? '') || path.length < 2) return null
   const lanes = parseInt(tags.lanes, 10)
-  return { id, path, name: tags.name ?? tags['name:en'] ?? null, lanes: lanes > 0 ? lanes : null }
+  return { id, path, name: tags['name:en'] ?? tags.name ?? null, lanes: lanes > 0 ? lanes : null, oneway: tags.oneway === 'yes' }
 }
 
 function collect(id: number, path: Pt[], tags: Tags | undefined, out: Site) {
@@ -100,17 +100,64 @@ async function fetchSite(b: Bbox): Promise<Site> {
   }
 }
 
-/** Accumulating site cache. Refetches only when the plot reaches outside the last fetched area. */
+type Feature = { geometry: { type: string; coordinates: Pt[] | Pt[][] }; properties: Tags & { osm_id: number } }
+
+/** OSM extract baked into the build (research/site, about 700 m round the demo plot). */
+async function bakedSite(): Promise<{ site: Site; extent: Bbox }> {
+  const load = async (name: string) => ((await getGeoJson(`/site/${name}.geojson`)) as { features: Feature[] }).features
+  const [buildings, roads] = await Promise.all([load('buildings'), load('roads')])
+  const site: Site = { buildings: [], highways: [] }
+  const extent: Bbox = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity }
+  for (const f of buildings) {
+    if (f.geometry.type !== 'Polygon') continue
+    const ring = (f.geometry.coordinates as Pt[][])[0]
+    for (const [x, y] of ring) {
+      extent.west = Math.min(extent.west, x)
+      extent.east = Math.max(extent.east, x)
+      extent.south = Math.min(extent.south, y)
+      extent.north = Math.max(extent.north, y)
+    }
+    collect(f.properties.osm_id, ring, f.properties, site)
+  }
+  for (const f of roads) {
+    if (f.geometry.type === 'LineString') collect(f.properties.osm_id, f.geometry.coordinates as Pt[], f.properties, site)
+  }
+  return { site, extent }
+}
+
+async function getGeoJson(url: string): Promise<unknown> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
+  return res.json()
+}
+
+/**
+ * Site cache: seeded from the baked extract, topped up from live OSM only when the plot
+ * reaches outside the area already covered.
+ */
 export function createSiteLoader(onChange: (site: Site) => void, onStatus: (s: SiteStatus) => void) {
   const store = new Map<number, Building>()
   const roads = new Map<number, Highway>()
-  let covered: Bbox | null = null
+  const covered: Bbox[] = []
+  let lastRing: Pt[] | null = null
+  const baked = bakedSite()
+    .then(({ site, extent }) => {
+      for (const b of site.buildings) store.set(b.id, b)
+      for (const h of site.highways) roads.set(h.id, h)
+      covered.push(extent)
+      onChange({ buildings: [...store.values()], highways: [...roads.values()] })
+      onStatus({ state: 'ready', source: 'baked' })
+    })
+    .catch(() => undefined)
   let timer: ReturnType<typeof setTimeout> | undefined
   let generation = 0
 
-  const load = (ring: Pt[]) => {
+  const load = async (ring: Pt[]) => {
+    lastRing = ring
+    await baked
+    if (lastRing !== ring) return
     const need = bboxOf(ring, FETCH_MARGIN_M / 3)
-    if (covered && bboxContains(covered, need)) return
+    if (covered.some((box) => bboxContains(box, need))) return
     clearTimeout(timer)
     timer = setTimeout(async () => {
       const gen = ++generation
@@ -121,9 +168,9 @@ export function createSiteLoader(onChange: (site: Site) => void, onStatus: (s: S
         if (gen !== generation) return
         for (const b of found.buildings) store.set(b.id, b)
         for (const h of found.highways) roads.set(h.id, h)
-        covered = target
+        covered.push(target)
         onChange({ buildings: [...store.values()], highways: [...roads.values()] })
-        onStatus({ state: 'ready' })
+        onStatus({ state: 'ready', source: 'live' })
       } catch (e) {
         if (gen !== generation) return
         onStatus({ state: 'error', message: e instanceof AggregateError ? 'all building sources failed' : String(e) })
@@ -134,4 +181,8 @@ export function createSiteLoader(onChange: (site: Site) => void, onStatus: (s: S
   return { load, dispose: () => clearTimeout(timer) }
 }
 
-export type SiteStatus = { state: 'idle' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string }
+export type SiteStatus =
+  | { state: 'idle' }
+  | { state: 'loading' }
+  | { state: 'ready'; source: 'baked' | 'live' }
+  | { state: 'error'; message: string }

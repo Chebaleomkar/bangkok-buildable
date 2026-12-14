@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { PolygonLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import type { PickingInfo } from '@deck.gl/core'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -11,55 +12,86 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import { fromUtm, openRing, type Pt } from './geo'
-import type { Slab } from './engineBridge'
+import { openRing, type Pt } from './geo'
+import type { SolidSlab } from './engineBridge'
 import type { Building } from './sites'
-import { ACCENT, ACCENT_RGB, ESTIMATED_RGB, TAGGED_RGB } from './theme'
+import type { RoadMark } from './plotModel'
+import { ACCENT_RGB, ESTIMATED_RGB, GREY_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
 
-export const ASOK: Pt = [100.5604, 13.7378]
+const ASOK: Pt = [100.5604, 13.7378]
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 
-export type DrawMode = 'idle' | 'drawing' | 'editing'
+export type DrawMode = 'idle' | 'drawing' | 'roads' | 'editing'
 
-export type MapHandle = { startDrawing(): void; clear(): void }
+export type MapHandle = {
+  startDrawing(): void
+  clear(): void
+  loadPlot(ring: Pt[]): void
+  setMode(mode: 'roads' | 'editing'): void
+}
 
 type Props = {
+  mode: DrawMode
+  plot: Pt[] | null
+  roads: ReadonlyMap<number, RoadMark>
   buildings: Building[]
-  slabs: Slab[]
+  solids: SolidSlab[]
+  greyed: boolean
+  crossing: Pt | null
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
-  onReject: (reason: string | null) => void
+  onReject: (candidate: Pt[] | null) => void
+  onEdgeClick: (edge: number) => void
   handleRef: React.MutableRefObject<MapHandle | null>
 }
+
+type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean }
 
 const polygonOf = (f: GeoJSONStoreFeatures): Pt[] | null =>
   f.geometry.type === 'Polygon' ? openRing(f.geometry.coordinates[0] as Pt[]) : null
 
-export function MapView({ buildings, slabs, onPlot, onMode, onReject, handleRef }: Props) {
+/** Terra Draw rejects coordinates finer than its default precision of 9 decimals. */
+const roundCoord = (v: number) => Math.round(v * 1e9) / 1e9
+
+const fmtM = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
+
+function tooltip({ object, layer }: PickingInfo) {
+  if (!object || layer?.id !== 'envelope') return null
+  const s = object as SolidSlab
+  return {
+    html: `<strong>Storey ${s.storey}</strong><br>${fmtM(s.baseZ)}–${fmtM(s.topZ)} m above ground<br>${s.areaM2.toLocaleString('en-US', { maximumFractionDigits: 0 })} m² floor plate${s.withinCap ? '' : '<br><em>beyond the floor-area cap</em>'}`,
+    className: 'slab-tip',
+    style: {},
+  }
+}
+
+export function MapView(props: Props) {
+  const { mode, plot, roads, buildings, solids, greyed, crossing, handleRef } = props
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
-  const mapRef = useRef<maplibregl.Map | null>(null)
   const [beforeId, setBeforeId] = useState<string>()
-  const cb = useRef({ onPlot, onMode, onReject })
-  cb.current = { onPlot, onMode, onReject }
+  const cb = useRef(props)
+  useLayoutEffect(() => {
+    cb.current = props
+  })
 
   useEffect(() => {
     const map = new maplibregl.Map({
       container: container.current!,
       style: STYLE_URL,
       center: ASOK,
-      zoom: 16.6,
+      zoom: 17,
       pitch: 55,
+      bearing: -20,
       maxPitch: 80,
       attributionControl: { compact: true },
     })
-    mapRef.current = map
     Object.assign(window, { __gm: { map } })
     map.on('error', (e) => console.error('map error', e.error?.message ?? e))
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
 
-    const deck = new MapboxOverlay({ interleaved: true, layers: [] })
+    const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
     overlay.current = deck
     map.addControl(deck)
 
@@ -68,8 +100,25 @@ export function MapView({ buildings, slabs, onPlot, onMode, onReject, handleRef 
 
     const guard = (f: GeoJSONStoreFeatures) => {
       const res = ValidateNotSelfIntersecting(f)
-      cb.current.onReject(res.valid ? null : 'Edges may not cross. That move was rejected.')
+      cb.current.onReject(res.valid ? null : polygonOf(f))
       return res
+    }
+
+    const emit = () => {
+      if (plotId === null) return
+      const f = draw!.getSnapshotFeature(plotId)
+      if (f) cb.current.onPlot(polygonOf(f))
+    }
+
+    const enter = (next: 'roads' | 'editing') => {
+      if (plotId === null) return
+      if (next === 'editing') {
+        draw!.setMode('select')
+        draw!.selectFeature(plotId)
+      } else {
+        draw!.setMode('static')
+      }
+      cb.current.onMode(next)
     }
 
     map.once('load', () => {
@@ -80,14 +129,14 @@ export function MapView({ buildings, slabs, onPlot, onMode, onReject, handleRef 
           new TerraDrawPolygonMode({
             validation: guard,
             styles: {
-              fillColor: ACCENT,
-              fillOpacity: 0.14,
-              outlineColor: ACCENT,
-              outlineWidth: 2,
+              fillColor: INK,
+              fillOpacity: 0.05,
+              outlineColor: INK,
+              outlineWidth: 1.5,
               closingPointColor: '#ffffff',
-              closingPointOutlineColor: ACCENT,
-              closingPointWidth: 6,
-              closingPointOutlineWidth: 2,
+              closingPointOutlineColor: INK,
+              closingPointWidth: 5,
+              closingPointOutlineWidth: 1.5,
             },
           }),
           new TerraDrawSelectMode({
@@ -100,17 +149,17 @@ export function MapView({ buildings, slabs, onPlot, onMode, onReject, handleRef 
               },
             },
             styles: {
-              selectedPolygonColor: ACCENT,
-              selectedPolygonFillOpacity: 0.14,
-              selectedPolygonOutlineColor: ACCENT,
-              selectedPolygonOutlineWidth: 2,
+              selectedPolygonColor: INK,
+              selectedPolygonFillOpacity: 0.05,
+              selectedPolygonOutlineColor: INK,
+              selectedPolygonOutlineWidth: 1.5,
               selectionPointColor: '#ffffff',
-              selectionPointOutlineColor: ACCENT,
-              selectionPointWidth: 6,
-              selectionPointOutlineWidth: 2,
-              midPointColor: ACCENT,
+              selectionPointOutlineColor: INK,
+              selectionPointWidth: 5,
+              selectionPointOutlineWidth: 1.5,
+              midPointColor: INK,
               midPointOutlineColor: '#ffffff',
-              midPointWidth: 4,
+              midPointWidth: 3,
               midPointOutlineWidth: 1,
             },
           }),
@@ -123,35 +172,57 @@ export function MapView({ buildings, slabs, onPlot, onMode, onReject, handleRef 
       draw.on('finish', (id, ctx) => {
         if (ctx.mode !== 'polygon' || ctx.action !== 'draw') return
         plotId = id
-        draw!.setMode('select')
-        draw!.selectFeature(id)
-        cb.current.onMode('editing')
-        const f = draw!.getSnapshotFeature(id)
-        if (f) cb.current.onPlot(polygonOf(f))
+        emit()
+        enter('roads')
       })
       draw.on('change', (ids) => {
-        if (plotId === null || !ids.includes(plotId)) return
-        const f = draw!.getSnapshotFeature(plotId)
-        if (f) cb.current.onPlot(polygonOf(f))
+        if (plotId !== null && ids.includes(plotId)) emit()
       })
+
+      const reset = () => {
+        draw!.clear()
+        plotId = null
+        cb.current.onPlot(null)
+        cb.current.onReject(null)
+      }
 
       handleRef.current = {
         startDrawing() {
-          draw!.clear()
-          plotId = null
-          cb.current.onPlot(null)
-          cb.current.onReject(null)
+          reset()
           draw!.setMode('polygon')
           cb.current.onMode('drawing')
         },
         clear() {
-          draw!.clear()
+          reset()
           draw!.setMode('static')
-          plotId = null
-          cb.current.onPlot(null)
-          cb.current.onReject(null)
           cb.current.onMode('idle')
         },
+        loadPlot(source) {
+          reset()
+          draw!.setMode('static')
+          const ring = source.map(([x, y]): Pt => [roundCoord(x), roundCoord(y)])
+          const [result] = draw!.addFeatures([
+            { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } },
+          ])
+          if (!result?.valid) {
+            console.error('plot rejected by Terra Draw:', result?.reason)
+            cb.current.onMode('idle')
+            return
+          }
+          plotId = result.id as string | number
+          emit()
+          enter('roads')
+          const lons = ring.map((p) => p[0])
+          const lats = ring.map((p) => p[1])
+          map.fitBounds(
+            [
+              [Math.min(...lons), Math.min(...lats)],
+              [Math.max(...lons), Math.max(...lats)],
+            ],
+            { padding: { top: 220, bottom: 80, left: 120, right: 120 }, pitch: 50, bearing: -20, duration: 800, maxZoom: 18.5 },
+          )
+        },
+        setMode: enter,
       }
       Object.assign(window, { __gm: { map, draw } })
     })
@@ -163,41 +234,152 @@ export function MapView({ buildings, slabs, onPlot, onMode, onReject, handleRef 
     }
   }, [handleRef])
 
-  useEffect(() => {
-    const map = mapRef.current
-    if (map && buildings.length && map.getLayer('building')) map.setLayoutProperty('building', 'visibility', 'none')
-    const placement = { beforeId }
-    overlay.current?.setProps({
-      layers: [
-        new PolygonLayer<Building>({
-          id: 'site-buildings',
-          ...placement,
-          data: buildings,
-          getPolygon: (b) => b.ring,
-          getElevation: (b) => b.height,
-          extruded: true,
-          wireframe: true,
-          getFillColor: (b) => (b.source === 'default' ? ESTIMATED_RGB : TAGGED_RGB),
-          getLineColor: [105, 109, 116],
-          lineWidthMinPixels: 1,
-          material: { ambient: 0.42, diffuse: 0.75, shininess: 16, specularColor: [200, 200, 200] },
-        }),
-        new PolygonLayer<Slab>({
-          id: 'envelope-volume',
-          ...placement,
-          data: slabs,
-          getPolygon: (s) => s.ring.map((p) => [...fromUtm(p), s.z0]),
-          getElevation: (s) => s.z1 - s.z0,
-          extruded: true,
-          wireframe: true,
-          getFillColor: [...ACCENT_RGB, 70],
-          getLineColor: [...ACCENT_RGB, 255],
-          lineWidthMinPixels: 1.5,
-          parameters: { depthWriteEnabled: false },
-        }),
-      ],
+  const edges = useMemo<Edge[]>(() => {
+    if (!plot || plot.length < 3) return []
+    return plot.map((a, i) => {
+      const b = plot[(i + 1) % plot.length]
+      const road = roads.get(i)
+      const width = road?.widthM
+      return {
+        index: i,
+        path: [a, b],
+        mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+        label: road ? `${edgeName(i)}  road ${width ? `${fmtM(width)} m` : 'width?'}` : edgeName(i),
+        road: Boolean(road),
+      }
     })
-  }, [buildings, slabs, beforeId])
+  }, [plot, roads])
 
-  return <div ref={container} className="map" />
+  // Interleaved placement under Terra Draw's handles; MapboxOverlay reads it, the layer types don't declare it.
+  const at = useMemo(() => ({ beforeId }), [beforeId])
+
+  const buildingLayer = useMemo(
+    () =>
+      new PolygonLayer<Building>({
+        id: 'site-buildings',
+        ...at,
+        data: buildings,
+        getPolygon: (b) => b.ring,
+        getElevation: (b) => b.height,
+        extruded: true,
+        wireframe: true,
+        getFillColor: (b) => (b.source === 'default' ? ESTIMATED_RGB : TAGGED_RGB),
+        getLineColor: [150, 154, 160],
+        lineWidthMinPixels: 1,
+        material: { ambient: 0.5, diffuse: 0.6, shininess: 8, specularColor: [180, 180, 180] },
+      }),
+    [buildings, at],
+  )
+
+  const envelopeLayer = useMemo(
+    () =>
+      new PolygonLayer<SolidSlab>({
+        id: 'envelope',
+        ...at,
+        data: solids,
+        getPolygon: (s) => s.polygon,
+        getElevation: (s) => s.topZ - s.baseZ,
+        extruded: true,
+        wireframe: true,
+        pickable: true,
+        autoHighlight: true,
+        highlightColor: [...ACCENT_RGB, 150],
+        getFillColor: (s) => (greyed ? [...GREY_RGB, 50] : s.withinCap ? [...ACCENT_RGB, 26] : [...ACCENT_RGB, 9]),
+        getLineColor: (s) => (greyed ? [...GREY_RGB, 160] : s.withinCap ? [...ACCENT_RGB, 150] : [...ACCENT_RGB, 60]),
+        lineWidthMinPixels: 1,
+        updateTriggers: { getFillColor: greyed, getLineColor: greyed },
+        parameters: { depthWriteEnabled: false },
+      }),
+    [solids, greyed, at],
+  )
+
+  const edgeLayers = useMemo(() => {
+    const picking = mode === 'roads'
+    return [
+      new PathLayer<Edge>({
+        id: 'plot-edges',
+        ...at,
+        data: edges,
+        getPath: (e) => e.path,
+        getWidth: (e) => (e.road ? 6 : picking ? 4 : 0),
+        widthUnits: 'pixels',
+        getColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [...INK_RGB, picking ? 70 : 0]),
+        capRounded: true,
+        pickable: picking,
+        autoHighlight: picking,
+        highlightColor: [...ACCENT_RGB, 170],
+        onClick: ({ object }) => {
+          if (object) cb.current.onEdgeClick((object as Edge).index)
+          return true
+        },
+        updateTriggers: { getWidth: picking, getColor: picking },
+        parameters: { depthCompare: 'always' },
+      }),
+      new TextLayer<Edge>({
+        id: 'edge-labels',
+        data: edges,
+        getPosition: (e) => e.mid,
+        getText: (e) => e.label,
+        getSize: 12,
+        getColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [...INK_RGB, 200]),
+        fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+        fontWeight: 500,
+        characterSet: 'auto',
+        background: true,
+        getBackgroundColor: [255, 255, 255, 230],
+        backgroundPadding: [4, 2],
+        getPixelOffset: [0, -12],
+        parameters: { depthCompare: 'always' },
+      }),
+    ]
+  }, [edges, mode, at])
+
+  const crossingLayers = useMemo(
+    () =>
+      crossing
+        ? [
+            new ScatterplotLayer<Pt>({
+              id: 'crossing',
+              data: [crossing],
+              getPosition: (p) => p,
+              getRadius: 9,
+              radiusUnits: 'pixels',
+              stroked: true,
+              filled: true,
+              getFillColor: [255, 255, 255, 220],
+              getLineColor: [...INK_RGB, 255],
+              lineWidthMinPixels: 2,
+              parameters: { depthCompare: 'always' },
+            }),
+            new TextLayer<Pt>({
+              id: 'crossing-label',
+              data: [crossing],
+              getPosition: (p) => p,
+              getText: () => 'Edges cross here',
+              getSize: 12,
+              getColor: [...INK_RGB, 255],
+              fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+              fontWeight: 600,
+              background: true,
+              getBackgroundColor: [255, 255, 255, 240],
+              backgroundPadding: [5, 3],
+              getPixelOffset: [0, -22],
+              parameters: { depthCompare: 'always' },
+            }),
+          ]
+        : [],
+    [crossing],
+  )
+
+  useEffect(() => {
+    const map = (window as unknown as { __gm?: { map: maplibregl.Map } }).__gm?.map
+    if (map && buildings.length && map.getLayer('building')) map.setLayoutProperty('building', 'visibility', 'none')
+  }, [buildings, beforeId])
+
+  useEffect(() => {
+    overlay.current?.setProps({ layers: [buildingLayer, envelopeLayer, ...edgeLayers, ...crossingLayers] })
+  }, [buildingLayer, envelopeLayer, edgeLayers, crossingLayers])
+
+  return <div ref={container} className={`map mode-${mode}`} />
 }
+

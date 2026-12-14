@@ -10,6 +10,8 @@ export default defineConfig({
   optimizeDeps: { exclude: ['maplibre-gl'] },
   worker: { format: 'es' },
   build: {
+    // maplibre-gl alone is about 1 MB minified and cannot be split further.
+    chunkSizeWarningLimit: 1100,
     rolldownOptions: {
       output: {
         advancedChunks: {
