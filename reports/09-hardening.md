@@ -2,15 +2,17 @@
 
 ## Status
 
-Done, with the gaps listed at the end. Branch `hardening`. The code head is `b007084`; the commit that adds this report follows it. `main` was fast-forwarded to `01fbf1f` with the two P0 fixes (designs outside the plot, B49 on concave plots) after the engine tests, the eval and an unmodified app build passed on the merged tree.
+Done, with the gaps listed at the end. Branch `hardening`. The last code commit is `570660e`; the commit that adds this report follows it, and `main` is fast-forwarded to the same head. Each fast-forward of `main` followed a merge of `origin/main`, the engine tests, the eval and an unmodified app build on the merged tree. `main` was never force-pushed.
+
+Besides the five brief items, nine rulings and QA findings arrived mid-task and are all in: designs outside the plot, B49 on concave plots, status-note language, P7 not-checked lines, poor-fit designs, access regime (two tiers), rule costs, the thin-plot warning, and a corner on another edge.
 
 Scope written: `engine/`, `eval/` (new cases only) and this file. Nothing in `app/` or `research/` was edited.
 
 ## Tests
 
-- `cd engine && npx vitest run`: 8 files, 138 tests, all pass. `npx tsc --noEmit`: clean. Before this brief: 7 files, 107 tests.
+- `cd engine && npx vitest run`: 8 files, 146 tests, all pass. `npx tsc --noEmit`: clean. Before this brief: 7 files, 107 tests.
 - `cd app && npx tsc -b && npx vite build` on the merged tree, with no app edits: both pass. Playwright was not run.
-- `cd eval && npm test`: 117 of 124 checks pass (94.4%). Before this brief: 94 of 98. No committed expected value was changed (`git diff origin/main -- eval/expected.*` has 0 removed lines). 26 new checks, ids 9 to 12b, all pass.
+- `cd eval && npm test`: 133 of 140 checks pass (95.0%). Before this brief: 94 of 98. No committed expected value was changed (the diff of `eval/expected.*` against the starting commit has 0 removed lines). 42 new checks, ids 9 to 14b, all pass.
 
 The seven failing rows, all on committed cases:
 
@@ -43,6 +45,32 @@ The tower and the courtyard do not fit because the footprint 6 m inside the boun
 **Poor fit (ruling).** A typology holding under 25% of min(max GFA, envelope floor area) keeps its volumes and its real check, and comes back with `fits: false` and a first note starting "Doesn't fit this plot well:" with its floor area and share.
 
 **B49 (ruling).** The distance is now to the road edge segment, never negative. The envelope folds it into the per-edge round-capped buffers at max(setback, top ÷ 2 − road width). The checker measures point to segment. QA's two repros are regression tests: with a 12 m road on edge A the first ten storeys keep 1,017 m² (was 902, 867, 829); with a road on every edge the ground floor is 1,017 m² (was 306). At 36.5 m with every edge a road the engine gives 965 m² against 967 m² from QA's independent grid model. QA's "2,166 m²" assumed a 1.2 m setback; under ruling 2 that class keeps 2 m (1,956 m²), and the envelope shown is the 6 m class.
+
+## Later rulings
+
+**Access caps the building (M33-2).** `analyze()` returns `regime` when the roads limit the building, and nothing otherwise.
+
+| Best road with a 12 m plot side on it | `regime.kind` | Limit | `highRiseIfAccess.roadWidthM` |
+|---|---|---|---|
+| under 10 m | `low-rise-only` | under 23 m and under 10,000 m² | 10 |
+| 10 m to under 18 m | `gfa-capped` | 30,000 m² | 18 |
+| 18 m or more | absent | none | |
+
+- QA repro, 26 × 80 m in ย.10 (2013 plan) on a 6 m road: 6 storeys, 20.5 m, 8,855 m² buildable (was 47 storeys, 151.7 m, 16,640 m²). Hand check: five floors of 20 × 74 m and one of 20 × 72.75 m. The max floor-area design is 6,839 m², as QA expected.
+- QA repro, 250 × 250 m in พ.5 (2013 plan): 30,000 m² on a 12 m road (was 625,000 m²), 625,000 m² on a 30 m road.
+- `gfa-capped` is reported only where it takes floor area away. A plot whose own cap is under 30,000 m² gets no regime.
+- The cap overrides a user's "extra-large" setting. Switching M33-2 off lifts it.
+- Designs follow the regime. On a low-rise-only plot the tower and the 8-storey courtyard say "needs a high-rise, and this plot cannot have one". The checker already failed M33-2 on any volume over the tier; tests now pin that.
+- A floor area held under a threshold is shown as 9,999.99 m² (it was 10,000 with a flag).
+- `highRiseIfAccess` is computed with the narrow roads widened to the tier's width, so B49 and B50 are those of the wider road. It is omitted when no road side is 12 m long.
+
+**Rule costs.** `ruleCosts` now runs the whole regime choice with each rule off, so the class can change. `RuleCost.buildableDeltaM2` is new. A sweep over ten plots holds |actual − stated| under 1 m² for every rule, for envelope area, buildable area, ground floor and height. QA's three repros: with B49 off the plot stays low-rise only, so B49's stated cost (3.5, 17.1 and 58.4 m²) is what switching it off gives. Cost: 4 to 15 ms per plot in my runs.
+
+**Thin-plot warning.** It used area ÷ half the perimeter, which called a 6 × 6 m square 3.0 m wide. It now uses the narrowest width across the plot (smallest extent over every direction through two corners), compared at 0.1 m.
+
+**Corner on another edge.** A corner within 0.05 m of an edge it does not belong to is refused: "A corner sits on another edge; move it off the edge." The error keeps the code `self-intersection` and carries the corner's position, so the app's existing marker works. QA's repro and three other shapes are tested.
+
+**QA's designs-hang lead.** I could not run `one.ts` as QA did, since its arguments are not recorded. I swept 1,920 rectangles (5 zones, 4 uses, 12 sizes from 5 × 80 m to 400 × 500 m, 8 road widths): the slowest took 73 ms and none hung.
 
 ## Brief items
 
@@ -93,12 +121,15 @@ The target, p99 under 150 ms, is met: 88 to 93 ms, 111 ms on a single raw pass. 
 - `Design`: `fits: false` with `volumes: []` means "does not fit"; `fits: false` with volumes means a poor fit.
 - `EligibilityLine.result` is new; `notChecked` is kept.
 - New error code `bad-input`; new warning code `simplified-outline`.
+- `analyze().regime` (optional), `RuleCost.buildableDeltaM2`, and `budgets.gfaBindingRuleIds` can now be `['M33-2']`.
+- On a low-rise-only plot the eligibility list has no M33-2 line: the building shown is not one the rule applies to. The reason is in `regime.note`.
 - Removed: building class `'small-residential'`, `sizeRegime.b50Exempt`, `stoppedBy: 'small-building-limit'`. New: `stoppedBy: 'height-band'`.
 - `GEOMETRIC_CHECK_IDS` includes `M55-41`.
 
 ## Gaps
 
 - **App text is stale.** `app/src/Results.tsx` line 228 still says the road is taken as a straight line and "errs on the strict side" on a concave plot. That is no longer true. I could not edit `app/`. The engine holds no such text.
+- **A second plot side on a wide road is not required to be the same side as the frontage rule's.** The tier uses the longest continuous frontage on roads of that width, as the eligibility line always did.
 - **Checker P7 lines keep `pass: true`.** Their `result` is INFO. A UI that colours by `pass` alone will still show them as passing; it should read `result`.
 - **Tower and courtyard never fit the demo plot.** They say so. Reviewers will see two "does not fit" cards on the first plot they load.
 - **Simplification can move the boundary outwards.** Douglas-Peucker drops corners on either side, so a simplified outline can lie up to the stated tolerance outside the drawn one. The warning gives the tolerance and both areas.
