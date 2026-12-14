@@ -21,6 +21,9 @@ export function overlapArea(a: Rect, b: Rect): number {
   return Math.max(0, Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0)) * Math.max(0, Math.min(a.v1, b.v1) - Math.max(a.v0, b.v0));
 }
 
+/** A leftover strip thinner than this is dropped: it is rounding residue or too thin to build. */
+const MIN_PIECE_M = 0.5;
+
 /** The parts of `a` outside `b`, as up to four rectangles that touch but do not overlap. */
 export function subtractRect(a: Rect, b: Rect): Rect[] {
   if (overlapArea(a, b) <= 0) return [a];
@@ -31,7 +34,7 @@ export function subtractRect(a: Rect, b: Rect): Rect[] {
     { u0: a.u0, u1: a.u1, v0: vHi, v1: a.v1 },
     { u0: a.u0, u1: Math.max(a.u0, b.u0), v0: vLo, v1: vHi },
     { u0: Math.min(a.u1, b.u1), u1: a.u1, v0: vLo, v1: vHi },
-  ].filter((r) => rectWidth(r) > 0 && rectDepth(r) > 0);
+  ].filter((r) => rectWidth(r) >= MIN_PIECE_M && rectDepth(r) >= MIN_PIECE_M);
 }
 
 export interface RoadFrame {
