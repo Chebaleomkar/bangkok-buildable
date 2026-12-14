@@ -1,3 +1,4 @@
+import { STATUS_WORDS } from '../wording'
 import { fmtComparison, fmtValue } from './format'
 import type { DesignView, FindingLine } from './types'
 
@@ -12,12 +13,7 @@ const ORDER: Record<FindingLine['result'], number> = { FAIL: 0, PASS: 1, INFO: 2
 const VERDICT: Record<string, string> = { PASS: 'Pass', FAIL: 'Fail', 'N/A': 'Not applicable' }
 const rank = (l: FindingLine) => (ORDER[l.result] ?? 2) * 2 + (l.result === 'PASS' && !l.binding ? 1 : 0)
 
-const STATUS_TEXT: Record<FindingLine['status'], string> = {
-  CONFIRMED: 'Confirmed',
-  'SINGLE-SOURCE': 'Single source',
-  UNVERIFIED: 'Unverified',
-  ENGINE: 'Engine check',
-}
+const STATUS_TEXT: Record<FindingLine['status'], string> = STATUS_WORDS
 
 export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
   const lines = [...design.lines].sort((a, b) => rank(a) - rank(b))

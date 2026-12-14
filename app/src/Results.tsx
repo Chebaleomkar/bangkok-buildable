@@ -4,6 +4,7 @@ import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
 import { fmt } from './format'
+import { STATUS_WORDS } from './wording'
 
 type Analysed = Exclude<EngineResult, { status: 'invalid' }>
 
@@ -162,7 +163,7 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
           <p className="alert">{r.message}</p>
           {r.emptiedBy.length > 0 && (
             <div className="actions">
-              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)}>Switch off {id}, {RULES[id].label.toLowerCase()}</button>)}
+              {r.emptiedBy.map((id) => <button key={id} onClick={() => onToggleRule(id)} title={id}>Switch off: {RULES[id].label}</button>)}
             </div>
           )}
         </>
@@ -289,16 +290,15 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
   return (
     <li className={`rule${on ? '' : ' off'}`}>
       <div className="rule-head">
-        <span className="rid">{rule.id}</span>
-        <span className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{rule.status}</span>
+        <span className="rule-label">{rule.label}</span>
         {toggle && (
-          <label className="switch" title={on ? `Switch ${rule.id} off` : `Switch ${rule.id} on`}>
-            <input type="checkbox" checked={on} onChange={() => onToggle(rule.id)} aria-label={`${rule.id} on`} />
+          <label className="switch" title={on ? `Switch off: ${rule.label}` : `Switch on: ${rule.label}`}>
+            <input type="checkbox" checked={on} onChange={() => onToggle(rule.id)} aria-label={`${rule.label} (${rule.id}) on`} />
             <span />
           </label>
         )}
       </div>
-      <p className="rule-label">{rule.label}</p>
+      <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{STATUS_WORDS[rule.status]}</p>
       {rule.sameAs && <p className="aside">Same numbers as {rule.sameAs}, applied once there.</p>}
       {value && <p className="rule-value">{value}</p>}
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
@@ -306,6 +306,7 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
       {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
       <p className="source">
         <a href={rule.source.url} target="_blank" rel="noreferrer" title={rule.source.thai ?? undefined}>{rule.source.document}, {rule.source.clause}</a>
+        <span className="rid-small">{rule.id}</span>
       </p>
     </li>
   )
