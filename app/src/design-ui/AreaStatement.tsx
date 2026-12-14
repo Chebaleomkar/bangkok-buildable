@@ -43,6 +43,14 @@ export function AreaStatement({ design }: { design: DesignView }) {
   const find = (key: string) => a.assumptions.find((x) => x.key === key)
   return (
     <section className="dui dui-area" aria-label={`Area statement for ${design.name}`}>
+      {design.notes.length > 0 && (
+        <div className={design.fits ? 'dui-design-notes' : 'dui-design-notes is-poor-fit'}>
+          {!design.fits && <p className="dui-poorfit-head">Doesn't fit this plot well</p>}
+          <ul>
+            {design.notes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        </div>
+      )}
       <div className="dui-scroll">
         <table className="dui-ledger">
           <thead>

@@ -53,14 +53,20 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
             {designs.map((d) => {
               const selected = d.id === selectedId
               const failing = d.testedCount - d.passCount
+              const cls = ['dui-option', selected ? 'is-selected' : '', d.fits ? '' : 'is-poor-fit'].filter(Boolean).join(' ')
               return (
-                <th key={d.id} scope="col" className={selected ? 'dui-option is-selected' : 'dui-option'}>
+                <th key={d.id} scope="col" className={cls}>
                   <button type="button" className="dui-option-btn" onClick={() => onSelect(d.id)} aria-pressed={selected} title={d.summary}>
                     <Elevation design={d} scale={scale} />
                     <span className="dui-option-name">{d.name}</span>
                     <span className={d.pass ? 'dui-passcount' : 'dui-passcount has-fail'}>
-                      {d.pass ? 'Passes every check' : `Fails ${failing} of ${d.testedCount} checks`}
+                      {d.pass ? (d.fits ? 'Passes every check' : 'Passes its checks') : `Fails ${failing} of ${d.testedCount} checks`}
                     </span>
+                    {!d.fits && (
+                      <span className="dui-poorfit">
+                        Doesn't fit this plot well{d.notes[0] ? `: ${d.notes[0]}` : ''}
+                      </span>
+                    )}
                   </button>
                 </th>
               )

@@ -188,7 +188,8 @@ export default function App() {
   const designsState = input ? costs?.designs ?? null : null
   // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
   const designViews = useMemo(
-    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)) : []),
+    // Designs that don't suit the plot go last, so the default pick is one that does.
+    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)).sort((a, b) => Number(b.fits) - Number(a.fits)) : []),
     [designsState],
   )
   const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
