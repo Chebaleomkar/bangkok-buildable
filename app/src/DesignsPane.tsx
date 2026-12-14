@@ -5,6 +5,8 @@ import type { Gate } from './App'
 
 type Props = {
   gate: Gate
+  /** A newer input is being worked on; the designs shown are for the previous one. */
+  updating: boolean
   state: DesignsState | null
   designs: DesignView[]
   selected: DesignView | null
@@ -45,7 +47,8 @@ export function DesignsPane(p: Props) {
     )
   }
   return (
-    <div className="designs-pane">
+    <div className={p.updating ? 'designs-pane is-updating' : 'designs-pane'} aria-busy={p.updating}>
+      {p.updating && <p className="updating-note" role="status">Updating the designs for your latest change…</p>}
       <DesignCards designs={p.designs} selectedId={p.selected.id} onSelect={p.onSelect} />
       <AreaStatement design={p.selected} />
       <Checklist design={p.selected} focusedLineId={p.focusedLineId} onFocusFinding={p.onFocusLine} />
