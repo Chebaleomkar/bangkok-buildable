@@ -62,3 +62,9 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **Shadows are our own projected polygons (solar position computed in-app), not deck.gl's built-in sun shadows** — deck.gl's shadows greyed out the whole scene depending on camera bearing (evidence in reports/07-deckgl-shadow-*.jpg on branch design-ui) — shadows that fall on neighbouring buildings too.
 - **Findings carry a structured location from the checker (`where`), not parsed note text** — pins must land on the exact failing spot, and parsing notes was fragile — n/a.
 - **The default sun study is 21 Dec, 15:00 Bangkok time** — the lowest sun gives the longest afternoon shadows, so it's the worst case a neighbour would raise — a full-day animation.
+- **Four designs per plot: tower on podium, twin slabs, courtyard and max floor area. On the 40×60 พ.5 test plot they give 20,034 / 15,401 / 12,996 / 24,000 m² of GFA, all PASS** — different shapes bind different rules, and max-area shows the ceiling against FAR — a true optimiser over mixed typologies.
+- **A design's verdict is the independent checker's pass, not the generator's own `fits` claim** — so a generator bug shows up as FAIL — n/a.
+- **Market figures without a source (hotel and office efficiency, commercial costs) are left blank, and the UI says "no sourced figure"** — no invented numbers — get a QS quote.
+- **B50 vs M55-41: both apply and the stricter wins, so a small home exempt under B50 still needs the M55-41 distance (UNVERIFIED)** — RULES precedence policy; M55-41 has no exemption — ask a BMA officer whether the bylaw overrides.
+- **M55-50, B54 and B55 use the building's total height (building-wide), like M33-4** — the clauses refer to the building's height — n/a.
+- **Envelope rendering: storey slabs in translucent ultramarine. Edges are lettered A, B, C… and a road is chosen by clicking an edge** — lettering lets the rules list and the map refer to the same edge — drag to set road width on the map.
