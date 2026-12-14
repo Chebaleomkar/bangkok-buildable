@@ -86,7 +86,8 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
             <tr key={r.label}>
               <th scope="row">{r.label}</th>
               {designs.map((d) => (
-                <td key={d.id} className={d.id === selectedId ? 'is-selected' : undefined}>{r.cell(d)}</td>
+                // A design with no volumes has nothing to measure: a dash, not zeros.
+                <td key={d.id} className={d.id === selectedId ? 'is-selected' : undefined}>{d.volumes.length === 0 ? <span className="dui-pending">—</span> : r.cell(d)}</td>
               ))}
             </tr>
           ))}

@@ -51,6 +51,10 @@ export function AreaStatement({ design }: { design: DesignView }) {
           </ul>
         </div>
       )}
+      {design.volumes.length === 0 ? (
+        <p className="dui-pending">This design has no massing on this plot, so there is nothing to measure.</p>
+      ) : (
+      <>
       <div className="dui-scroll">
         <table className="dui-ledger">
           <thead>
@@ -167,6 +171,8 @@ export function AreaStatement({ design }: { design: DesignView }) {
           </ul>
         )}
       </details>
+      </>
+      )}
     </section>
   )
 }
