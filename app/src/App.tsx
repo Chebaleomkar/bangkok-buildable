@@ -34,6 +34,7 @@ export default function App() {
   const [plot, dispatch] = useReducer(plotReducer, EMPTY_PLOT)
   const [mode, setMode] = useState<DrawMode>('idle')
   const [mapReady, setMapReady] = useState(false)
+  const [drawCorners, setDrawCorners] = useState<number | null>(null)
   const [isDemo, setIsDemo] = useState(false)
   const [crossing, setCrossing] = useState<Pt | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
@@ -215,6 +216,7 @@ export default function App() {
         <Inputs
           mode={mode}
           mapReady={mapReady}
+          drawCorners={drawCorners}
           metrics={metrics}
           ring={ring}
           roads={plot.roads}
@@ -297,6 +299,7 @@ export default function App() {
         onReject={onReject}
         onEdgeClick={toggleRoad}
         onReady={() => setMapReady(true)}
+        onDrawCorners={setDrawCorners}
         handleRef={handle}
       />
     </div>

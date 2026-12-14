@@ -13,6 +13,7 @@ import { STATIONS_DATE, stationLabel, type StationMatch } from './stations'
 type Props = {
   mode: DrawMode
   mapReady: boolean
+  drawCorners: number | null
   metrics: { area: number; perimeter: number; corners: number } | null
   ring: Pt[] | null
   roads: ReadonlyMap<number, RoadMark>
@@ -49,7 +50,7 @@ const TYPES: { id: BuildingType; label: string }[] = [
 
 const PLOT_HINT: Record<DrawMode, string> = {
   idle: 'Draw the plot on the map, or load the demo plot near Asok.',
-  drawing: 'Click each corner. Close the outline on the first corner, or double-click the last one.',
+  drawing: 'Click each corner. Close the outline on the first corner, double-click the last one, or press Enter.',
   roads: 'Click the edges that face a public road. Click again to unmark.',
   editing: 'Drag a corner to reshape. Drag a midpoint to add a corner; right-click a corner to delete it.',
 }
@@ -80,7 +81,10 @@ export function Inputs(p: Props) {
           )}
           {(hasPlot || p.mode === 'drawing') && <button className="quiet" onClick={p.onClear}>Clear</button>}
         </div>
-        <p className="hint">{PLOT_HINT[p.mode]}</p>
+        <p className="hint">
+          {PLOT_HINT[p.mode]}
+          {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
+        </p>
         {p.crossing && <p className="alert">Edges may not cross. That move was rejected; the crossing is marked on the map.</p>}
         {p.isDemo && hasPlot && (
           <p className="aside">
