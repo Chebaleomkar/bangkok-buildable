@@ -69,7 +69,7 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
   const lines: string[] = []
   const render = (node: React.ReactNode) => lines.push(...visible(renderToStaticMarkup(<GlossaryProvider>{node}</GlossaryProvider>)))
 
-  render(<Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null} onWhy={noop} />)
+  render(<Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null} />)
   for (const part of ['answer', 'rules'] as const)
     render(<Results part={part} result={result} error={null} defaults={[]} costs={costs} enabled={new Set(input.enabledRules ?? RULE_IDS)} onToggleRule={noop} />)
   render(<DesignCards designs={designs} selectedId={designs[0]?.id ?? null} onSelect={noop} />)
@@ -81,6 +81,7 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
     mode: 'roads' as const, mapReady: true, drawCorners: null, metrics: { area: 1, perimeter: 1, corners: 4, edgeLengths: input.plot.map(() => 10) },
     ring: [...input.plot] as Pt[], roads: new Map(input.roads.map((r) => [r.edgeIndex, { widthM: r.rowWidthM, origin: 'typed' as const, hint: null }])),
     isDemo: false, moveNote: null, gate: 'ready' as const, buildingType: input.buildingType, zone, heights: null, defaults: null,
+    suggestions: [{ edge: 8, name: 'Sukhumvit Road', widthM: 31 }], onSuggest: noop,
     hiddenCount: 0, siteStatus: { state: 'idle' as const }, buildingCount: 3, onDraw: noop, onDemo: noop, onClear: noop, onMode: noop,
     onToggleRoad: noop, onWidth: noop, onBuildingType: noop, onHeights: noop, station: null, stationOverride: null, nearStation: false, onNearStation: noop,
   }

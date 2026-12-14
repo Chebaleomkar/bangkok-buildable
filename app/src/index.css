@@ -47,7 +47,9 @@ a:hover { text-decoration-color: currentColor; }
 .panel {
   position: absolute; z-index: 3; top: 16px; left: 16px; bottom: 16px;
   width: 408px; display: flex; flex-direction: column;
-  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+  background: var(--surface); border-radius: var(--radius);
+  /* Deeper than the cards inside it, so the panel lifts off the pale basemap. */
+  box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.08), 0 2px 6px rgba(21, 23, 28, 0.08), 0 24px 56px -12px rgba(21, 23, 28, 0.32);
   overflow: hidden;
   transition-property: width; transition-duration: 200ms; transition-timing-function: var(--ease);
 }
@@ -312,6 +314,7 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 
 /* Glossary */
 .glossary-open { width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%; font-weight: 650; flex-shrink: 0; }
+.wide-toggle { width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; }
 .term-link { font: inherit; color: inherit; background: none; border: 0; box-shadow: none; min-height: 0; padding: 0; border-radius: 0; text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 3px; cursor: help; }
 .term-link:hover:not(:disabled), .term-link:focus-visible { color: var(--accent-ink); background: none; }
 .term-link:active:not(:disabled) { transform: none; }
@@ -363,3 +366,15 @@ button.link.edges-more { margin-top: 10px; font-size: 12.5px; }
   .headline-limit { grid-column: 1 / -1; }
   .wide-toggle { display: none; }
 }
+
+/* Road step, demo only: the named roads beside the plot as one tap. */
+.suggest-chip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; margin: 0 0 12px; padding: 10px 12px; text-align: left; border-radius: 10px; background: var(--accent-wash); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); box-shadow: none; font-weight: 500; }
+.suggest-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 14%, white); }
+.suggest-kicker { font-size: 12px; font-weight: 650; color: var(--accent); }
+
+.map-hint { margin: 0; padding: 12px 18px; }
+/* The turn and 360° buttons under the zoom controls. */
+.view-control button { display: grid; place-items: center; color: var(--ink); }
+.view-control button.is-on { color: #fff; background: var(--accent); }
+/* The explanation and floor table inside "Why this answer?" keep their own padding, not the card's as well. */
+.why > :not(dl):not(p) { margin-inline: -18px; }

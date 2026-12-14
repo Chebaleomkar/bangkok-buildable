@@ -21,6 +21,9 @@ type Props = {
   ring: Pt[] | null
   roads: ReadonlyMap<number, RoadMark>
   isDemo: boolean
+  /** Demo only: named roads beside the plot, ticked together by one tap. */
+  suggestions: { edge: number; name: string; widthM: number | null }[]
+  onSuggest: () => void
   moveNote: MoveNote | null
   gate: Gate
   buildingType: BuildingType
@@ -149,6 +152,12 @@ export function RoadStep(p: Props) {
         <p className="prompt">Click the edges on the map, or tick them below. Nothing is computed until one is marked. The tool never guesses a road.</p>
       )}
       {p.gate === 'no-width' && <p className="prompt">Enter the right-of-way width of each marked road.</p>}
+      {p.suggestions.length > 0 && (
+        <button type="button" className="suggest-chip" onClick={p.onSuggest}>
+          <span className="suggest-kicker">Suggested</span>
+          {p.suggestions.map((s) => `${edgeName(s.edge)} on ${s.name}${s.widthM !== null ? ` (${fmt(s.widthM)} m)` : ''}`).join(', ')}
+        </button>
+      )}
       <ul className="edges">
         {p.ring.map((_, i) => {
           const road = p.roads.get(i)

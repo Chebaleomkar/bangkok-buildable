@@ -42,22 +42,49 @@ export function tooltip({ object, layer }: PickingInfo) {
   }
 }
 
-export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean }
+/** `lettered`: false when another edge's letter already sits within LETTER_GAP_M; the edge is still listed and pickable. */
+export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean; lengthM: number; lettered: boolean }
+
+/** How far outside the plot an edge's letter sits, so letters of short edges at one corner do not stack. */
+const BADGE_OUT_M = 7
+/** Letters closer than this would overlap at the default zoom. */
+const LETTER_GAP_M = 14
 
 export function edgesOf(plot: Pt[] | null, roads: ReadonlyMap<number, RoadMark>): Edge[] {
   if (!plot || plot.length < 3) return []
-  return plot.map((a, i) => {
+  // Local metres per degree at the plot, and the ring's winding, for the outward normal of each edge.
+  const kx = 111320 * Math.cos((plot[0][1] * Math.PI) / 180)
+  const ky = 110574
+  const twiceArea = plot.reduce((s, a, i) => {
+    const b = plot[(i + 1) % plot.length]
+    return s + (a[0] * b[1] - b[0] * a[1])
+  }, 0)
+  const out = twiceArea > 0 ? 1 : -1
+  const edges = plot.map((a, i): Edge => {
     const b = plot[(i + 1) % plot.length]
     const road = roads.get(i)
     const width = road?.widthM
+    const dx = (b[0] - a[0]) * kx
+    const dy = (b[1] - a[1]) * ky
+    const len = Math.hypot(dx, dy) || 1
+    const [nx, ny] = [(out * dy) / len, (-out * dx) / len]
     return {
       index: i,
       path: [a, b],
-      mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      mid: [(a[0] + b[0]) / 2 + (nx * BADGE_OUT_M) / kx, (a[1] + b[1]) / 2 + (ny * BADGE_OUT_M) / ky],
       label: road ? `${edgeName(i)} · road ${width ? `${fmtM(width)} m` : 'width?'}` : edgeName(i),
       road: Boolean(road),
+      lengthM: len,
+      lettered: true,
     }
   })
+  // Road edges first, then longer edges, keep their letter; a letter that would overlap one kept is dropped.
+  const kept: Edge[] = []
+  for (const e of [...edges].sort((a, b) => Number(b.road) - Number(a.road) || b.lengthM - a.lengthM)) {
+    e.lettered = e.road || kept.every((k) => Math.hypot((k.mid[0] - e.mid[0]) * kx, (k.mid[1] - e.mid[1]) * ky) >= LETTER_GAP_M)
+    if (e.lettered) kept.push(e)
+  }
+  return edges
 }
 
 /** The plot's edges, pickable while road edges are being marked, and their letters; a road edge is an accent pill. */
@@ -81,12 +108,14 @@ export function edgeLayers(edges: Edge[], picking: boolean, at: Placement) {
     new TextLayer<Edge>({
       id: 'edge-labels',
       ...LABEL,
-      data: edges,
+      data: edges.filter((e) => e.lettered),
       getPosition: (e) => e.mid,
       getText: (e) => e.label,
       getColor: (e) => (e.road ? [255, 255, 255, 255] : [...INK_RGB, 230]),
       getBackgroundColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [255, 255, 255, 240]),
-      getPixelOffset: [0, -14],
+      // The letter is a click target for its edge too (MapView picks this layer with the edges).
+      pickable: picking,
+      updateTriggers: { pickable: picking },
     }),
   ]
 }

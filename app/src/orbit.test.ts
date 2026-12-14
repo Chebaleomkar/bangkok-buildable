@@ -1,0 +1,39 @@
+import { expect, test } from 'vitest'
+import { createOrbit, ORBIT_TURN_MS } from './orbit'
+
+function setup() {
+  let bearing = 170
+  const el = new EventTarget() as HTMLElement
+  const frames: ((t: number) => void)[] = []
+  const states: boolean[] = []
+  const orbit = createOrbit(
+    { getBearing: () => bearing, setBearing: (b) => (bearing = b), getCanvasContainer: () => el },
+    (running) => states.push(running),
+    (cb) => frames.push(cb),
+    () => frames.splice(0),
+  )
+  const step = (t: number) => frames.splice(0).forEach((cb) => cb(t))
+  return { orbit, el, step, states, bearing: () => bearing }
+}
+
+test('turns the bearing at one turn per 30 s, and wraps past 180°', () => {
+  const s = setup()
+  s.orbit.start()
+  s.step(0)
+  s.step(ORBIT_TURN_MS / 18) // 20°
+  expect(s.bearing()).toBeCloseTo(-170, 6)
+  expect(s.orbit.running()).toBe(true)
+})
+
+test('stops on toggle, and on any user input', () => {
+  const s = setup()
+  s.orbit.toggle()
+  s.orbit.toggle()
+  expect(s.orbit.running()).toBe(false)
+  s.orbit.start()
+  s.el.dispatchEvent(new Event('pointerdown'))
+  expect(s.orbit.running()).toBe(false)
+  expect(s.states).toEqual([true, false, true, false])
+  s.step(1000)
+  expect(s.bearing()).toBe(170)
+})

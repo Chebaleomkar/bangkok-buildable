@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ViewControl } from './viewControl'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
@@ -104,6 +105,7 @@ export function MapView(props: Props) {
     mapRef.current = map
     map.on('error', (e) => console.error('map error', e.error?.message ?? e))
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+    map.addControl(new ViewControl(), 'top-right')
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
 
     const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
@@ -152,7 +154,7 @@ export function MapView(props: Props) {
     // deck's layer onClick does not fire in interleaved mode here, so pick the edge on MapLibre's click.
     map.on('click', (e) => {
       if (cb.current.mode !== 'roads') return
-      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges'] })
+      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges', 'edge-labels'] })
       if (hit?.object) cb.current.onEdgeClick((hit.object as Edge).index)
     })
 
@@ -198,6 +200,13 @@ export function MapView(props: Props) {
     }
 
     map.once('load', () => {
+      // English only: every basemap name label reads its English name, and a place with none shows no label.
+      // Labels without a name, such as road numbers, keep their own field.
+      for (const layer of map.getStyle().layers) {
+        if (layer.type === 'symbol' && JSON.stringify(layer.layout?.['text-field'] ?? '').includes('name')) {
+          map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ''])
+        }
+      }
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
       const polygonMode = new TerraDrawPolygonMode({
             pointerDistance: DRAW_POINTER_DISTANCE_PX,

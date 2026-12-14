@@ -6,7 +6,7 @@ import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
 import { createEngineClient, type EngineClient } from './workerClient'
 import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
 import type { Analysis, Costs, Job, ShownResult, SolidSlab } from './engineBridge'
-import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
+import { EMPTY_PLOT, matchRoad, plotReducer, type RoadHint } from './plotModel'
 import { readZone } from './zone'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
 import { Results } from './Results'
@@ -20,7 +20,7 @@ import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { useSiteContext } from './siteContext'
 
-type Tab = 'answer' | 'rules' | 'designs' | 'explain'
+type Tab = 'answer' | 'rules' | 'designs'
 
 export type MoveNote = 'crossing' | 'reverted' | 'stuck'
 
@@ -33,13 +33,21 @@ const STEPS: { id: WizardStep; label: string; title: string; intro: string }[] =
   { id: 'building', label: 'Building', title: 'What will you build?', intro: 'The building type changes some rules, such as parking and which uses the zone allows.' },
   { id: 'answer', label: 'Answer', title: 'What you can build', intro: '' },
 ]
+/** The demo plot's two road sides, as its note says: I on Sukhumvit Road and K on Soi Sukhumvit 17. */
+const DEMO_ROAD_EDGES = [8, 10]
+
+/** How to turn the 3D view, by the kind of pointer. */
+const TURN_HINT =
+  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+    ? 'Twist with two fingers to turn the view, or use the turn buttons by the map controls.'
+    : 'Drag with the right mouse button, or hold Ctrl and drag, to turn the view. The buttons by the zoom controls turn it too.'
+
 const ORDER: WizardStep[] = STEPS.map((s) => s.id)
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'answer', label: 'Answer' },
   { id: 'rules', label: 'Rules' },
   { id: 'designs', label: 'Designs' },
-  { id: 'explain', label: 'Explain' },
 ]
 
 const NO_SOLIDS: SolidSlab[] = []
@@ -220,6 +228,17 @@ export default function App() {
     dispatch({ type: 'toggle-road', edge, hint })
   }
 
+  // Demo only: the named roads beside the plot, offered as one tap. The tool never ticks a road on its own.
+  const suggestions = useMemo(() => {
+    if (!isDemo || !ring) return []
+    return DEMO_ROAD_EDGES.map((i) => ({ edge: i, hint: matchRoad(ring[i], ring[(i + 1) % ring.length], site.highways) })).filter(
+      (s): s is { edge: number; hint: RoadHint & { name: string } } => s.hint?.name != null,
+    )
+  }, [isDemo, ring, site.highways])
+  const takeSuggestions = () => {
+    for (const s of suggestions) if (!plot.roads.has(s.edge)) dispatch({ type: 'toggle-road', edge: s.edge, hint: s.hint })
+  }
+
   const toggleRule = useCallback(
     (id: RuleId) =>
       setEnabled((prev) => {
@@ -326,6 +345,8 @@ export default function App() {
     onClear: () => handle.current?.clear(),
     onMode: (m: 'roads' | 'editing') => handle.current?.setMode(m),
     onToggleRoad: toggleRoad,
+    suggestions: suggestions.filter((s) => !plot.roads.has(s.edge)).map((s) => ({ edge: s.edge, name: s.hint.name, widthM: s.hint.estimateM })),
+    onSuggest: takeSuggestions,
     onWidth: (edge: number, widthM: number | null) => dispatch({ type: 'width', edge, widthM }),
     onBuildingType: setBuildingType,
     onHeights: setHeights,
@@ -406,8 +427,10 @@ export default function App() {
                 <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
                 <div className="brand-actions">
                   {onAnswer && (
-                    <button type="button" className="ghost wide-toggle" onClick={() => setWide(!wide)} aria-pressed={wide}>
-                      {wide ? 'Narrower' : 'Wider'}
+                    <button type="button" className="ghost wide-toggle" onClick={() => setWide(!wide)} aria-pressed={wide} aria-label={wide ? 'Make the panel narrower' : 'Make the panel wider'} title={wide ? 'Make the panel narrower' : 'Make the panel wider'}>
+                      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        {wide ? <path d="M4 6l4 4-4 4M16 6l-4 4 4 4" /> : <path d="M7 6l-4 4 4 4M13 6l4 4-4 4M3 10h14" />}
+                      </svg>
                     </button>
                   )}
                   <GlossaryButton />
@@ -426,7 +449,6 @@ export default function App() {
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} onWhy={() => showTab('explain')} />
                   <div
                     className="tabs"
                     role="tablist"
@@ -448,6 +470,14 @@ export default function App() {
                     ))}
                   </div>
                   <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+                    {/* Kept mounted on the other tabs, so the explanation keeps its AI switch and answer. */}
+                    <div hidden={tab !== 'answer'}>
+                      <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected}>
+                        <ExplainPanel facts={explainFacts} showDesigns headless />
+                        <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                      </Summary>
+                      <p className="aside map-hint">{TURN_HINT}</p>
+                    </div>
                     {tab === 'designs' ? (
                       <DesignsPane
                         gate={gate}
@@ -461,22 +491,9 @@ export default function App() {
                         onFocusLine={onFocusLine}
                         onMoment={setMoment}
                       />
-                    ) : tab !== 'explain' ? (
-                      <Results
-                        part={tab}
-                        result={panelResult}
-                        updating={drag !== null}
-                        error={input ? engineError : null}
-                        defaults={defaults}
-                        costs={input ? costs : null}
-                        enabled={enabled}
-                        onToggleRule={toggleRule}
-                      />
+                    ) : tab === 'rules' ? (
+                      <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
                     ) : null}
-                    {/* Kept mounted, so switching tabs keeps the AI switch and its answer. */}
-                    <div className="explain-tab" hidden={tab !== 'explain'}>
-                      <ExplainPanel facts={explainFacts} showDesigns headless />
-                    </div>
                   </div>
                 </>
               ) : (

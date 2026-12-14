@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { RULES, type RuleId } from '@engine'
 import type { DesignView } from './design-ui'
 import type { Costs, ShownResult } from './engineBridge'
@@ -11,13 +11,15 @@ type Analysed = Extract<ShownResult, { status: 'ok' }>
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
+type SummaryProps = { result: ShownResult | null; costs: Costs | null; zoneLabel: string; design: DesignView | null; children?: ReactNode }
+
 /**
- * The answer card at the top of the answer step: what can be built, then Allowed against Fits, the rule that
- * limits it, and a link to the explanation. Every figure is the engine's.
+ * The answer card: what can be built, on its own. "Why this answer?" opens Allowed against Fits, the rule
+ * that limits it, and the explanation and floor table the caller passes in. Every figure is the engine's.
  */
-export const Summary = memo(function Summary({ result, costs, zoneLabel, design, onWhy }: { result: ShownResult | null; costs: Costs | null; zoneLabel: string; design: DesignView | null; onWhy(): void }) {
+export const Summary = memo(function Summary({ result, ...rest }: SummaryProps) {
   if (!result || result.status !== 'ok') return null
-  return <Headline r={result} costs={costs} zoneLabel={zoneLabel} design={design} onWhy={onWhy} />
+  return <Headline r={result} {...rest} />
 })
 
 type LimitPart = { key: string; text: string; title?: string }
@@ -42,7 +44,10 @@ function limitParts(r: Analysed, costs: Costs | null): { parts: LimitPart[]; fal
   return { parts, fallback: capBinds ? "the plan's floor-area cap" : 'the setbacks and height plane', capBinds }
 }
 
-function Headline({ r, costs, zoneLabel, design, onWhy }: { r: Analysed; costs: Costs | null; zoneLabel: string; design: DesignView | null; onWhy(): void }) {
+function Headline({ r, costs, zoneLabel, design, children }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
+  // Closed by default, and kept mounted closed so the explanation keeps its state.
+  const [open, setOpen] = useState(false)
+  const whyId = useId()
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
@@ -106,35 +111,10 @@ function Headline({ r, costs, zoneLabel, design, onWhy }: { r: Analysed; costs: 
         <i className="g-build" style={{ width: pct(b.achievableGfaM2) }} />
         {!uncapped && <i className="g-cap" style={{ left: `calc(${pct(b.maxGfaM2)} - 1px)` }} />}
       </div>
-      <dl className="headline-figures">
-        {uncapped ? (
-          <div><dt>Allowed</dt><dd className="headline-nocap">No floor-area cap<small>both FAR rules switched off</small></dd></div>
-        ) : (
-          <div><dt><i className="sw" style={{ background: 'var(--ink)' }} />Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
-        )}
-        <div><dt><i className="sw" style={{ background: 'color-mix(in srgb, var(--accent) 22%, white)' }} />Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>
-        <div className="headline-limit">
-          <dt>Limited by</dt>
-          <dd>
-            {parts.length > 0
-              ? parts.map((p) => <span key={p.key} className="limit-rule" title={p.title}>{p.text}</span>)
-              : capBinds || costs ? fallback : 'measuring…'}
-          </dd>
-        </div>
-      </dl>
-      <p className="aside">
-        {uncapped ? (
-          <>Both floor-area rules are switched off, so only the setbacks and the height plane limit the building.</>
-        ) : byAccess ? (
-          <>Allowed is capped by road access at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>. The <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
-        ) : (
-          <>Allowed is the plan's cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
-        )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
-        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built{uncapped ? '.' : capBinds ? `, because the envelope holds more than ${capSetter} allows.` : `, because the setbacks and height plane leave less than ${capSetter} allows.`}
-        {r.stoppedBy === 'max-storeys' && ` No rule limits the height here. The envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
-      </p>
       <p className="headline-actions">
-        <button type="button" className="primary" onClick={onWhy}>Why this answer?</button>
+        <button type="button" className="primary" aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)}>
+          {open ? 'Hide the reasons' : 'Why this answer?'}
+        </button>
         <button type="button" onClick={copy} disabled={!costs}>
           Copy summary
         </button>
@@ -146,6 +126,36 @@ function Headline({ r, costs, zoneLabel, design, onWhy }: { r: Analysed; costs: 
               : !costs ? 'Copy is available once the rule costs are measured.' : null}
         </span>
       </p>
+      <div className="why" id={whyId} hidden={!open}>
+        <dl className="headline-figures">
+          {uncapped ? (
+            <div><dt>Allowed</dt><dd className="headline-nocap">No floor-area cap<small>both FAR rules switched off</small></dd></div>
+          ) : (
+            <div><dt><i className="sw" style={{ background: 'var(--ink)' }} />Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
+          )}
+          <div><dt><i className="sw" style={{ background: 'color-mix(in srgb, var(--accent) 22%, white)' }} />Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>
+          <div className="headline-limit">
+            <dt>Limited by</dt>
+            <dd>
+              {parts.length > 0
+                ? parts.map((p) => <span key={p.key} className="limit-rule" title={p.title}>{p.text}</span>)
+                : capBinds || costs ? fallback : 'measuring…'}
+            </dd>
+          </div>
+        </dl>
+        <p className="aside">
+          {uncapped ? (
+            <>Both floor-area rules are switched off, so only the setbacks and the height plane limit the building.</>
+          ) : byAccess ? (
+            <>Allowed is capped by road access at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>. The <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
+          ) : (
+            <>Allowed is the plan's cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
+          )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
+          <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built{uncapped ? '.' : capBinds ? `, because the envelope holds more than ${capSetter} allows.` : `, because the setbacks and height plane leave less than ${capSetter} allows.`}
+          {r.stoppedBy === 'max-storeys' && ` No rule limits the height here. The envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
+        </p>
+        {children}
+      </div>
     </section>
   )
 }
