@@ -129,7 +129,7 @@ interface AnalysisBase {
   envelopeVolumeM3: number;
   /** 'max-storeys': no enabled rule ended the envelope, the engine limit did. 'high-rise-threshold': it stops below 23 m to stay out of M33-4. 'height-band': a taller building would keep a larger distance on every storey (M55-50, B54, B55) and hold less floor area. */
   stoppedBy: StoppedBy;
-  /** Present when the plot's road access limits the class of building: M33-2 fails, so everything here is for the largest building under 23 m and 10,000 m². Absent otherwise. */
+  /** Present when the plot's road access (M33-2) limits the building: to under 23 m and 10,000 m², or to 30,000 m². Everything here is within that limit. Absent otherwise. */
   regime?: AccessRegime;
   floorTable: FloorRow[];
   budgets: Budgets;
@@ -137,7 +137,8 @@ interface AnalysisBase {
 }
 
 export interface AccessRegime {
-  kind: 'low-rise-only';
+  /** 'low-rise-only': under 23 m and 10,000 m². 'gfa-capped': a high-rise is allowed, up to 30,000 m². */
+  kind: 'low-rise-only' | 'gfa-capped';
   /** The rule that limits the class. */
   reason: string;
   note: string;
@@ -223,7 +224,7 @@ interface Regime {
  * (see BuildingClass). Each class carries a floor-area limit of its own. The class that holds the
  * most floor area is the envelope; on a tie the less regulated class wins.
  */
-function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[] }, whatIf = true): Regime {
+function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: RuleId[] }, whatIf = true): Regime {
   const { extraLargeFromM2: threshold, highRiseFromM } = RULES['M33-1'].params;
   const { plot, enabled, assumptions } = r;
   const reach = (e: LocalEnvelope) => Math.min(totalArea(e.slabs), caps.capM2);
@@ -236,25 +237,49 @@ function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[]
   const widestRow = Math.max(0, ...plot.edges.map((e) => e.rowWidthM ?? 0));
   const frontage = longestFrontage(plot, m332.minRoadM);
   const lowOnly = enabled.has('M33-2') && frontage < m332.minFrontageM;
+  // The second tier: over 30,000 m² needs the same side on a road of 18 m.
+  const largeRoadMissing = enabled.has('M33-2') && !lowOnly && longestFrontage(plot, m332.largeProjectRoadM) < m332.minFrontageM;
+  const caps = largeRoadMissing && legalCaps.capM2 > m332.largeProjectAboveM2 ? { capM2: m332.largeProjectAboveM2, bindingRuleIds: ['M33-2' as RuleId] } : legalCaps;
   // The same plot with its narrow roads at the width M33-2 asks, for a "what if" line.
-  const widened: Plot = { ...plot, edges: plot.edges.map((e) => (e.rowWidthM !== null && e.rowWidthM < m332.minRoadM ? { ...e, rowWidthM: m332.minRoadM } : e)) };
-  const withAccess = lowOnly && whatIf && longestFrontage(widened, m332.minRoadM) >= m332.minFrontageM ? pickRegime({ ...r, plot: widened }, caps, false) : null;
-  const access: AccessRegime | undefined = lowOnly
+  const widenTo = (rowM: number): Plot => ({ ...plot, edges: plot.edges.map((e) => (e.rowWidthM !== null && e.rowWidthM < rowM ? { ...e, rowWidthM: rowM } : e)) });
+  const ifRoadWere = (rowM: number) => {
+    const wider = widenTo(rowM);
+    if (!whatIf || longestFrontage(wider, rowM) < m332.minFrontageM) return {};
+    const w = pickRegime({ ...r, plot: wider }, legalCaps, false);
+    return { highRiseIfAccess: { roadWidthM: rowM, achievableGfaM2: buildable(totalArea(w.envelope.slabs), w.maxGfaM2, w.exclusive), envelopeHeightM: w.envelope.slabs[w.envelope.slabs.length - 1]?.topZ ?? 0 } };
+  };
+  const fmtM2 = (x: number) => x.toLocaleString('en-US');
+  const lowRiseOnly: AccessRegime | undefined = lowOnly
     ? {
         kind: 'low-rise-only',
         reason: 'M33-2',
-        note: `A high-rise or extra-large building needs a plot side at least ${m332.minFrontageM} m long on a road at least ${m332.minRoadM} m wide. ${widestRow >= m332.minRoadM ? `The longest such side here is ${frontage.toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so this shows the largest building under ${highRiseFromM} m and ${threshold.toLocaleString('en-US')} m².`,
-        ...(withAccess ? { highRiseIfAccess: { roadWidthM: m332.minRoadM, achievableGfaM2: buildable(totalArea(withAccess.envelope.slabs), withAccess.maxGfaM2, withAccess.exclusive), envelopeHeightM: withAccess.envelope.slabs[withAccess.envelope.slabs.length - 1]?.topZ ?? 0 } } : {}),
+        note: `A high-rise or extra-large building needs a plot side at least ${m332.minFrontageM} m long on a road at least ${m332.minRoadM} m wide. ${widestRow >= m332.minRoadM ? `The longest such side here is ${frontage.toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so this shows the largest building under ${highRiseFromM} m and ${fmtM2(threshold)} m².`,
+        ...ifRoadWere(m332.minRoadM),
       }
     : undefined;
+  /** The 30,000 m² tier is reported only where it takes floor area away: the plot could otherwise hold more. */
+  const withTier = (chosen: Regime): Regime => {
+    if (lowRiseOnly) return { ...chosen, access: lowRiseOnly };
+    if (caps === legalCaps || Math.min(totalArea(chosen.envelope.slabs), legalCaps.capM2) <= m332.largeProjectAboveM2) return chosen;
+    const wide18 = Math.max(0, ...plot.edges.filter((e) => e.rowWidthM !== null && e.rowWidthM >= m332.largeProjectRoadM).map((e) => e.rowWidthM!));
+    return {
+      ...chosen,
+      access: {
+        kind: 'gfa-capped',
+        reason: 'M33-2',
+        note: `A building over ${fmtM2(m332.largeProjectAboveM2)} m² needs a plot side at least ${m332.minFrontageM} m long on a road at least ${m332.largeProjectRoadM} m wide. ${wide18 > 0 ? `The longest such side here is ${longestFrontage(plot, m332.largeProjectRoadM).toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so floor area is capped at ${fmtM2(m332.largeProjectAboveM2)} m².`,
+        ...ifRoadWere(m332.largeProjectRoadM),
+      },
+    };
+  };
 
   const wide = lowOnly ? { slabs: [], stoppedBy: 'no-usable-floor' as const } : computeSlabs(plot, enabled, assumptions, 'wide');
   if (assumptions.sizeRegime === 'extra-large' && !lowOnly) {
-    return {
-      access,
+    return withTier({
+      access: undefined,
       envelope: wide, maxGfaM2: caps.capM2, gfaBindingRuleIds: caps.bindingRuleIds, exclusive: false,
       regime: { ...base, buildingClass: 'wide', extraLarge: true, highRise: isHighRise(wide), m334BuildingWide: true, explanation: 'Set by the user: extra-large project, so M33-4 applies to every storey.' },
-    };
+    });
   }
   const low = computeSlabs(plot, enabled, assumptions, 'low', assumptions.maxStoreys, lowOnly);
   // The low envelope is never extra-large. The wide one may be, unless the user ruled that out.
@@ -269,26 +294,26 @@ function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[]
     const explanation = extraLarge
       ? `A full build reaches ${threshold} m² or more, so the project is extra-large (M33-1) and M33-4 applies to every storey.`
       : `The envelope is a high-rise (${highRiseFromM} m or more, M33-1), so M33-4 applies to every storey, the podium included.${wideHeld ? ` Floor area is held under ${threshold} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
-    return {
-      access,
+    return withTier({
+      access: undefined,
       envelope: wide, maxGfaM2: wideHeld ? threshold : caps.capM2, gfaBindingRuleIds: wideHeld ? ['M33-1'] : caps.bindingRuleIds, exclusive: wideHeld,
       regime: { ...base, buildingClass: 'wide', extraLarge, highRise: isHighRise(wide), m334BuildingWide: true, gfaHeldBelowExtraLarge: wideHeld, explanation },
-    };
+    });
   }
   const heightHeld = low.stoppedBy === 'high-rise-threshold';
   const bandHeld = low.stoppedBy === 'height-band';
   const explanation = [
     bandHeld ? `The envelope stops at ${low.slabs.length} storeys. M55-50, B54 and B55 read the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
-    access ? access.note : heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${threshold} m² of floor area, so M33-4 does not apply (M33-1).`,
+    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${threshold} m² of floor area, so M33-4 does not apply (M33-1).`,
     lowHeld ? `Floor area is held under ${threshold} m² so the project stays below the extra-large threshold (M33-1).` : '',
   ].filter(Boolean).join(' ');
   // Low-rise only: the cap is the extra-large threshold even where the envelope falls short of it.
   const held = lowHeld || (lowOnly && caps.capM2 >= threshold);
-  return {
-    access,
+  return withTier({
+    access: undefined,
     envelope: low, maxGfaM2: held ? threshold : caps.capM2, gfaBindingRuleIds: held ? [lowOnly ? 'M33-2' : 'M33-1'] : caps.bindingRuleIds, exclusive: held,
     regime: { ...base, buildingClass: 'low', gfaHeldBelowExtraLarge: lowHeld, heightHeldBelowHighRise: heightHeld, explanation },
-  };
+  });
 }
 
 function openSpaceBudget(plot: Plot, zone: Zone, buildingType: BuildingType, enabled: ReadonlySet<RuleId>, gfaM2: number, groundSlabM2: number): OpenSpaceBudget {

@@ -1077,5 +1077,56 @@
         "why": "a high-rise needs a road >= 10 m; the road is 6 m"
       }
     ]
+  },
+  {
+    "id": 14,
+    "title": "Access ruling: 250x250, road 12 m, พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "regime",
+        "kind": "category",
+        "expected": "gfa-capped",
+        "why": "road 12 m: at least 10 m, under 18 m"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 30000,
+        "tol": 0.5,
+        "why": "M33-2: over 30,000 m2 needs an 18 m road"
+      },
+      {
+        "name": "buildable floor area",
+        "kind": "number",
+        "expected": 30000,
+        "tol": 0.5,
+        "why": "the envelope holds far more"
+      },
+      {
+        "name": "M33-2 does not fail",
+        "kind": "category",
+        "expected": "not-fail",
+        "why": "30,000 m2 on a 12 m road is allowed"
+      }
+    ]
+  },
+  {
+    "id": "14b",
+    "title": "Access ruling: the same plot on a 30 m road",
+    "checks": [
+      {
+        "name": "regime",
+        "kind": "category",
+        "expected": "none",
+        "why": "road 30 m >= 18 m"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 625000,
+        "tol": 0.5,
+        "why": "P1: FAR 10 x 62,500"
+      }
+    ]
   }
 ]

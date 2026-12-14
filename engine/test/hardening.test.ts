@@ -233,7 +233,10 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     const { analysis, designs } = all({ ...base, plot: ring(rectangle(0, 0, 400, 500)) });
     const r = okOf(analysis);
     expect(r.plot.areaM2).toBeCloseTo(200000, 2);
-    expect(r.budgets.maxGfaM2).toBeCloseTo(2000000, 1);
+    // FAR 10 gives 2,000,000 m², but over 30,000 m² needs an 18 m road (M33-2) and this one is 12 m.
+    expect(r.budgets.farCapM2).toBeCloseTo(2000000, 1);
+    expect(r.budgets.maxGfaM2).toBe(30000);
+    expect(r.regime?.kind).toBe('gfa-capped');
     expect(r.sizeRegime.extraLarge).toBe(true);
     expect(r.slabs[0]!.areaM2).toBeCloseTo(388 * 488, 1);
     // B49 on a 12 m road: storey k tops at 4.5 + 3.2(k − 1) and keeps top ÷ 2 − 12 m from the road line.
@@ -241,7 +244,7 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     expect(r.stoppedBy).toBe('max-storeys');
     expect(designs).toHaveLength(4);
     expect(designs[3]!.check.summary.pass).toBe(true);
-    for (const d of designs) expect(d.check.summary.gfaM2).toBeLessThanOrEqual(2000000 + 1e-6);
+    for (const d of designs) expect(d.check.summary.gfaM2).toBeLessThanOrEqual(30000 + 1e-6);
   });
 
   it('a road on every edge: no side rules apply, and B49 closes in from all four sides', () => {
@@ -445,6 +448,7 @@ describe('access caps the class of building (ruling): M33-2 failing means low-ri
     '30 × 30 m corner, two 6 m roads': { ...QA, plot: rect(30, 30), roads: [{ edgeIndex: 0, rowWidthM: 6 }, { edgeIndex: 3, rowWidthM: 6 }] },
     '40 × 60 m, 12 m road': { ...RECT_40x60 },
     '40 × 60 m, 30 m road, พ.5': { ...RECT_40x60, zone: 'พ.5', roads: [{ edgeIndex: 0, rowWidthM: 30 }] },
+    '250 × 250 m, 12 m road, พ.5': { plot: rect(250, 250), roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' },
     'L, 12 m road': { ...QA, plot: ring([[0, 0], [60, 0], [60, 30], [30, 30], [30, 60], [0, 60]]), roads: [{ edgeIndex: 0, rowWidthM: 12 }] },
     '12 × 50 m, 6 m road': { ...QA, plot: rect(12, 50), roads: [{ edgeIndex: 0, rowWidthM: 6 }] },
     '40 × 60 m, 9 m frontage on 12 m and the rest on 8 m': { ...QA, plot: ring([[0, 0], [9, 0], [40, 0], [40, 60], [0, 60]]), roads: [{ edgeIndex: 0, rowWidthM: 12 }, { edgeIndex: 1, rowWidthM: 8 }] },
@@ -484,7 +488,7 @@ describe('access caps the class of building (ruling): M33-2 failing means low-ri
           const r = analyze({ ...input, enabledRules, assumptions: { sizeRegime } });
           if (r.status === 'invalid') throw new Error('invalid');
           const label = `${name}, off: ${off.join(' ') || 'none'}, ${sizeRegime}`;
-          expect(r.regime?.kind, label).toBe(access ? undefined : 'low-rise-only');
+          expect(r.regime?.kind === 'low-rise-only', label).toBe(!access);
           if (access) continue;
           expect(r.envelopeHeightM, label).toBeLessThan(23);
           expect(r.budgets.achievableGfaM2, label).toBeLessThan(10000);
@@ -500,6 +504,50 @@ describe('access caps the class of building (ruling): M33-2 failing means low-ri
     const lifted = okOf(analyze({ ...cases['26 × 80 m, 6 m road']!, enabledRules: engine.RULE_IDS.filter((id) => id !== 'M33-2') }));
     expect(lifted.regime).toBeUndefined();
     expect(lifted.envelopeHeightM).toBeGreaterThan(23);
+  });
+
+  it('second tier: a 12 m road caps floor area at 30,000 m²; an 18 m road does not (QA repro, 250 × 250 m, พ.5)', () => {
+    const big = (rowWidthM: number): EngineInput => ({ plot: rect(250, 250), roads: [{ edgeIndex: 0, rowWidthM }], zone: 'พ.5', buildingType: 'condo' });
+    const r12 = okOf(analyze(big(12)));
+    expect(r12.regime).toMatchObject({ kind: 'gfa-capped', reason: 'M33-2', highRiseIfAccess: { roadWidthM: 18 } });
+    expect(r12.regime!.note).toBe('A building over 30,000 m² needs a plot side at least 12 m long on a road at least 18 m wide. The widest road here is 12 m, so floor area is capped at 30,000 m².');
+    expect(r12.budgets).toMatchObject({ maxGfaM2: 30000, gfaBindingRuleIds: ['M33-2'] });
+    expect(r12.budgets.farCapM2).toBeCloseTo(625000, 2);
+    expect(r12.budgets.achievableGfaM2).toBeCloseTo(30000, 6);
+    expect(r12.sizeRegime.extraLarge).toBe(true);
+    expect(r12.eligibility.find((l) => l.ruleId === 'M33-2')).toMatchObject({ result: 'PASS' });
+    expect(r12.regime!.highRiseIfAccess!.achievableGfaM2!).toBeGreaterThan(30000);
+    // FAR 10 × 62,500 m² = 625,000 m², and nothing holds it back on a 30 m road.
+    const r30 = okOf(analyze(big(30)));
+    expect(r30.regime).toBeUndefined();
+    expect(r30.budgets.maxGfaM2).toBeCloseTo(625000, 3);
+    expect(okOf(analyze(big(18))).regime).toBeUndefined();
+    expect(okOf(analyze(big(17.9))).regime?.kind).toBe('gfa-capped');
+    // A plot whose own cap is under 30,000 m² is not told about a limit that takes nothing away.
+    expect(okOf(analyze({ ...RECT_40x60, zone: 'พ.5' })).regime).toBeUndefined();
+    // Designs stay within the tier, and the checker fails one that does not.
+    for (const d of generateDesigns(big(12), r12)) {
+      expect(d.check.summary.gfaM2, d.id).toBeLessThanOrEqual(30000 + 1e-6);
+      expect(d.check.summary.failedRuleIds, d.id).not.toContain('M33-2');
+    }
+    const over = check({ ...big(12), volumes: [{ ...box(20, 30, 230, 230, 0, 14.1), floors: 4 }] });
+    if (over.status !== 'checked') throw new Error('invalid');
+    // 210 × 200 × 4 = 168,000 m² on a 12 m road.
+    expect(over.summary.failedRuleIds).toContain('M33-2');
+  });
+
+  it('the thin-plot warning reads the narrowest width, not area over perimeter', () => {
+    const warns = (plot: EngineInput['plot']) => {
+      const r = analyze({ ...RECT_40x60, plot });
+      if (r.status === 'invalid') throw new Error('invalid');
+      return r.warnings.filter((w) => w.code === 'sliver-plot').map((w) => w.message);
+    };
+    // A 6 × 6 m square is small, not thin. Area ÷ half the perimeter gave 3.0 m.
+    expect(warns(rect(6, 6))).toEqual([]);
+    expect(warns(rect(5, 80))).toEqual(['The plot is very thin: about 5.0 m across at its narrowest.']);
+    expect(warns(rect(40, 60))).toEqual([]);
+    // A 4 m strip lying at 45°.
+    expect(warns(ring([[0, 0], [50, 50], [50 - 4 * Math.SQRT1_2, 50 + 4 * Math.SQRT1_2], [-4 * Math.SQRT1_2, 4 * Math.SQRT1_2]]))).toEqual(['The plot is very thin: about 4.0 m across at its narrowest.']);
   });
 
   it('the checker fails a design of 23 m or more, or 10,000 m² or more, on such a plot', () => {

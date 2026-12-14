@@ -541,4 +541,25 @@ export const CASES = [
       cat('M33-2 result', 'FAIL', chk('M33-2'), 'a high-rise needs a road >= 10 m; the road is 6 m'),
     ],
   },
+  {
+    // Access ruling, second tier: over 30,000 m2 needs a road of 18 m (M33-2). FAR 10 x 62,500 = 625,000.
+    id: 14, title: 'Access ruling: 250x250, road 12 m, พ.5 (2013 plan), condo',
+    api: 'analyze',
+    input: { ring: [[0, 0], [250, 0], [250, 250], [0, 250]], roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' },
+    checks: [
+      cat('regime', 'gfa-capped', (r) => r.regime?.kind ?? 'none', 'road 12 m: at least 10 m, under 18 m'),
+      num('max GFA', 30000, (r) => r.budgets?.maxGfaM2, 'M33-2: over 30,000 m2 needs an 18 m road'),
+      num('buildable floor area', 30000, (r) => r.budgets?.achievableGfaM2, 'the envelope holds far more'),
+      cat('M33-2 does not fail', 'not-fail', notFail('M33-2'), '30,000 m2 on a 12 m road is allowed'),
+    ],
+  },
+  {
+    id: '14b', title: 'Access ruling: the same plot on a 30 m road',
+    api: 'analyze',
+    input: { ring: [[0, 0], [250, 0], [250, 250], [0, 250]], roads: [{ edgeIndex: 0, rowWidthM: 30 }], zone: 'พ.5', buildingType: 'condo' },
+    checks: [
+      cat('regime', 'none', (r) => r.regime?.kind ?? 'none', 'road 30 m >= 18 m'),
+      num('max GFA', 625000, (r) => r.budgets?.maxGfaM2, 'P1: FAR 10 x 62,500'),
+    ],
+  },
 ];
