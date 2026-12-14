@@ -1,7 +1,7 @@
 // Plot parsing and validation (PLAN.md §7). Shared by the envelope and the checker: it reads the
 // input and decides nothing about any rule.
 import { createFrame, type Frame } from './project';
-import type { LonLat, PlotError, PlotWarning, RoadEdge, Vec2 } from './types';
+import { edgeName, type LonLat, type PlotError, type PlotWarning, type RoadEdge, type Vec2 } from './types';
 
 /** Points closer than this are the same point. It matches the corner-on-edge tolerance, so a very short edge is merged away and not read as a corner on its neighbour. */
 const SAME_POINT_M = 0.05;
@@ -215,7 +215,7 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
     } else if (!Number.isInteger(road.edgeIndex) || road.edgeIndex < 0 || road.edgeIndex >= open.length) {
       errors.push({ code: 'bad-road', message: `Road edge index ${road.edgeIndex} is not an edge of the plot.`, edgeIndex: road.edgeIndex });
     } else if (!Number.isFinite(road.rowWidthM) || road.rowWidthM <= 0) {
-      errors.push({ code: 'bad-road', message: `Road width on edge ${road.edgeIndex} must be a positive number of metres.`, edgeIndex: road.edgeIndex });
+      errors.push({ code: 'bad-road', message: `Road width on edge ${edgeName(road.edgeIndex)} must be a positive number of metres.`, edgeIndex: road.edgeIndex });
     } else {
       roadByInputEdge.set(road.edgeIndex, road.rowWidthM);
     }
@@ -283,7 +283,7 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
     return { index: k.inputIndex, a: k.p, b, lengthM: dist(k.p, b), kind: width === undefined ? 'side' : 'road', rowWidthM: width ?? null };
   });
   for (const lost of roadByInputEdge.keys()) {
-    warnings.push({ code: 'road-on-degenerate-edge', message: `Edge ${lost} has no length, so its road setting was ignored.` });
+    warnings.push({ code: 'road-on-degenerate-edge', message: `Edge ${edgeName(lost)} has no length, so its road setting was ignored.` });
   }
   if (outlineArea < 0) edges = edges.reverse().map((e) => ({ ...e, a: e.b, b: e.a }));
 

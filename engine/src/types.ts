@@ -124,14 +124,19 @@ export function inputError(buildingType: BuildingType, a: Assumptions): PlotErro
 }
 
 /** GeoJSON MultiPolygon coordinates: polygons of rings of closed lon/lat positions. */
+/** The name of a plot edge as the app shows it: index 0 is A, 25 is Z, 26 is AA. */
+export function edgeName(index: number): string {
+  return index < 26 ? String.fromCharCode(65 + index) : edgeName(Math.floor(index / 26) - 1) + edgeName(index % 26);
+}
+
 export type MultiPolygonCoords = LonLat[][][];
 
 /** Labels for the modelling assumptions, so the UI can list each one as an assumption and never as law. */
 export const ASSUMPTION_INFO: Readonly<Record<keyof Assumptions, { label: string; unit: string; kind: 'ASSUMPTION'; note: string }>> = {
   groundFloorHeightM: { label: 'Ground floor height', unit: 'm', kind: 'ASSUMPTION', note: 'Floor to floor. Not a regulation value.' },
   typicalFloorHeightM: { label: 'Typical floor height', unit: 'm', kind: 'ASSUMPTION', note: 'Floor to floor. Not a regulation value.' },
-  minUsableAreaM2: { label: 'Smallest usable floor', unit: 'm²', kind: 'ASSUMPTION', note: 'A storey smaller than this ends the envelope. Not a regulation value.' },
-  minUsableWidthM: { label: 'Minimum usable width', unit: 'm', kind: 'ASSUMPTION', note: 'A storey in which no circle of this diameter fits ends the envelope. Not a regulation value.' },
+  minUsableAreaM2: { label: 'Smallest usable floor', unit: 'm²', kind: 'ASSUMPTION', note: 'A storey smaller than this is the last one counted. Not a regulation value.' },
+  minUsableWidthM: { label: 'Minimum usable width', unit: 'm', kind: 'ASSUMPTION', note: 'A storey in which no circle of this diameter fits is the last one counted. Not a regulation value.' },
   maxStoreys: { label: 'Storey limit', unit: 'storeys', kind: 'ASSUMPTION', note: 'Engine limit when no rule stops the height.' },
-  sizeRegime: { label: 'Project size regime', unit: '', kind: 'ASSUMPTION', note: "'auto' picks the envelope that holds the most floor area." },
+  sizeRegime: { label: 'Project size regime', unit: '', kind: 'ASSUMPTION', note: "'auto' picks the class of building that holds the most floor area." },
 };

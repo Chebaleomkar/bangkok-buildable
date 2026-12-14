@@ -19,8 +19,8 @@ export interface ParkingRequirement {
 
 export interface AreaStatement {
   plotAreaM2: number;
-  /** Zone FAR (P1). The base cap: the P6 bonus is not applied. */
-  farAllowed: number;
+  /** The floor area ratio the enabled rules allow: the zone FAR (P1), base cap with no P6 bonus. Null when P1 and M33-5 are both switched off: no cap. */
+  farAllowed: number | null;
   /** GFA ÷ plot area. */
   farUsed: number;
   /** The most floor area the analysis allows on this plot. */
@@ -36,7 +36,7 @@ export interface AreaStatement {
   heightM: number;
   /** Every roofed floor above ground. This is the area FAR counts (P3b). */
   gfaM2: number;
-  /** Everything built: GFA plus the basement car park. */
+  /** Everything built: GFA plus the car park, which is assumed to be a basement (unsourced). */
   builtUpAreaM2: number;
   efficiency: number | null;
   /** GFA × efficiency. Null when the efficiency has no source and no user value. */
@@ -44,7 +44,7 @@ export interface AreaStatement {
   /** Condo units, hotel keys, or net lettable area for office and commercial. */
   yield: { kind: YieldKind; value: number | null; label: string };
   parking: ParkingRequirement & {
-    /** Required spaces × area per space. Assumed to be a basement, outside the GFA. */
+    /** Required spaces × area per space. Assumed to be a basement and shown apart from the GFA. No source says a basement car park is outside FAR. */
     basementAreaM2: number | null;
   };
   /** THB. Above-ground rate × GFA, plus the basement car park. Null where the rate has no source. */
@@ -73,26 +73,28 @@ export function parkingRequired(p: { buildingType: BuildingType; gfaM2: number; 
   let byUse: string;
   switch (p.buildingType) {
     case 'condo':
+      // The bylaw tests each unit against 60 m². The statement has one unit size, which stands in for every unit.
+      const oneSize = `The test is per unit, and every unit is taken at the one size given (${p.unitSizeM2 ?? '?'} m²)`;
       if (p.unitsOrKeys === null || p.unitSizeM2 === null) {
         byUseSpaces = null;
-        byUse = 'PK2 needs a unit count';
+        byUse = 'By use: needs a unit count';
       } else if (p.unitSizeM2 >= pk1.condoUnitMinM2) {
         byUseSpaces = Math.ceil(p.unitsOrKeys * pk2.condoCarsPerUnit);
-        byUse = `PK2: ${pk2.condoCarsPerUnit} per unit, ${p.unitsOrKeys} units of ${pk1.condoUnitMinM2} m² or more`;
+        byUse = `By use: ${pk2.condoCarsPerUnit} per unit of ${pk1.condoUnitMinM2} m² or more. ${oneSize}, so all ${p.unitsOrKeys} units count`;
       } else {
         byUseSpaces = 0;
-        byUse = `PK1: units under ${pk1.condoUnitMinM2} m² need no parking by use`;
+        byUse = `By use: units under ${pk1.condoUnitMinM2} m² need no parking. ${oneSize}, so no unit counts`;
       }
       break;
     case 'hotel': {
       const rooms = p.unitsOrKeys;
       if (rooms === null) {
         byUseSpaces = null;
-        byUse = 'PK2 needs a room count';
+        byUse = 'By use: needs a room count';
       } else {
         const upTo100 = (n: number) => pk2.hotelFirstCars + Math.ceil(Math.max(0, n - pk2.hotelFirstRooms) / pk2.hotelRoomsPerCar);
         byUseSpaces = rooms <= pk2.hotelLargeAboveRooms ? upTo100(rooms) : upTo100(pk2.hotelLargeAboveRooms) + Math.ceil((rooms - pk2.hotelLargeAboveRooms) / pk2.hotelLargeRoomsPerCar);
-        byUse = `PK2: ${pk2.hotelFirstCars} for the first ${pk2.hotelFirstRooms} rooms, 1 per ${pk2.hotelRoomsPerCar} rooms to ${pk2.hotelLargeAboveRooms}, then 1 per ${pk2.hotelLargeRoomsPerCar}; ${rooms} rooms`;
+        byUse = `By use: ${pk2.hotelFirstCars} for the first ${pk2.hotelFirstRooms} rooms, 1 per ${pk2.hotelRoomsPerCar} rooms to ${pk2.hotelLargeAboveRooms}, then 1 per ${pk2.hotelLargeRoomsPerCar}; ${rooms} rooms`;
       }
       break;
     }
@@ -100,11 +102,13 @@ export function parkingRequired(p: { buildingType: BuildingType; gfaM2: number; 
     case 'commercial': {
       const [minM2, perCar] = p.buildingType === 'office' ? [pk1.officeMinM2, pk2.officeM2PerCar] : [pk1.commercialMinM2, pk2.commercialM2PerCar];
       byUseSpaces = p.gfaM2 >= minM2 ? Math.ceil(p.gfaM2 / perCar) : 0;
-      byUse = `PK2: 1 per ${perCar} m², taken on the whole GFA`;
+      byUse = p.buildingType === 'office'
+        ? `By use: 1 per ${perCar} m² of floor area`
+        : `By use: 1 per ${perCar} m² of floor area, assuming a commercial building. A department store would need 1 per ${pk2.departmentStoreM2PerCar} m²`;
       break;
     }
   }
-  const large = largeBuildingSpaces === null ? 'not a large building' : `PK3: 1 per ${RULES.PK3.params.largeBuildingM2PerCar} m² of GFA = ${largeBuildingSpaces}`;
+  const large = largeBuildingSpaces === null ? 'not a large building' : `large building: 1 per ${RULES.PK3.params.largeBuildingM2PerCar} m² of floor area = ${largeBuildingSpaces}`;
   return {
     requiredSpaces: Math.max(byUseSpaces ?? 0, largeBuildingSpaces ?? 0),
     byUseSpaces,
@@ -144,7 +148,7 @@ export function areaStatement(p: {
 
   return {
     plotAreaM2: budgets.plotAreaM2,
-    farAllowed: p.zone.far,
+    farAllowed: budgets.farAllowed,
     farUsed: gfaM2 / budgets.plotAreaM2,
     maxGfaM2: budgets.maxGfaM2,
     footprintM2: summary.groundCoverageM2,
@@ -165,9 +169,9 @@ export function areaStatement(p: {
     notes: [
       budgets.floorAreaBasisNote,
       budgets.farBonusNote,
-      'ASSUMPTION: all required parking is in a basement, outside the GFA shown. Parking floors above ground would count toward FAR (P3b).',
-      'Parking is the legal minimum (PK1 to PK3), not a market ratio.',
-      `P2b: ${RULES.P2b.params.permeableShare * 100}% of the required open space must be permeable planted ground. Not modelled.`,
+      'Assumption, unsourced: all required parking is in a basement, and that basement is left out of the floor area shown. No source says a basement car park is outside FAR. If it counts, or if the parking goes above ground, the floor area limit is reached sooner.',
+      'Parking is the legal minimum, not a market ratio.',
+      `${RULES.P2b.params.permeableShare * 100}% of the required open space must be permeable planted ground. Not modelled.`,
     ],
   };
 }

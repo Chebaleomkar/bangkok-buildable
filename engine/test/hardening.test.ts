@@ -61,7 +61,7 @@ describe('ruling 2: M55-50, B54 and B55 read the height of the whole building', 
       for (let storeys = r.slabs.length; storeys >= 1; storeys--) {
         // Over the cap the checker measures an extra-large building, which is another class.
         if (!r.floorTable[storeys - 1]!.withinGfaCap) continue;
-        const failed = checked(check({ ...input, volumes: slabVolumes(r.slabs.slice(0, storeys)) })).lines.filter((l) => ['PLOT', 'B49', 'B50', 'M55-41', 'M55-50', 'B54', 'B55', 'M33-4'].includes(l.ruleId) && !l.pass);
+        const failed = checked(check({ ...input, volumes: slabVolumes(r.slabs.slice(0, storeys)) })).lines.filter((l) => ['PLOT', 'B49', 'B50', 'M55-41', 'M55-50', 'B54', 'B55', 'M33-4'].includes(l.ruleId) && l.pass === false);
         expect(failed.map((l) => `${l.ruleId} at ${storeys} storeys, road ${rowWidthM} m`)).toEqual([]);
       }
     }
@@ -516,7 +516,7 @@ describe('access caps the class of building (ruling): M33-2 failing means low-ri
     const input = cases['26 × 80 m, 6 m road']!;
     const r = okOf(analyze(input));
     expect(r.regime).toMatchObject({ kind: 'low-rise-only', reason: 'M33-2' });
-    expect(r.regime!.note).toBe('A high-rise or extra-large building needs a plot side at least 12 m long on a road at least 10 m wide. The widest road here is 6 m, so this shows the largest building under 23 m and 10,000 m².');
+    expect(r.regime!.note).toBe('A high-rise or extra-large building needs a plot side at least 12 m long on a road with a right of way of at least 10 m. The widest road here is 6 m, so this shows the largest building under 23 m and 10,000 m².');
     expect(r.envelopeHeightM).toBeCloseTo(20.5, 6);
     expect(r.slabs).toHaveLength(6);
     expect(r.sizeRegime).toMatchObject({ extraLarge: false, highRise: false, m334BuildingWide: false });
@@ -568,7 +568,7 @@ describe('access caps the class of building (ruling): M33-2 failing means low-ri
     const big = (rowWidthM: number): EngineInput => ({ plot: rect(250, 250), roads: [{ edgeIndex: 0, rowWidthM }], zone: 'พ.5', buildingType: 'condo' });
     const r12 = okOf(analyze(big(12)));
     expect(r12.regime).toMatchObject({ kind: 'gfa-capped', reason: 'M33-2', highRiseIfAccess: { roadWidthM: 18 } });
-    expect(r12.regime!.note).toBe('A building over 30,000 m² needs a plot side at least 12 m long on a road at least 18 m wide. The widest road here is 12 m, so floor area is capped at 30,000 m².');
+    expect(r12.regime!.note).toBe('A building over 30,000 m² needs a plot side at least 12 m long on a road with a right of way of at least 18 m. The widest road here is 12 m, so floor area is capped at 30,000 m².');
     expect(r12.budgets).toMatchObject({ maxGfaM2: 30000, gfaBindingRuleIds: ['M33-2'] });
     expect(r12.budgets.farCapM2).toBeCloseTo(625000, 2);
     expect(r12.budgets.achievableGfaM2).toBeCloseTo(30000, 6);

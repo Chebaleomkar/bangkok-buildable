@@ -3,7 +3,7 @@
 // code, and nothing else (test/isolation.test.ts enforces this).
 import { parsePlot, type Plot, type PlotEdge } from '../plot';
 import { IS_RESIDENTIAL, P4_TABLE, RULES, ZONES, type P4Band } from '../rules';
-import { DEFAULT_ASSUMPTIONS, inputError, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
+import { DEFAULT_ASSUMPTIONS, edgeName, inputError, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
 import {
   leftDistance,
   pointInRing,
@@ -31,6 +31,8 @@ export interface Volume {
   topZ: number;
   /** Floors inside the volume. Left out, they are counted from the floor-height assumptions. */
   floors?: number;
+  /** What the notes call this volume, such as "tower" or "slab 1". Left out, it is "part 1", "part 2" in input order. */
+  name?: string;
 }
 
 export interface CheckInput {
@@ -53,9 +55,12 @@ export interface CheckLine {
   unit: 'm' | 'm²' | 'ratio' | '';
   /** How measured must relate to required. */
   comparison: '>=' | '<=' | 'none';
+  /** 'INFO' is a classification (it has a measured value) or a requirement the checker does not measure (`notChecked`). Neither is a pass. */
   result: 'PASS' | 'FAIL' | 'N/A' | 'INFO';
-  /** False only when result is FAIL. */
-  pass: boolean;
+  /** True for PASS and N/A, false for FAIL, null for INFO: an INFO line was not tested, so it neither passes nor fails. */
+  pass: boolean | null;
+  /** True on a legal requirement the checker does not measure. The label says which. */
+  notChecked?: true;
   status: RuleStatus | 'ENGINE';
   sourceUrl: string | null;
   /** The clause the rule comes from, as cited in the rule table. Null for the engine's own check. */
@@ -114,6 +119,7 @@ const FRONTAGE_MAX_BEND_DEG = 15;
 
 interface Solid {
   index: number;
+  name: string;
   ring: Vec2[];
   areaM2: number;
   baseZ: number;
@@ -143,6 +149,13 @@ class Worst {
   }
 }
 
+const passOf = (result: CheckLine['result']) => (result === 'FAIL' ? false : result === 'INFO' ? null : true);
+
+/** A requirement of the law that the checker does not measure: shown, never passed or failed. */
+function notCheckedLine(ruleId: RuleId, label: string, note: string, required: number | null = null, unit: CheckLine['unit'] = ''): CheckLine {
+  return { ...makeLine(ruleId, label, { required, measured: null, unit, comparison: 'none', forceResult: 'INFO', note }), notChecked: true };
+}
+
 function makeLine(
   ruleId: RuleId | 'PLOT',
   label: string,
@@ -164,7 +177,7 @@ function makeLine(
     unit: spec.unit,
     comparison: spec.comparison,
     result,
-    pass: result !== 'FAIL',
+    pass: passOf(result),
     status: rule?.status ?? 'ENGINE',
     sourceUrl: rule?.source.url ?? null,
     clause: rule?.source.clause ?? null,
@@ -197,7 +210,8 @@ function parseVolumes(volumes: readonly Volume[], plot: Plot, a: Assumptions): {
     return count;
   };
   volumes.forEach((v, index) => {
-    const bad = (message: string) => errors.push({ code: 'bad-volume', message: `Volume ${index}: ${message}`, volumeIndex: index });
+    const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim() : `part ${index + 1}`;
+    const bad = (message: string) => errors.push({ code: 'bad-volume', message: `${name[0]!.toUpperCase()}${name.slice(1)}: ${message}`, volumeIndex: index });
     if (!Array.isArray(v.polygon) || v.polygon.some((p) => !Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return bad('the footprint needs finite [longitude, latitude] points.');
     if (!Number.isFinite(v.baseZ) || !Number.isFinite(v.topZ) || v.baseZ < 0 || v.topZ <= v.baseZ) return bad('topZ must be above baseZ, and baseZ at or above ground.');
     if (v.floors !== undefined && (!Number.isInteger(v.floors) || v.floors < 1)) return bad('floors must be a whole number of 1 or more.');
@@ -208,7 +222,7 @@ function parseVolumes(volumes: readonly Volume[], plot: Plot, a: Assumptions): {
     const areaM2 = ring.length >= 3 ? ringArea(ring) : 0;
     if (areaM2 < AREA_TOL_M2) return bad('the footprint has no area.');
     const floors = v.floors ?? Math.max(1, floorsBetween(v.baseZ, v.topZ));
-    solids.push({ index, ring, areaM2, baseZ: v.baseZ, topZ: v.topZ, floors, topStorey: floorsBetween(0, v.baseZ) + floors });
+    solids.push({ index, name, ring, areaM2, baseZ: v.baseZ, topZ: v.topZ, floors, topStorey: floorsBetween(0, v.baseZ) + floors });
   });
   return { solids, errors };
 }
@@ -281,7 +295,7 @@ function cornerIntrusion(plot: Plot, solids: readonly Solid[]): { depth: number;
       for (const q of probes) {
         if (past(q) > depth) {
           depth = past(q);
-          where = `volume ${s.index} at the corner of edges ${incoming.index} and ${outgoing.index}`;
+          where = `${s.name} at the corner of edges ${edgeName(incoming.index)} and ${edgeName(outgoing.index)}`;
         }
       }
     }
@@ -291,7 +305,7 @@ function cornerIntrusion(plot: Plot, solids: readonly Solid[]): { depth: number;
 
 export function check(input: CheckInput): CheckResult {
   if (!(input.zone in ZONES)) {
-    return { status: 'invalid', errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
+    return { status: 'invalid', errors: [{ code: 'unknown-zone', message: `${String(input.zone)} (2013 plan) is not modelled, so nothing is checked.` }] };
   }
   const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
   const wrong = inputError(input.buildingType, assumptions);
@@ -331,12 +345,12 @@ export function check(input: CheckInput): CheckResult {
       const d = Math.min(...plot.edges.map((e) => pointSegmentDistance(q, e.a, e.b)));
       if (d > outside) {
         outside = d;
-        outsideWhere = `volume ${s.index}`;
+        outsideWhere = s.name;
         outsideAt = { kind: 'point', lonLat: lonLat([q]), z: s.baseZ, volumeIndex: [s.index] };
       }
     }
   }
-  lines.push(makeLine('PLOT', 'Every volume lies inside the plot', { required: 0, measured: outside, unit: 'm', comparison: '<=', note: outside > LENGTH_TOL_M ? `${outsideWhere} reaches ${outside.toFixed(2)} m outside the plot.` : '', where: outside > LENGTH_TOL_M ? outsideAt : undefined }));
+  lines.push(makeLine('PLOT', 'Every volume lies inside the plot', { required: 0, measured: outside, unit: 'm', comparison: '<=', note: outside > LENGTH_TOL_M ? `The ${outsideWhere} reaches ${outside.toFixed(2)} m outside the plot.` : '', where: outside > LENGTH_TOL_M ? outsideAt : undefined }));
 
   // M33-1 thresholds.
   lines.push(makeLine('M33-1', `High-rise threshold: ${highRise ? 'high-rise' : 'not high-rise'}`, { required: m331.highRiseFromM, measured: heightM, unit: 'm', comparison: 'none', note: `High-rise from ${m331.highRiseFromM} m. Height is taken to the top of the highest volume.` }));
@@ -350,7 +364,7 @@ export function check(input: CheckInput): CheckResult {
     const whole = { topZ: topOf(b), floors: b.reduce((m, s) => Math.max(m, s.topStorey), 0) };
     for (const s of b) buildingOf.set(s, whole);
   }
-  const at = (s: Solid, e: PlotEdge) => `volume ${s.index} (building top ${buildingOf.get(s)!.topZ.toFixed(1)} m) to edge ${e.index}`;
+  const at = (s: Solid, e: PlotEdge) => `${s.name} (building top ${buildingOf.get(s)!.topZ.toFixed(1)} m) to edge ${edgeName(e.index)}`;
   // B50's small-residential exemption is also a property of the whole building. Strict reading: floors and height and area.
   const b50p = RULES.B50.params;
   const b50Exempt = new Set<Solid>();
@@ -399,11 +413,11 @@ export function check(input: CheckInput): CheckResult {
   }
   const b50Line = worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.');
   if (b50Exempt.size > 0) {
-    const exemptNote = `Exempt (small residential), UNVERIFIED: a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2} m² is not held to bands (1) to (3). M55-41 has no such exemption and is the binding line.`;
-    b50Line.status = 'UNVERIFIED';
+    const exemptNote = `Exempt (small residential): under the bylaw a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2.toLocaleString('en-US')} m² is not held to this setback. MR 55 has no such exemption; we apply the stricter where both bind, so the national road setback line still holds this building to the same distance.`;
     if (b50.case === null) {
-      b50Line.label = `${RULES.B50.label}: exempt (small residential), UNVERIFIED`;
+      b50Line.label = `${RULES.B50.label}: exempt (small residential)`;
       b50Line.result = 'INFO';
+      b50Line.pass = passOf('INFO');
       b50Line.note = exemptNote;
     } else {
       b50Line.note += ` ${exemptNote}`;
@@ -413,7 +427,7 @@ export function check(input: CheckInput): CheckResult {
   const m5541Line = worstLine('M55-41', RULES['M55-41'].label, m5541, '>=', 'No volumes.');
   if (b50Exempt.size > 0) {
     m5541Line.status = 'UNVERIFIED';
-    m5541Line.note += ' B50 exempts a small residential building here, M55-41 does not, and the stricter rule applies. UNVERIFIED: the bylaw exemption may override the national rule; not settled.';
+    m5541Line.note += ' The bylaw exempts a small residential building here, the national rule does not, and the stricter applies. UNVERIFIED: the bylaw exemption may override the national rule; not settled.';
   }
   lines.push(m5541Line);
   lines.push(worstLine('M55-50', RULES['M55-50'].label, m5550, '>=', 'The plot has no side or rear edge.'));
@@ -430,7 +444,7 @@ export function check(input: CheckInput): CheckResult {
     for (const e of roadEdges) {
       for (const q of probes) {
         const allowed = slope * (pointSegmentDistance(q, e.a, e.b) + e.rowWidthM!);
-        b49.offer(allowed - s.topZ, { required: allowed, measured: s.topZ, where: `volume ${s.index} against the road on edge ${e.index} (${e.rowWidthM} m wide)`, locate: () => ({ kind: 'point', lonLat: lonLat([q]), z: s.topZ, volumeIndex: [s.index], edgeIndex: e.index }) });
+        b49.offer(allowed - s.topZ, { required: allowed, measured: s.topZ, where: `${s.name} against the road on edge ${edgeName(e.index)} (right of way ${e.rowWidthM} m)`, locate: () => ({ kind: 'point', lonLat: lonLat([q]), z: s.topZ, volumeIndex: [s.index], edgeIndex: e.index }) });
       }
     }
   }
@@ -459,7 +473,7 @@ export function check(input: CheckInput): CheckResult {
       }
       const [s, t] = nearest;
       const locate = (): CheckWhere => ({ kind: 'gap', lonLat: lonLat(closestPair(s.ring, ringSegments(t.ring))), z: Math.max(s.baseZ, t.baseZ), volumeIndex: [s.index, t.index] });
-      const where = `buildings holding volumes ${a[0]!.index} and ${b[0]!.index}`;
+      const where = `the buildings of ${a[0]!.name} and ${b[0]!.name}`;
       const [ha, hb] = [topOf(a), topOf(b)];
       if (extraLarge || ha >= m331.highRiseFromM || hb >= m331.highRiseFromM) {
         const need = RULES['M33-3'].params.roadWidthM;
@@ -472,12 +486,14 @@ export function check(input: CheckInput): CheckResult {
       }
     }
   }
-  lines.push(worstLine('M33-3', `${RULES['M33-3'].label} (gap between buildings)`, m333, '>=', 'No pair of separate buildings with a high-rise or extra-large one.'));
+  lines.push(worstLine('M33-3', 'Gap between separate buildings, wide enough for the fire road', m333, '>=', 'No pair of separate buildings with a high-rise or extra-large one.'));
+  // M33-3 binds every high-rise, a single tower included. The road is not modelled; only the gap between buildings is.
+  if (special) lines.push(notCheckedLine('M33-3', `${RULES['M33-3'].params.roadWidthM} m fire road all round the building: not checked`, `A high-rise or extra-large building needs an uncovered road with a carriageway at least ${RULES['M33-3'].params.roadWidthM} m wide all round it, for fire engines. The road is not modelled. The ${RULES['M33-4'].params.distanceM} m kept from the plot boundary leaves room for it.`, RULES['M33-3'].params.roadWidthM, 'm'));
   lines.push(worstLine('M55-48', RULES['M55-48'].label, m5548, '>=', 'No pair of separate buildings under 23 m.'));
 
   // Floor area.
   const far = gfaM2 / plot.areaM2;
-  lines.push(makeLine('P1', `${RULES.P1.label}: ${zone.label}`, { required: zone.far, measured: far, unit: 'ratio', comparison: '<=', note: `${gfaM2.toFixed(1)} m² of floor area on ${plot.areaM2.toFixed(1)} m² of land. Every floor counts, parking included (P3b UNVERIFIED).` }));
+  lines.push(makeLine('P1', `${RULES.P1.label}: ${zone.label}`, { required: zone.far, measured: far, unit: 'ratio', comparison: '<=', note: `${gfaM2.toFixed(1)} m² of floor area on ${plot.areaM2.toFixed(1)} m² of land. Every roofed floor counts, parking floors included, and no exemption is taken (an assumption, not yet confirmed).` }));
   lines.push(makeLine('M33-5', RULES['M33-5'].label, { required: RULES['M33-5'].params.maxFar, measured: far, unit: 'ratio', comparison: '<=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
 
   // Open space under all three denominators (RULES C1).
@@ -498,14 +514,18 @@ export function check(input: CheckInput): CheckResult {
     lines.push(makeLine(row.ruleId, RULES[row.ruleId].label, { required: row.required, measured: openSpaceM2, unit: 'm²', comparison: '>=', applicable: row.applicable, note: `${row.note}${isBindingOpen(row) ? ' This is the largest of the open-space requirements.' : ''}` }));
   }
 
-  lines.push(makeLine('P2b', RULES.P2b.label, { required: RULES.P2b.params.permeableShare * bindingOpen.required, measured: null, unit: 'm²', comparison: 'none', forceResult: 'INFO', note: `Not checked: planting is not modelled. ${RULES.P2b.params.permeableShare * 100}% of the ${bindingOpen.required.toFixed(1)} m² of required open space must be permeable planted ground.` }));
+  lines.push(notCheckedLine('P2b', RULES.P2b.label, `Not checked: planting is not modelled. ${RULES.P2b.params.permeableShare * 100}% of the ${bindingOpen.required.toFixed(1)} m² of required open space must be permeable planted ground.`, RULES.P2b.params.permeableShare * bindingOpen.required, 'm²'));
 
   // M33-2 access.
   const m332 = RULES['M33-2'].params;
   const needRow = gfaM2 > m332.largeProjectAboveM2 ? m332.largeProjectRoadM : m332.minRoadM;
   const widestRow = roadEdges.reduce((m, e) => Math.max(m, e.rowWidthM!), 0);
-  lines.push(makeLine('M33-2', `Access road width (${gfaM2 > m332.largeProjectAboveM2 ? 'over' : 'up to'} ${m332.largeProjectAboveM2} m²)`, { required: needRow, measured: widestRow, unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
-  lines.push(makeLine('M33-2', `Plot frontage on a road ≥ ${needRow} m wide`, { required: m332.minFrontageM, measured: longestFrontage(plot, needRow), unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+  lines.push(makeLine('M33-2', `Right of way of the access road (project ${gfaM2 > m332.largeProjectAboveM2 ? 'over' : 'up to'} ${m332.largeProjectAboveM2.toLocaleString('en-US')} m²)`, { required: needRow, measured: widestRow, unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+  lines.push(makeLine('M33-2', `Plot side on a road with right of way ≥ ${needRow} m`, { required: m332.minFrontageM, measured: longestFrontage(plot, needRow), unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+  if (special) {
+    lines.push(notCheckedLine('M33-2', 'Access road continues to another public road: not checked', `The road must run on at ${needRow} m or more until it joins another public road at least ${needRow} m wide. This tool has no road network.`, needRow, 'm'));
+    lines.push(notCheckedLine('M33-2', `${m332.vacantStripM} m vacant strip from the road to the building: not checked`, `A strip at least ${m332.vacantStripM} m wide must stay vacant from the road to the building. The site layout is not modelled.`, m332.vacantStripM, 'm'));
+  }
 
   // B52(6)+B53, arithmetic only. A building passes on B53 (frontage over 1/8 of its perimeter,
   // within 20 m of the road) or on B52(6) (front space wide enough, along 1/6 of its perimeter).
@@ -524,12 +544,12 @@ export function check(input: CheckInput): CheckResult {
     const onB53 = frontDistance <= f.maxFrontDistanceB53M + LENGTH_TOL_M;
     const need = onB53 ? perimeter * f.perimeterFractionB53 : perimeter * f.perimeterFractionB52;
     const slack = onB53 || frontDistance >= frontSpace - LENGTH_TOL_M ? frontage - need : -Infinity;
-    front.offer(slack, { required: need, measured: frontage, where: `volume ${ground.index}, ${frontDistance.toFixed(1)} m from the road on edge ${road.index}, perimeter ${perimeter.toFixed(1)} m, tested on ${onB53 ? 'B53 (1/8 of perimeter)' : 'B52(6) (1/6 of perimeter)'}` });
+    front.offer(slack, { required: need, measured: frontage, where: `${ground.name}, ${frontDistance.toFixed(1)} m from the road on edge ${edgeName(road.index)}, perimeter ${perimeter.toFixed(1)} m, tested on ${onB53 ? 'B53 (1/8 of perimeter)' : 'B52(6) (1/6 of perimeter)'}` });
   }
   const frontLine = worstLine('B52(6)+B53', RULES['B52(6)+B53'].label, front, '>=', 'No ground-level volume.');
   if (!frontApplies) {
     frontLine.result = 'N/A';
-    frontLine.pass = true;
+    frontLine.pass = passOf('N/A');
     frontLine.note = `Applies over ${f.appliesAboveFloors} floors or ${f.appliesAboveHeightM} m.`;
   } else {
     frontLine.note += ' Frontage is the width of the ground footprint along the road. The 6 m internal road of B52(6) is not modelled.';
@@ -538,33 +558,39 @@ export function check(input: CheckInput): CheckResult {
 
   // P4 permitted use.
   const p4 = RULES.P4.params;
-  const band: P4Band | null =
+  const band: P4Band =
     input.buildingType === 'condo' ? 'condo'
     : input.buildingType === 'hotel' ? (input.hotelRooms !== undefined && input.hotelRooms <= p4.hotelRoomBand ? 'hotel-small' : 'hotel-large')
     : input.buildingType === 'commercial' ? (gfaM2 <= p4.sizeBandM2 ? 'commercial-small' : 'commercial-large')
-    : gfaM2 > p4.sizeBandM2 ? 'office-large' : null;
-  const cell = band === null ? undefined : P4_TABLE[input.zone]?.[band];
+    : gfaM2 > p4.sizeBandM2 ? 'office-large' : 'office-small';
+  const cell = P4_TABLE[input.zone]?.[band];
+  // The law sizes office and commercial by operating area. The checker has the floor area above ground only.
+  const sizeBasis = input.buildingType === 'office' || input.buildingType === 'commercial'
+    ? ` The size band (${gfaM2 > p4.sizeBandM2 ? 'over' : 'up to'} ${p4.sizeBandM2.toLocaleString('en-US')} m²) is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors.`
+    : '';
   const station = input.nearStation ?? false;
   if (cell === undefined) {
-    lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'INFO', note: `UNVERIFIED: no sourced use-table row for ${input.buildingType} of this size in ${zone.label} yet. Treated as allowed.` }));
+    lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'INFO', note: `UNVERIFIED: no sourced use-table row for ${input.buildingType} of this size in ${zone.label} yet. Treated as allowed.${sizeBasis}` }));
   } else if (cell === 'allowed' || cell === 'not-allowed') {
-    lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: cell === 'allowed' ? 'PASS' : 'FAIL', note: cell === 'allowed' ? `Allowed in ${zone.label} with no condition.` : `Not allowed in ${zone.label}.` }));
+    lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: cell === 'allowed' ? 'PASS' : 'FAIL', note: `${cell === 'allowed' ? `Allowed in ${zone.label} with no condition.` : `Not allowed in ${zone.label}.`}${sizeBasis}` }));
   } else {
     const need = cell === 1 ? p4.cond1RowM : cell === 2 ? p4.cond2RowM : p4.cond3RowM;
-    lines.push(makeLine('P4', `${RULES.P4.label}: condition ${cell}`, { required: need, measured: widestRow, unit: 'm', comparison: '>=', forceResult: station ? 'PASS' : undefined, note: `Road right of way ≥ ${need} m, or within ${p4.stationRadiusM} m of a mass-transit station (${station ? 'set: within' : 'not set'}).` }));
+    lines.push(makeLine('P4', `${RULES.P4.label}: condition ${cell}`, { required: need, measured: widestRow, unit: 'm', comparison: '>=', forceResult: station ? 'PASS' : undefined, note: `Road right of way ≥ ${need} m, or within ${p4.stationRadiusM} m of a mass-transit station (${station ? 'set: within' : 'not set'}).${sizeBasis}` }));
     // P7 spells the road condition out. The station alternative replaces all of it.
     if (!station) {
       const p7 = RULES.P7.params;
       const needFrontage = cell === 1 ? p7.cond1FrontageM : cell === 2 ? p7.cond2FrontageM : p7.cond3FrontageM;
       const within = cell === 1 ? p7.cond1WithinM : cell === 2 ? p7.cond2WithinM : p7.cond3WithinM;
       lines.push(makeLine('P7', `Plot side on a road with right of way ≥ ${need} m`, { required: needFrontage, measured: longestFrontage(plot, need), unit: 'm', comparison: '>=' }));
-      lines.push(makeLine('P7', 'Connecting roads: not checked', { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'INFO', note: 'The road must run on to join other public roads of the widths the clause sets. The engine has no road network.' }));
-      lines.push(makeLine('P7', `Plot within ${within} m of road: not checked`, { required: within, measured: null, unit: 'm', comparison: 'none', forceResult: 'INFO', note: 'Distance of the plot from the edge of that road is not measured.' }));
+      lines.push(notCheckedLine('P7', 'Connecting roads: not checked', 'The road must run on to join other public roads of the widths the clause sets. This tool has no road network.'));
+      lines.push(notCheckedLine('P7', `Plot within ${within} m of road: not checked`, 'Distance of the plot from the edge of that road is not measured.', within, 'm'));
     }
   }
-  lines.push(makeLine('M33-8', RULES['M33-8'].label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: special ? 'INFO' : 'N/A', note: special ? 'Not modelled: a bay for a fire engine and one for an ambulance, and a clear area on the roof.' : 'Not a high-rise or extra-large building.' }));
+  lines.push(special
+    ? notCheckedLine('M33-8', RULES['M33-8'].label, 'Not modelled: a bay for a fire engine and one for an ambulance, and a clear area on the roof.')
+    : makeLine('M33-8', RULES['M33-8'].label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'N/A', note: 'Not a high-rise or extra-large building.' }));
 
-  const failedRuleIds = [...new Set(lines.filter((l) => !l.pass).map((l) => l.ruleId))];
+  const failedRuleIds = [...new Set(lines.filter((l) => l.result === 'FAIL').map((l) => l.ruleId))];
   return {
     status: 'checked',
     lines,

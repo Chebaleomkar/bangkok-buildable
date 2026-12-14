@@ -7,7 +7,7 @@ import { computeSlabs, toPolygons, type LocalSlab } from '../envelope/envelope';
 import { clipRegion, type Region } from '../envelope/footprint';
 import { signedArea, type Plot } from '../plot';
 import { IS_RESIDENTIAL, RULE_IDS, RULES } from '../rules';
-import type { Assumptions, BuildingType, Vec2, Zone } from '../types';
+import { edgeName, type Assumptions, type BuildingType, type Vec2, type Zone } from '../types';
 import { bestRect, overlapArea, rectArea, rectDepth, rectRing, rectWidth, subtractRect, toShape, type Rect, type RoadFrame, type Shape } from './rects';
 
 /** ASSUMPTIONS that shape the typologies. None is law; the ranges are the brief's. */
@@ -127,7 +127,7 @@ const unplaced = (reason: string, parameters: Record<string, number>): Massing =
 
 const rectPart = (ctx: SiteContext, role: VolumeRole, r: Rect, fromStorey: number, toStorey: number): Part => ({ role, ring: rectRing(r).map(ctx.frame.toXY), areaM2: rectArea(r), fromStorey, toStorey });
 /** What the frame's v axis measures from, for the notes. */
-const axis = (ctx: SiteContext) => (ctx.frame.alongMainRoad ? 'the main road line' : `the line of plot edge ${ctx.frame.edge.index}, which the block is aligned to`);
+const axis = (ctx: SiteContext) => (ctx.frame.alongMainRoad ? 'the main road line' : `the line of plot edge ${edgeName(ctx.frame.edge.index)}, which the block is aligned to`);
 const fmt = (n: number) => n.toFixed(1);
 
 /** Storey counts to try between two bounds: every one when there are few, an even spread otherwise. */
@@ -273,7 +273,7 @@ export function twinSlabs(ctx: SiteContext, lowerThanStoreys: number | null): Ma
   const alongRoad = a.u0 === b.u0;
   const inLine = !alongRoad && rectWidth(a) > rectDepth(a);
   const gap = alongRoad ? b.v0 - a.v1 : b.u0 - a.u1;
-  const along = ctx.frame.alongMainRoad ? 'the main road' : `plot edge ${ctx.frame.edge.index}`;
+  const along = ctx.frame.alongMainRoad ? 'the main road' : `plot edge ${edgeName(ctx.frame.edge.index)}`;
   return {
     fits: true,
     notes: [

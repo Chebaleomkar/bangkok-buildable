@@ -26,8 +26,8 @@ describe('B50 small-residential exemption (UNVERIFIED)', () => {
   it('eval case 8b comes out exempt, not FAIL', () => {
     const result = checked(check(case8b));
     const b50 = result.lines.find((l) => l.ruleId === 'B50')!;
-    expect(b50).toMatchObject({ result: 'INFO', pass: true, status: 'UNVERIFIED' });
-    expect(b50.label).toContain('exempt (small residential), UNVERIFIED');
+    expect(b50).toMatchObject({ result: 'INFO', pass: null, status: 'CONFIRMED' });
+    expect(b50.label).toContain('exempt (small residential)');
     expect(result.summary.failedRuleIds).not.toContain('B50');
   });
 
@@ -101,20 +101,20 @@ describe('requirements the engine reports and does not model', () => {
     expect(r.budgets.openSpace.requiredM2).toBeCloseTo(720, 2);
     expect(r.budgets.openSpace.permeablePlantingRequiredM2).toBeCloseTo(360, 2);
     const line = checked(check({ ...RECT_40x60, zone: 'พ.5', volumes: [tower] })).lines.find((l) => l.ruleId === 'P2b')!;
-    expect(line).toMatchObject({ result: 'INFO', pass: true, status: 'CONFIRMED' });
+    expect(line).toMatchObject({ result: 'INFO', pass: null, notChecked: true, status: 'CONFIRMED' });
     expect(line.required).toBeCloseTo(360, 2);
   });
 
   it('P3b and P6: stated as notes, and the cap stays at the base FAR', () => {
-    expect(r.budgets.floorAreaBasisNote).toContain('every roofed floor, parking floors included');
-    expect(r.budgets.farBonusNote).toContain('up to +20% possible, not modelled');
+    expect(r.budgets.floorAreaBasisNote).toContain('every roofed floor above ground, parking floors included');
+    expect(r.budgets.farBonusNote).toContain('up to +20% is possible for public benefits, not modelled');
     expect(r.budgets.maxGfaM2).toBeCloseTo(24000, 3);
   });
 
   it('M33-8: one INFO line for a high-rise, not applicable below', () => {
     const lines = (volumes: ReturnType<typeof box>[]) => checked(check({ ...RECT_40x60, volumes })).lines.filter((l) => l.ruleId === 'M33-8');
     expect(lines([tower])).toHaveLength(1);
-    expect(lines([tower])[0]).toMatchObject({ result: 'INFO', pass: true });
+    expect(lines([tower])[0]).toMatchObject({ result: 'INFO', pass: null, notChecked: true });
     expect(lines([box(6, 6, 34, 26, 0, 7.7)])[0]).toMatchObject({ result: 'N/A' });
   });
 
@@ -172,7 +172,8 @@ describe('rule table agrees with research/rules.json', () => {
     for (const rule of json) {
       if (rule.id === 'P5') continue;
       const mine: RuleRecord = RULES[rule.id as RuleId];
-      expect(mine.status, rule.id).toBe(rule.status.split(/[ (;]/)[0]);
+      // One named exception: the M55-45/46 row states the engine's choice (the limit of every road), which RULES C5 marks UNVERIFIED. The MR 55 text itself is confirmed.
+      expect(mine.status, rule.id).toBe(rule.id === 'M55-45/46' ? 'UNVERIFIED' : rule.status.split(/[ (;]/)[0]);
       // A status with a caveat in rules.json ("CONFIRMED (table); UNVERIFIED (…)") carries the caveat in the note the UI shows.
       const caveat = /UNVERIFIED|not modelled/i.exec(rule.status.slice(rule.status.indexOf(' ') + 1))?.[0];
       if (rule.status.includes(' ') && caveat) expect(mine.statusNote?.toLowerCase(), rule.id).toContain(caveat.toLowerCase());

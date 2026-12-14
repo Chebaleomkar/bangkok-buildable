@@ -86,6 +86,8 @@ export interface Budgets {
   achievableGfaM2: number;
   /** First storey at which the running total reaches the cap, or null if the envelope never does. */
   storeyReachingCap: number | null;
+  /** P1 and M33-5: the floor area ratio the enabled rules allow. Null when both are switched off: no cap. */
+  farAllowed: number | null;
   /** P3b, an ASSUMPTION for the UI to state: which floors count toward FAR. */
   floorAreaBasisNote: string;
   /** P6, for the UI to state: the FAR bonus the engine does not apply. */
@@ -149,8 +151,17 @@ export interface AccessRegime {
   highRiseIfAccess?: { roadWidthM: number; achievableGfaM2?: number; envelopeHeightM?: number };
 }
 
+/** The engine declines to analyse the plot. No floor area limit, no envelope and no designs come back. */
+export interface Refusal {
+  kind: 'zone-not-modelled';
+  /** The zone code as given. */
+  zone: string;
+  /** What to tell the user. */
+  note: string;
+}
+
 export type EngineResult =
-  | { status: 'invalid'; errors: PlotError[] }
+  | { status: 'invalid'; errors: PlotError[]; refusal?: Refusal }
   | ({ status: 'ok' } & AnalysisBase)
   | ({
       status: 'no-buildable-area';
@@ -159,8 +170,14 @@ export type EngineResult =
       message: string;
     } & AnalysisBase);
 
-export const FLOOR_AREA_BASIS_NOTE = 'ASSUMPTION (P3b, UNVERIFIED): FAR counts every roofed floor, parking floors included.';
-export const FAR_BONUS_NOTE = `FAR bonus (P6): up to +${RULES.P6.params.maxBonusPercent}% possible, not modelled. The cap shown is the base FAR.`;
+export const FLOOR_AREA_BASIS_NOTE = 'Assumption, not yet confirmed: the floor area ratio (FAR) counts every roofed floor above ground, parking floors included. No exemption is taken.';
+export const FAR_BONUS_NOTE = `Bonus floor area: up to +${RULES.P6.params.maxBonusPercent}% is possible for public benefits, not modelled. The limit shown is the base FAR.`;
+
+/** A zone the rule table has no row for, such as ส. The code is shown with its plan year, as every zone is. */
+export function zoneRefusal(zone: unknown): Refusal {
+  const code = String(zone);
+  return { kind: 'zone-not-modelled', zone: code, note: `${code} (2013 plan) is not modelled. This tool models zones ${Object.keys(ZONES).join(', ')} of the 2013 plan, so it shows no floor area limit, no buildable volume and no designs for this plot.` };
+}
 
 /** A project held under a threshold is shown this far under it (ruling: 9,999.99 m² under 10,000 m²). */
 const UNDER_THRESHOLD_M2 = 0.01;
@@ -178,7 +195,7 @@ interface Resolved {
 
 function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: false; errors: PlotError[] } {
   if (!(input.zone in ZONES)) {
-    return { ok: false, errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
+    return { ok: false, errors: [{ code: 'unknown-zone', message: zoneRefusal(input.zone).note }] };
   }
   const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
   const wrong = inputError(input.buildingType, assumptions);
@@ -186,7 +203,7 @@ function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: fals
   const parsed = parsePlot(input.plot, input.roads ?? []);
   if (!parsed.ok) return parsed;
   if (!parsed.plot.edges.some((e) => e.kind === 'road')) {
-    return { ok: false, errors: [{ code: 'no-road-edge', message: 'Mark at least one plot edge as a road. The engine does not guess one.' }] };
+    return { ok: false, errors: [{ code: 'no-road-edge', message: 'Mark at least one plot edge as a road. This tool does not guess one.' }] };
   }
   return {
     ok: true,
@@ -206,7 +223,8 @@ function gfaCaps(plot: Plot, zone: Zone, enabled: ReadonlySet<RuleId>) {
   if (enabled.has('P1')) caps.push({ ruleId: 'P1', capM2: farCapM2 });
   if (enabled.has('M33-5')) caps.push({ ruleId: 'M33-5', capM2: m33_5CapM2 });
   const capM2 = Math.min(Infinity, ...caps.map((c) => c.capM2));
-  return { farCapM2, m33_5CapM2, capM2, bindingRuleIds: caps.filter((c) => c.capM2 <= capM2 + TIE_M2).map((c) => c.ruleId) };
+  const farAllowed = enabled.has('P1') ? zone.far : enabled.has('M33-5') ? RULES['M33-5'].params.maxFar : null;
+  return { farCapM2, m33_5CapM2, capM2, farAllowed, bindingRuleIds: caps.filter((c) => c.capM2 <= capM2 + TIE_M2).map((c) => c.ruleId) };
 }
 
 interface Regime {
@@ -226,6 +244,7 @@ interface Regime {
  */
 function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: RuleId[] }, whatIf = true): Regime {
   const { extraLargeFromM2: threshold, highRiseFromM } = RULES['M33-1'].params;
+  const sixM = RULES['M33-4'].params.distanceM;
   const { plot, enabled, assumptions } = r;
   const reach = (e: LocalEnvelope) => Math.min(totalArea(e.slabs), caps.capM2);
   const isHighRise = (e: LocalEnvelope) => (e.slabs[e.slabs.length - 1]?.topZ ?? 0) >= highRiseFromM;
@@ -253,7 +272,7 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
     ? {
         kind: 'low-rise-only',
         reason: 'M33-2',
-        note: `A high-rise or extra-large building needs a plot side at least ${m332.minFrontageM} m long on a road at least ${m332.minRoadM} m wide. ${widestRow >= m332.minRoadM ? `The longest such side here is ${frontage.toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so this shows the largest building under ${highRiseFromM} m and ${fmtM2(threshold)} m².`,
+        note: `A high-rise or extra-large building needs a plot side at least ${m332.minFrontageM} m long on a road with a right of way of at least ${m332.minRoadM} m. ${widestRow >= m332.minRoadM ? `The longest such side here is ${frontage.toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so this shows the largest building under ${highRiseFromM} m and ${fmtM2(threshold)} m².`,
         ...ifRoadWere(m332.minRoadM),
       }
     : undefined;
@@ -267,7 +286,7 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
       access: {
         kind: 'gfa-capped',
         reason: 'M33-2',
-        note: `A building over ${fmtM2(m332.largeProjectAboveM2)} m² needs a plot side at least ${m332.minFrontageM} m long on a road at least ${m332.largeProjectRoadM} m wide. ${wide18 > 0 ? `The longest such side here is ${longestFrontage(plot, m332.largeProjectRoadM).toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so floor area is capped at ${fmtM2(m332.largeProjectAboveM2)} m².`,
+        note: `A building over ${fmtM2(m332.largeProjectAboveM2)} m² needs a plot side at least ${m332.minFrontageM} m long on a road with a right of way of at least ${m332.largeProjectRoadM} m. ${wide18 > 0 ? `The longest such side here is ${longestFrontage(plot, m332.largeProjectRoadM).toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so floor area is capped at ${fmtM2(m332.largeProjectAboveM2)} m².`,
         ...ifRoadWere(m332.largeProjectRoadM),
       },
     };
@@ -278,7 +297,7 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
     return withTier({
       access: undefined,
       envelope: wide, maxGfaM2: caps.capM2, gfaBindingRuleIds: caps.bindingRuleIds, exclusive: false,
-      regime: { ...base, buildingClass: 'wide', extraLarge: true, highRise: isHighRise(wide), m334BuildingWide: true, explanation: 'Set by the user: extra-large project, so M33-4 applies to every storey.' },
+      regime: { ...base, buildingClass: 'wide', extraLarge: true, highRise: isHighRise(wide), m334BuildingWide: true, explanation: `Set by the user: extra-large project, so every storey keeps ${RULES['M33-4'].params.distanceM} m from the plot boundary (M33-4).` },
     });
   }
   const low = computeSlabs(plot, enabled, assumptions, 'low', assumptions.maxStoreys, lowOnly);
@@ -292,8 +311,8 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
   if (!lowOnly && (wideGfa > lowGfa || (wideGfa === lowGfa && lowHeld && !wideHeld))) {
     const extraLarge = wideGfa >= threshold && !wideHeld;
     const explanation = extraLarge
-      ? `A full build reaches ${fmtM2(threshold)} m² or more, so the project is extra-large (M33-1) and M33-4 applies to every storey.`
-      : `The envelope is a high-rise (${highRiseFromM} m or more, M33-1), so M33-4 applies to every storey, the podium included.${wideHeld ? ` Floor area is held under ${fmtM2(threshold)} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
+      ? `A full build reaches ${fmtM2(threshold)} m² or more, so the project is extra-large (M33-1) and every storey keeps ${sixM} m from the plot boundary (M33-4).`
+      : `The largest building here is a high-rise (${highRiseFromM} m or more, M33-1), so every storey keeps ${sixM} m from the plot boundary (M33-4), the podium included.${wideHeld ? ` Floor area is held under ${fmtM2(threshold)} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
     return withTier({
       access: undefined,
       envelope: wide, maxGfaM2: wideHeld ? threshold : caps.capM2, gfaBindingRuleIds: wideHeld ? ['M33-1'] : caps.bindingRuleIds, exclusive: wideHeld,
@@ -303,8 +322,8 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
   const heightHeld = low.stoppedBy === 'high-rise-threshold';
   const bandHeld = low.stoppedBy === 'height-band';
   const explanation = [
-    bandHeld ? `The envelope stops at ${low.slabs.length} storeys. M55-50, B54 and B55 read the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
-    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${fmtM2(threshold)} m² of floor area, so M33-4 does not apply (M33-1).`,
+    bandHeld ? `The building stops at ${low.slabs.length} storeys. The distances from the boundary (M55-50, B54 and B55) are set by the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
+    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The building stops below ${highRiseFromM} m, so it is not a high-rise and the ${sixM} m high-rise distance (M33-4) does not apply. A high-rise would need ${sixM} m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${fmtM2(threshold)} m² of floor area, so the ${sixM} m high-rise distance (M33-4) does not apply.`,
     lowHeld ? `Floor area is held under ${fmtM2(threshold)} m² so the project stays below the extra-large threshold (M33-1).` : '',
   ].filter(Boolean).join(' ');
   // Low-rise only: the cap is the extra-large threshold even where the envelope falls short of it.
@@ -381,7 +400,7 @@ function ruleApplies(id: RuleId, plot: Plot, highRiseOrExtraLarge: boolean): boo
 
 export function analyze(input: EngineInput): EngineResult {
   const resolved = resolve(input);
-  if (!resolved.ok) return { status: 'invalid', errors: resolved.errors };
+  if (!resolved.ok) return { status: 'invalid', errors: resolved.errors, ...(resolved.errors[0]?.code === 'unknown-zone' ? { refusal: zoneRefusal(input.zone) } : {}) };
   const r = resolved.value;
   const { plot, enabled, assumptions } = r;
   const zone = ZONES[input.zone];
@@ -451,6 +470,7 @@ export function analyze(input: EngineInput): EngineResult {
       envelopeAreaM2,
       achievableGfaM2,
       storeyReachingCap,
+      farAllowed: caps.farAllowed,
       floorAreaBasisNote: FLOOR_AREA_BASIS_NOTE,
       farBonusNote: FAR_BONUS_NOTE,
       openSpace: openSpaceBudget(plot, zone, input.buildingType, enabled, achievableGfaM2, groundSlabM2),
@@ -461,6 +481,7 @@ export function analyze(input: EngineInput): EngineResult {
       buildingType: input.buildingType,
       gfaM2: achievableGfaM2,
       highRiseOrExtraLarge,
+      lowRiseOnly: access?.kind === 'low-rise-only',
       nearStation: input.nearStation ?? false,
       hotelRooms: input.hotelRooms,
     }),

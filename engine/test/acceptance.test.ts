@@ -149,7 +149,7 @@ describe('2. concave plots: setbacks follow every edge', () => {
     it(`${name}: the checker measures every slab clear of every edge and under the B49 plane`, () => {
       const result = checked(check({ ...input, volumes: slabVolumes(r.slabs) }));
       const geometry = result.lines.filter((l) => GEOMETRY_ROWS.includes(l.ruleId));
-      expect(geometry.filter((l) => !l.pass)).toEqual([]);
+      expect(geometry.filter((l) => l.pass === false)).toEqual([]);
       for (const id of ['B50', 'M55-50', 'B54', 'B55', 'B49']) expect(geometry.find((l) => l.ruleId === id)!.result).toBe('PASS');
     });
 
@@ -294,7 +294,7 @@ describe('6. the checker fails a deliberately bad volume', () => {
     // 28 × 20 m, 6 m from the road and sides, 10 storeys (33.3 m). B49 at y = 6: 2 × 18 = 36 m ≥ 33.3 m.
     // GFA 5,600 m², FAR 2.33. Open space 2,400 − 560 = 1,840 m² ≥ max(224, 720, 168).
     const good = checked(check({ ...RECT_40x60, volumes: [box(6, 6, 34, 26, 0, 33.3)] }));
-    expect(good.lines.filter((l) => !l.pass)).toEqual([]);
+    expect(good.lines.filter((l) => l.pass === false)).toEqual([]);
     expect(good.summary).toMatchObject({ pass: true, floors: 10, highRise: true, extraLarge: false, openSpaceBindingRuleIds: ['B52(1)/(2)', 'M33-6'] });
     expect(good.summary.gfaM2).toBeCloseTo(5600, 1);
     expect(good.summary.openSpaceM2).toBeCloseTo(1840, 1);
@@ -306,7 +306,7 @@ describe("7. the checker passes the envelope's own slabs", () => {
 
   it('on every geometric row, for the full envelope (which holds more floor area than P1 allows)', () => {
     const result = checked(check({ ...RECT_40x60, volumes: slabVolumes(r.slabs) }));
-    expect(result.lines.filter((l) => GEOMETRY_ROWS.includes(l.ruleId) && !l.pass)).toEqual([]);
+    expect(result.lines.filter((l) => GEOMETRY_ROWS.includes(l.ruleId) && l.pass === false)).toEqual([]);
     // The full envelope holds 33,941.6 m², FAR 14.14. That breaks P1 (8) and M33-5 (10), needs
     // 4% × 33,941.6 = 1,357.7 m² of open space against 1,056 (P2), and, being over 30,000 m²,
     // needs an 18 m road against 12 m (M33-2). Nothing else fails.
@@ -317,7 +317,7 @@ describe("7. the checker passes the envelope's own slabs", () => {
 
   it('on every row, for the envelope built up to the floor-area cap (storeys 1–14, 18,519.2 m²)', () => {
     const result = checked(check({ ...RECT_40x60, volumes: slabVolumes(r.slabs.slice(0, 14)) }));
-    expect(result.lines.filter((l) => !l.pass)).toEqual([]);
+    expect(result.lines.filter((l) => l.pass === false)).toEqual([]);
     expect(result.summary.pass).toBe(true);
     expect(Math.abs(result.summary.gfaM2 - 18519.2)).toBeLessThan(0.5);
     expect(Math.abs(result.summary.openSpaceM2 - 1056)).toBeLessThan(0.5);
@@ -365,12 +365,12 @@ describe('10. the same rectangle as พ.5 (2013 plan): FAR 10 equals the M33-5 c
 
   it('checks end to end: the envelope up to the cap (storeys 1–19, 23,860.2 m²) passes every row', () => {
     const result = checked(check({ ...input, volumes: slabVolumes(r.slabs.slice(0, 19)) }));
-    expect(result.lines.filter((l) => !l.pass)).toEqual([]);
+    expect(result.lines.filter((l) => l.pass === false)).toEqual([]);
     expect(result.summary.far).toBeCloseTo(23860.2 / 2400, 3);
     expect(result.lines.find((l) => l.ruleId === 'P1')).toMatchObject({ required: 10, result: 'PASS' });
     expect(result.lines.find((l) => l.ruleId === 'M33-5')).toMatchObject({ required: 10, result: 'PASS' });
     expect(result.lines.find((l) => l.ruleId === 'P4')).toMatchObject({ result: 'PASS', pass: true });
-    expect(checked(check({ ...input, zone: 'พ.4', volumes: slabVolumes(r.slabs.slice(0, 10)) })).lines.find((l) => l.ruleId === 'P4')).toMatchObject({ result: 'INFO', pass: true });
+    expect(checked(check({ ...input, zone: 'พ.4', volumes: slabVolumes(r.slabs.slice(0, 10)) })).lines.find((l) => l.ruleId === 'P4')).toMatchObject({ result: 'INFO', pass: null });
     // One more storey takes it to 24,794 m², FAR 10.33: both caps fail together. Open space still holds (3% × 24,794 = 743.8 ≤ 1,056).
     const over = checked(check({ ...input, volumes: slabVolumes(r.slabs.slice(0, 20)) }));
     expect(over.summary.failedRuleIds).toEqual(['P1', 'M33-5']);

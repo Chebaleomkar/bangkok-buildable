@@ -4,7 +4,7 @@ import { analyze, check, generateDesigns, GEOMETRIC_CHECK_IDS, parkingRequired, 
 import { RECT_40x60, rectangle, ring, toLonLat, type XY } from './fixtures';
 
 const designsFor = (input: EngineInput, options?: Parameters<typeof generateDesigns>[2]) => generateDesigns(input, analyze(input), options);
-const geometricFails = (d: Design) => d.check.lines.filter((l) => !l.pass && GEOMETRIC_CHECK_IDS.includes(l.ruleId)).map((l) => l.ruleId);
+const geometricFails = (d: Design) => d.check.lines.filter((l) => l.pass === false && GEOMETRIC_CHECK_IDS.includes(l.ruleId)).map((l) => l.ruleId);
 const byId = (designs: Design[]) => Object.fromEntries(designs.map((d) => [d.id, d])) as Record<Design['id'], Design>;
 
 /** Holds for every design on every plot: the contract with the checker, and the generator's claim against the checker's verdict. */
@@ -58,7 +58,7 @@ describe('1. the 40 × 60 m พ.5 (2013 plan) rectangle with a 12 m road', () =>
   it('the max floor area design passes every rule, tops the others and stays within the cap', () => {
     if (analysis.status !== 'ok') throw new Error(analysis.status);
     const max = d['max-area'].check.summary;
-    expect(d['max-area'].check.lines.filter((l) => !l.pass)).toEqual([]);
+    expect(d['max-area'].check.lines.filter((l) => l.pass === false)).toEqual([]);
     for (const id of ['tower-podium', 'twin-slabs', 'courtyard'] as const) expect(max.gfaM2).toBeGreaterThanOrEqual(d[id].check.summary.gfaM2);
     expect(max.gfaM2).toBeLessThanOrEqual(analysis.budgets.maxGfaM2);
     // The envelope holds 33,941.6 m², more than the cap, so the ceiling here is the FAR cap of 24,000 m².
@@ -248,8 +248,8 @@ describe('4. area statement', () => {
     }
     expect(s.assumptions.find((a) => a.key === 'efficiency')).toMatchObject({ value: 0.55, range: [0.53, 0.61] });
     expect(s.assumptions.find((a) => a.key === 'minUsableWidthM')).toMatchObject({ value: 3, kind: 'ASSUMPTION' });
-    expect(s.notes.join(' ')).toContain('every roofed floor, parking floors included');
-    expect(s.notes.join(' ')).toContain('up to +20% possible, not modelled');
+    expect(s.notes.join(' ')).toContain('every roofed floor above ground, parking floors included');
+    expect(s.notes.join(' ')).toContain('up to +20% is possible for public benefits, not modelled');
   });
 
   it('takes user overrides, and leaves unsourced lines empty', () => {

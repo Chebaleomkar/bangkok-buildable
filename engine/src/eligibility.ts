@@ -13,7 +13,7 @@ export interface EligibilityLine {
   result: 'PASS' | 'FAIL' | 'UNVERIFIED' | 'NOT_CHECKED';
   /** False only for 'FAIL'. It means "does not fail", so read `result` before showing a pass. */
   pass: boolean;
-  /** True when RULES.md has no sourced row for this zone and type: the use is treated as allowed, and that is not verified. */
+  /** True when there is no sourced row for this zone and type: the use is treated as allowed, and that is not verified. */
   unverifiedAllowed: boolean;
   requirement: string;
   finding: string;
@@ -27,6 +27,8 @@ export interface EligibilityInput {
   buildingType: BuildingType;
   gfaM2: number;
   highRiseOrExtraLarge: boolean;
+  /** The road access rules out a high-rise or extra-large building, and the building shown is kept under both. */
+  lowRiseOnly?: boolean;
   nearStation: boolean;
   hotelRooms: number | undefined;
 }
@@ -58,7 +60,7 @@ export function longestFrontage(plot: Plot, minRowM: number): number {
   return best;
 }
 
-export function p4Band(buildingType: BuildingType, gfaM2: number, hotelRooms: number | undefined): P4Band | null {
+export function p4Band(buildingType: BuildingType, gfaM2: number, hotelRooms: number | undefined): P4Band {
   const p = RULES.P4.params;
   switch (buildingType) {
     case 'condo':
@@ -69,7 +71,7 @@ export function p4Band(buildingType: BuildingType, gfaM2: number, hotelRooms: nu
     case 'commercial':
       return gfaM2 <= p.sizeBandM2 ? 'commercial-small' : 'commercial-large';
     case 'office':
-      return gfaM2 > p.sizeBandM2 ? 'office-large' : null;
+      return gfaM2 > p.sizeBandM2 ? 'office-large' : 'office-small';
   }
 }
 
@@ -81,12 +83,16 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
 
   const p4 = RULES.P4.params;
   const band = p4Band(buildingType, gfaM2, input.hotelRooms);
-  const cell = band === null ? undefined : P4_TABLE[zone]?.[band];
+  const cell = P4_TABLE[zone]?.[band];
   const zoneLabel = ZONES[zone].label;
+  // The law sizes office and commercial by operating area. The engine has the floor area above ground only.
+  const sizeBasis = buildingType === 'office' || buildingType === 'commercial'
+    ? `. The size band (${gfaM2 > p4.sizeBandM2 ? 'over' : 'up to'} ${p4.sizeBandM2.toLocaleString('en-US')} m²) is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors`
+    : '';
   if (cell === undefined) {
-    add({ ruleId: 'P4', pass: true, unverifiedAllowed: true, requirement: `Use table for ${zoneLabel}`, finding: `UNVERIFIED: no sourced use-table row for ${buildingType} of this size in ${zoneLabel} yet. Treated as allowed.` });
+    add({ ruleId: 'P4', pass: true, unverifiedAllowed: true, requirement: `Use table for ${zoneLabel}`, finding: `UNVERIFIED: no sourced use-table row for ${buildingType} of this size in ${zoneLabel} yet. Treated as allowed${sizeBasis}` });
   } else if (cell === 'allowed') {
-    add({ ruleId: 'P4', pass: true, unverifiedAllowed: false, requirement: `Allowed in ${zoneLabel} with no condition`, finding: 'Allowed' });
+    add({ ruleId: 'P4', pass: true, unverifiedAllowed: false, requirement: `Allowed in ${zoneLabel} with no condition`, finding: `Allowed${sizeBasis}` });
   } else if (cell === 'not-allowed') {
     add({ ruleId: 'P4', pass: false, unverifiedAllowed: false, requirement: `Not allowed in ${zoneLabel}`, finding: 'Not allowed' });
   } else {
@@ -97,7 +103,7 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
       pass,
       unverifiedAllowed: false,
       requirement: `Condition ${cell}: road right of way ≥ ${needRow} m, or within ${p4.stationRadiusM} m of a mass-transit station`,
-      finding: `Widest road ${widestRow} m; ${input.nearStation ? 'within' : 'not within'} ${p4.stationRadiusM} m of a station`,
+      finding: `Widest road ${widestRow} m; ${input.nearStation ? 'within' : 'not within'} ${p4.stationRadiusM} m of a station${sizeBasis}`,
     });
     // P7 spells the road condition out. The station alternative replaces all of it.
     if (!input.nearStation) {
@@ -112,16 +118,30 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
   }
 
   const m = RULES['M33-2'].params;
-  if (input.highRiseOrExtraLarge) {
+  const found = (frontage: number, needRow: number) => (frontage > 0 ? `${frontage.toFixed(1)} m of plot side on a road with right of way ≥ ${needRow} m` : `No road here has a right of way ≥ ${needRow} m (widest ${widestRow} m)`);
+  if (input.lowRiseOnly) {
+    // The building shown is under both thresholds, so the rule does not bind it. The line says why nothing larger is shown.
+    add({
+      ruleId: 'M33-2',
+      pass: false,
+      unverifiedAllowed: false,
+      requirement: `A high-rise or extra-large building needs a plot side ≥ ${m.minFrontageM} m long on a road with right of way ≥ ${m.minRoadM} m`,
+      finding: `${found(longestFrontage(plot, m.minRoadM), m.minRoadM)}. The building shown is kept under ${RULES['M33-1'].params.highRiseFromM} m and ${RULES['M33-1'].params.extraLargeFromM2.toLocaleString('en-US')} m², where this rule does not apply`,
+    });
+  } else if (input.highRiseOrExtraLarge) {
     const needRow = gfaM2 > m.largeProjectAboveM2 ? m.largeProjectRoadM : m.minRoadM;
     const frontage = longestFrontage(plot, needRow);
     add({
       ruleId: 'M33-2',
       pass: frontage >= m.minFrontageM,
       unverifiedAllowed: false,
-      requirement: `A plot side ≥ ${m.minFrontageM} m long on a road ≥ ${needRow} m wide`,
-      finding: frontage > 0 ? `${frontage.toFixed(1)} m of frontage on a road ≥ ${needRow} m wide` : `No road edge is ≥ ${needRow} m wide (widest ${widestRow} m)`,
+      requirement: `A plot side ≥ ${m.minFrontageM} m long on a road with right of way ≥ ${needRow} m`,
+      finding: found(frontage, needRow),
     });
+    // The rest of the clause, and the fire road, need a road network and a site layout the engine does not have.
+    add({ ruleId: 'M33-2', pass: true, unverifiedAllowed: false, requirement: `That road runs on at ${needRow} m or more until it joins another public road at least ${needRow} m wide`, finding: 'Connecting road: not checked' }, true);
+    add({ ruleId: 'M33-2', pass: true, unverifiedAllowed: false, requirement: `A strip at least ${m.vacantStripM} m wide stays vacant from the road to the building`, finding: `${m.vacantStripM} m vacant strip: not checked` }, true);
+    add({ ruleId: 'M33-3', pass: true, unverifiedAllowed: false, requirement: `An uncovered road with a carriageway at least ${RULES['M33-3'].params.roadWidthM} m wide all round the building, for fire engines`, finding: `${RULES['M33-3'].params.roadWidthM} m fire road round the building: not checked. The ${RULES['M33-4'].params.distanceM} m kept from the plot boundary leaves room for it` }, true);
   }
   return lines;
 }

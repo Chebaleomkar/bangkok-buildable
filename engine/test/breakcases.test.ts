@@ -143,9 +143,9 @@ describe('P4 and M33-2 eligibility', () => {
 
   it('M33-2 fails a high-rise on a road under 10 m, in the envelope result and in the checker', () => {
     const narrow: EngineInput = { ...RECT_40x60, roads: [{ edgeIndex: 0, rowWidthM: 8 }] };
-    // The envelope itself is held to what the road allows, so the eligibility list has nothing to fail.
+    // The envelope is held to what the road allows. The eligibility list still says why: one failing M33-2 line.
     expect(ok(analyze(narrow)).regime).toMatchObject({ kind: 'low-rise-only', reason: 'M33-2' });
-    expect(ok(analyze(narrow)).eligibility.some((l) => l.ruleId === 'M33-2')).toBe(false);
+    expect(ok(analyze(narrow)).eligibility.filter((l) => l.ruleId === 'M33-2')).toMatchObject([{ result: 'FAIL', pass: false, finding: 'No road here has a right of way ≥ 10 m (widest 8 m). The building shown is kept under 23 m and 10,000 m², where this rule does not apply' }]);
     const result = check({ ...narrow, volumes: [box(6, 6, 34, 26, 0, 23.7)] });
     expect(result.status === 'checked' && result.summary.failedRuleIds).toContain('M33-2');
   });
@@ -215,7 +215,7 @@ describe('fuzz: the checker agrees with the envelope on random plots', () => {
       const withinCap = r.slabs.filter((_, i) => r.floorTable[i]!.withinGfaCap);
       const result = check({ ...input, volumes: slabVolumes(withinCap.length > 0 ? withinCap : r.slabs.slice(0, 1)) });
       if (result.status !== 'checked') throw new Error(`case ${n}: checker rejected the slabs`);
-      const failed = result.lines.filter((l) => GEOMETRY_ROWS.includes(l.ruleId) && !l.pass).map((l) => `${l.ruleId}: required ${l.required}, measured ${l.measured}. ${l.note}`);
+      const failed = result.lines.filter((l) => GEOMETRY_ROWS.includes(l.ruleId) && l.pass === false).map((l) => `${l.ruleId}: required ${l.required}, measured ${l.measured}. ${l.note}`);
       expect(failed, `case ${n}: ${JSON.stringify(points)} roads ${JSON.stringify(roads)}`).toEqual([]);
     }
     expect(built).toBeGreaterThan(30);

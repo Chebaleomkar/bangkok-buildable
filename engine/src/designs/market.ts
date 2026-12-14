@@ -62,7 +62,7 @@ const PARKING: Pick<Record<keyof MarketInputs, Sourced>, 'parkingAreaPerSpaceM2'
 export const MARKET_DEFAULTS: Readonly<Record<BuildingType, Readonly<Record<keyof MarketInputs, Sourced>>>> = {
   condo: {
     ...PARKING,
-    efficiency: { value: 0.55, range: [0.53, 0.61], source: A1, note: 'The source measures against construction area with parking floors in it. Here it is applied to the GFA above ground.' },
+    efficiency: { value: 0.55, range: [0.53, 0.61], source: A1, note: 'The source measures against construction area with parking floors in it. Here it is applied to the gross floor area (GFA) above ground.' },
     unitSizeM2: { value: 40, range: [35, 45], source: A2 },
     costLowPerM2: { value: 25000, range: [24650, 39700], source: A5, note: `Residential high rise, average standard. ${Q1_2024}` },
     costHighPerM2: { value: 30000, range: [24650, 39700], source: A5, note: `Residential high rise, average standard. ${Q1_2024}` },
@@ -85,7 +85,7 @@ export const MARKET_DEFAULTS: Readonly<Record<BuildingType, Readonly<Record<keyo
 };
 
 const LABELS: Readonly<Record<keyof MarketInputs, { label: string; unit: string }>> = {
-  efficiency: { label: 'Efficiency (saleable ÷ GFA)', unit: 'ratio' },
+  efficiency: { label: 'Efficiency (saleable area ÷ gross floor area)', unit: 'ratio' },
   unitSizeM2: { label: 'Average unit or key size', unit: 'm²' },
   costLowPerM2: { label: 'Construction cost, low', unit: 'THB/m²' },
   costHighPerM2: { label: 'Construction cost, high', unit: 'THB/m²' },

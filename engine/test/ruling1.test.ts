@@ -52,7 +52,7 @@ describe('ruling 1: M33-4 applies to the whole building', () => {
   it('checker: the same podium passes once it is 6 m from the sides', () => {
     const result = check({ ...RECT_40x60, volumes: [box(6, 6, 34, 30, 0, 7.7), tower] });
     if (result.status !== 'checked') throw new Error(result.status);
-    expect(result.lines.filter((l) => !l.pass)).toEqual([]);
+    expect(result.lines.filter((l) => l.pass === false)).toEqual([]);
   });
 
   it('checker: a separate low building on the same plot is not held to 6 m', () => {

@@ -19,6 +19,7 @@ export type DesignId = 'tower-podium' | 'twin-slabs' | 'courtyard' | 'max-area';
 /** A checker volume with the floors always given and the part of the design it plays. */
 export interface DesignVolume extends Volume {
   floors: number;
+  name: string;
   role: VolumeRole;
   footprintM2: number;
 }
@@ -80,10 +81,10 @@ export const DESIGN_ASSUMPTIONS: readonly AssumptionValue[] = [
 ];
 
 const TITLES: Readonly<Record<DesignId, { name: string; summary: string }>> = {
-  'tower-podium': { name: 'Tower on podium', summary: 'One slender tower set back where the road-width height plane allows the most height, on a low podium toward the road.' },
+  'tower-podium': { name: 'Tower on podium', summary: 'One slender tower set back where the height limit from the road allows the most height, on a low podium toward the road.' },
   'twin-slabs': { name: 'Twin slabs', summary: 'Two parallel slab blocks with the fire-access gap between them, lower than the tower.' },
   courtyard: { name: 'Courtyard block', summary: 'A perimeter ring of 8 to 12 floors round an open yard that counts as open space.' },
-  'max-area': { name: 'Max floor area', summary: 'The most floor area that passes every rule: the ceiling to read the FAR cap against.' },
+  'max-area': { name: 'Max floor area', summary: 'The most floor area that passes every measured rule: the ceiling to read the floor area limit against.' },
 };
 
 export function generateDesigns(input: EngineInput, analysis: EngineResult, options: DesignOptions = {}): Design[] {
@@ -105,7 +106,16 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const capacityM2 = Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2, analysis.status === 'ok' ? analysis.slabs.reduce((sum, s) => sum + s.areaM2, 0) : 0);
 
   const build = (id: DesignId, massing: Massing): Design | null => {
+    // Notes name a volume by its part: "tower", or "slab 1" and "slab 2" where a role repeats.
+    const roleCount = new Map<VolumeRole, number>();
+    for (const part of massing.parts) roleCount.set(part.role, (roleCount.get(part.role) ?? 0) + 1);
+    const roleSeen = new Map<VolumeRole, number>();
+    const nameOf = (role: VolumeRole) => {
+      roleSeen.set(role, (roleSeen.get(role) ?? 0) + 1);
+      return roleCount.get(role) === 1 ? role : `${role} ${roleSeen.get(role)}`;
+    };
     const volumes = massing.parts.map((part): DesignVolume => ({
+      name: nameOf(part.role),
       polygon: part.ring.map((p) => plot.frame.toLonLat(p)),
       baseZ: part.fromStorey === 1 ? 0 : storeyTop(part.fromStorey - 1),
       topZ: storeyTop(part.toStorey),
@@ -188,7 +198,7 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
   const stepped = specs.map(place).filter((c) => c.massing.fits).sort((p, q) => q.gfaM2 - p.gfaM2);
   if (stepped.length === 0) return build('max-area', noUsableFloor(ctx));
 
-  const asMax = (d: Design): Design => ({ ...d, id: 'max-area', name: TITLES['max-area'].name, summary: `${TITLES['max-area'].summary} Here that is the ${d.name.toLowerCase()} massing.`, notes: [`No larger massing passes every rule, so this is the ${d.name.toLowerCase()}.`, ...d.notes] });
+  const asMax = (d: Design): Design => ({ ...d, id: 'max-area', name: TITLES['max-area'].name, summary: `${TITLES['max-area'].summary} Here that is the ${d.name.toLowerCase()} massing.`, notes: [`No larger massing passes every measured rule, so this is the ${d.name.toLowerCase()}.`, ...d.notes] });
   const passingTypology = typologies.filter((d) => d.check.summary.pass).sort((p, q) => q.check.summary.gfaM2 - p.check.summary.gfaM2)[0];
   let first: Design | null = null;
   for (let i = 0; i < stepped.length; i++) {
