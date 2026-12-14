@@ -100,7 +100,7 @@ export function createFootprintCutter(plot: Plot, fixedShapes: readonly Vec2[][]
           const d = distances[i]!;
           if (d > 0) clips.push(buffer(i, d));
         });
-        region = clips.length === 0 ? { rings: [plot.ring], areaM2: plot.areaM2 } : toRegion(difference(plotPaths, clips, FillRule.NonZero));
+        region = clips.length === 0 ? { rings: [plot.ring], areaM2: plot.outlineAreaM2 } : toRegion(difference(plotPaths, clips, FillRule.NonZero));
         cache.set(key, region);
       }
       return region;

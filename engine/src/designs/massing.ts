@@ -356,7 +356,7 @@ const levelsOf = (ctx: SiteContext, buildingClass: BuildingClass) => (buildingCl
 
 const CLASS_NOTE: Readonly<Record<BuildingClass, string>> = {
   wide: ', stepping back under the B49 plane',
-  low: `, kept under ${RULES['M33-1'].params.highRiseFromM} m and under ${RULES['M33-1'].params.extraLargeFromM2} m² so that M33-4 does not apply`,
+  low: `, kept under ${RULES['M33-1'].params.highRiseFromM} m and under ${RULES['M33-1'].params.extraLargeFromM2.toLocaleString('en-US')} m² so that M33-4 does not apply`,
 };
 
 /** The envelope's storeys stacked up to the limit, the top one trimmed from the front to land on it. */

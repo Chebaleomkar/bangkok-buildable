@@ -292,8 +292,8 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
   if (!lowOnly && (wideGfa > lowGfa || (wideGfa === lowGfa && lowHeld && !wideHeld))) {
     const extraLarge = wideGfa >= threshold && !wideHeld;
     const explanation = extraLarge
-      ? `A full build reaches ${threshold} m² or more, so the project is extra-large (M33-1) and M33-4 applies to every storey.`
-      : `The envelope is a high-rise (${highRiseFromM} m or more, M33-1), so M33-4 applies to every storey, the podium included.${wideHeld ? ` Floor area is held under ${threshold} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
+      ? `A full build reaches ${fmtM2(threshold)} m² or more, so the project is extra-large (M33-1) and M33-4 applies to every storey.`
+      : `The envelope is a high-rise (${highRiseFromM} m or more, M33-1), so M33-4 applies to every storey, the podium included.${wideHeld ? ` Floor area is held under ${fmtM2(threshold)} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
     return withTier({
       access: undefined,
       envelope: wide, maxGfaM2: wideHeld ? threshold : caps.capM2, gfaBindingRuleIds: wideHeld ? ['M33-1'] : caps.bindingRuleIds, exclusive: wideHeld,
@@ -304,8 +304,8 @@ function pickRegime(r: Resolved, legalCaps: { capM2: number; bindingRuleIds: Rul
   const bandHeld = low.stoppedBy === 'height-band';
   const explanation = [
     bandHeld ? `The envelope stops at ${low.slabs.length} storeys. M55-50, B54 and B55 read the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
-    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${threshold} m² of floor area, so M33-4 does not apply (M33-1).`,
-    lowHeld ? `Floor area is held under ${threshold} m² so the project stays below the extra-large threshold (M33-1).` : '',
+    lowRiseOnly ? lowRiseOnly.note : heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${fmtM2(threshold)} m² of floor area, so M33-4 does not apply (M33-1).`,
+    lowHeld ? `Floor area is held under ${fmtM2(threshold)} m² so the project stays below the extra-large threshold (M33-1).` : '',
   ].filter(Boolean).join(' ');
   // Low-rise only: the cap is the extra-large threshold even where the envelope falls short of it.
   const held = lowHeld || (lowOnly && caps.capM2 >= threshold);

@@ -3,8 +3,8 @@
 import { createFrame, type Frame } from './project';
 import type { LonLat, PlotError, PlotWarning, RoadEdge, Vec2 } from './types';
 
-/** Points closer than this are the same point. */
-const SAME_POINT_M = 1e-3;
+/** Points closer than this are the same point. It matches the corner-on-edge tolerance, so a very short edge is merged away and not read as a corner on its neighbour. */
+const SAME_POINT_M = 0.05;
 const ZERO_AREA_M2 = 1e-3;
 /**
  * The engine measures in UTM zone 47N, centred on 99°E. Within this window, which holds all of
@@ -57,7 +57,10 @@ export interface Plot {
   frame: Frame;
   ring: Vec2[];
   edges: PlotEdge[];
+  /** The area as drawn. Every area budget uses it. Equal to `outlineAreaM2` unless the outline was simplified. */
   areaM2: number;
+  /** The area of `ring`, the outline the envelope is cut from. */
+  outlineAreaM2: number;
   perimeterM: number;
 }
 
@@ -245,7 +248,7 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
     }
     outline = indices.map((i) => kept[i]!);
     const simple = outline.map((k) => k.p);
-    warnings.push({ code: 'simplified-outline', message: `The outline has ${kept.length} corners. It was simplified to ${outline.length}, moving the boundary by at most ${tolerance.toFixed(2)} m and the area from ${Math.abs(area).toFixed(1)} to ${Math.abs(signedArea(simple)).toFixed(1)} m². Every result is for the simplified outline.` });
+    warnings.push({ code: 'simplified-outline', message: `The outline has ${kept.length} corners. It was simplified to ${outline.length}, moving the boundary by at most ${tolerance.toFixed(2)} m. The buildable shape is cut from the simplified outline (${Math.abs(signedArea(simple)).toFixed(1)} m²). The plot area and every floor-area and open-space budget use the outline as drawn (${Math.abs(area).toFixed(1)} m²).` });
   }
   // A corner on another edge makes a spike of no width or an edge that runs back along another:
   // the outline no longer bounds one area, and a road frontage would be counted twice.
@@ -284,7 +287,8 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
   }
   if (outlineArea < 0) edges = edges.reverse().map((e) => ({ ...e, a: e.b, b: e.a }));
 
-  const areaM2 = Math.abs(outlineArea);
+  // Simplifying is for the shape only (ruling). The plot area and every budget keep the drawn area.
+  const areaM2 = Math.abs(area);
   const perimeterM = edges.reduce((sum, e) => sum + e.lengthM, 0);
   if (areaM2 < TINY_PLOT_M2) {
     warnings.push({ code: 'tiny-plot', message: `The plot is ${areaM2.toFixed(0)} m², under ${TINY_PLOT_M2} m². Results are indicative only.` });
@@ -294,5 +298,5 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
   if (widthM < SLIVER_WIDTH_M) {
     warnings.push({ code: 'sliver-plot', message: `The plot is very thin: about ${widthM.toFixed(1)} m across at its narrowest.` });
   }
-  return { ok: true, plot: { frame, ring: edges.map((e) => e.a), edges, areaM2, perimeterM }, warnings };
+  return { ok: true, plot: { frame, ring: edges.map((e) => e.a), edges, areaM2, outlineAreaM2: Math.abs(outlineArea), perimeterM }, warnings };
 }

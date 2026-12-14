@@ -210,6 +210,44 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     }
   });
 
+  it('a simplified outline shapes the envelope only: the plot area and every budget use the area as drawn (ruling)', () => {
+    // QA repro: a 120-corner circle of radius 40 m. Drawn area ½ × 120 × 40² × sin(3°) = 5,024.3 m².
+    const drawn = 0.5 * 120 * 1600 * Math.sin((2 * Math.PI) / 120);
+    const input: EngineInput = { ...base, zone: 'ย.10', plot: ring(circle(120, 40)), roads: [{ edgeIndex: 0, rowWidthM: 30 }] };
+    const r = okOf(analyze(input));
+    expect(r.warnings.map((w) => w.code)).toContain('simplified-outline');
+    expect(r.plot.edges.length).toBeLessThanOrEqual(32);
+    expect(r.plot.areaM2).toBeCloseTo(drawn, 1);
+    expect(r.budgets.plotAreaM2).toBeCloseTo(drawn, 1);
+    // ย.10 (2013 plan): FAR 8. M33-5: FAR 10.
+    expect(r.budgets.farCapM2).toBeCloseTo(8 * drawn, 0);
+    expect(r.budgets.m33_5CapM2).toBeCloseTo(10 * drawn, 0);
+    // B52(1)/(2): 30% of the land for a residential building.
+    expect(r.budgets.openSpace.byRule.find((b) => b.ruleId === 'B52(1)/(2)')!.requiredM2).toBeCloseTo(0.3 * drawn, 0);
+    expect(r.budgets.openSpace.providedAtFullCoverageM2).toBeCloseTo(drawn - r.slabs[0]!.areaM2, 3);
+    // The checker divides by the same area.
+    const c = check({ ...input, volumes: [{ ...box(-10, -10, 10, 10, 0, 20.5), floors: 6 }] });
+    if (c.status !== 'checked') throw new Error('invalid');
+    expect(c.summary.far).toBeCloseTo(2400 / drawn, 5);
+    expect(c.summary.openSpaceM2).toBeCloseTo(drawn - 400, 1);
+    // The shape is the simplified one, which is smaller here, and the warning gives both areas.
+    expect(r.warnings.find((w) => w.code === 'simplified-outline')!.message).toMatch(/cut from the simplified outline \(49\d\d\.\d m²\)\. The plot area and every floor-area and open-space budget use the outline as drawn \(5024\.3 m²\)/);
+    // An outline that is not simplified has one area.
+    const plain = okOf(analyze(base));
+    expect(plain.budgets.plotAreaM2).toBeCloseTo(2400, 3);
+  });
+
+  it('corners closer than 5 cm are one corner, and thresholds are written with a separator', () => {
+    // A 2 cm edge at the corner (40,0): the two points merge and the plot is the plain rectangle.
+    const r = okOf(analyze({ ...base, plot: ring([[0, 0], [40, 0], [40, 0.02], [40, 60], [0, 60]]) }));
+    expect(r.plot.edges).toHaveLength(4);
+    expect(r.plot.areaM2).toBeCloseTo(2400, 0);
+    const held = okOf(analyze({ ...RECT_40x60, zone: 'พ.5', roads: [{ edgeIndex: 0, rowWidthM: 6 }] }));
+    expect(held.sizeRegime.explanation).toContain('10,000 m²');
+    expect(held.sizeRegime.explanation).not.toContain('10000');
+    for (const d of generateDesigns({ ...RECT_40x60, zone: 'พ.5', roads: [{ edgeIndex: 0, rowWidthM: 6 }] }, held)) expect(d.notes.join(' '), d.id).not.toContain('10000');
+  });
+
   it('a plot of up to 32 corners is never simplified', () => {
     const r = okOf(analyze({ ...base, plot: ring(circle(32, 40)) }));
     expect(r.plot.edges).toHaveLength(32);

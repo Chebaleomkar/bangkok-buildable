@@ -340,7 +340,7 @@ export function check(input: CheckInput): CheckResult {
 
   // M33-1 thresholds.
   lines.push(makeLine('M33-1', `High-rise threshold: ${highRise ? 'high-rise' : 'not high-rise'}`, { required: m331.highRiseFromM, measured: heightM, unit: 'm', comparison: 'none', note: `High-rise from ${m331.highRiseFromM} m. Height is taken to the top of the highest volume.` }));
-  lines.push(makeLine('M33-1', `Extra-large threshold: ${extraLarge ? 'extra-large' : 'not extra-large'}`, { required: m331.extraLargeFromM2, measured: Math.max(gfaM2, largestFloorM2), unit: 'm²', comparison: 'none', note: `Extra-large from ${m331.extraLargeFromM2} m² in total or on any one floor.` }));
+  lines.push(makeLine('M33-1', `Extra-large threshold: ${extraLarge ? 'extra-large' : 'not extra-large'}`, { required: m331.extraLargeFromM2, measured: Math.max(gfaM2, largestFloorM2), unit: 'm²', comparison: 'none', note: `Extra-large from ${m331.extraLargeFromM2.toLocaleString('en-US')} m² in total or on any one floor.` }));
 
   // Distances to plot edges. M33-4, M55-50, B54 and B55 are classed by the height and floors of the
   // whole building a volume belongs to, not by the volume's own top (ruling, 14 Dec).
