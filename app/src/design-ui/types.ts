@@ -12,13 +12,15 @@ export interface ViewVolume {
   topZ: number
 }
 
-/** A market input. `source: null` is shown as "assumption, source pending". Never law. */
+/** A market input. `value: null` means no sourced figure exists. Never law. */
 export interface Assumption {
   key: string
   label: string
-  value: number
+  value: number | null
   unit: string
-  source: string | null
+  source: string
+  range: readonly [number, number] | null
+  note?: string
 }
 
 export interface AreaView {
@@ -30,12 +32,16 @@ export interface AreaView {
   builtUpM2: number
   footprintM2: number
   coverage: number
-  saleableM2: number
-  yield: { count: number; label: string }
-  parkingSpaces: number
-  basementParking: boolean
-  costThb: { low: number; high: number }
+  openSpaceM2: number
+  openSpaceRequiredM2: number
+  floors: number
+  heightM: number
+  saleableM2: number | null
+  yield: { value: number | null; label: string }
+  parking: { spaces: number; ruleIds: readonly string[]; basis: string; basementAreaM2: number | null }
+  costThb: { low: number | null; high: number | null }
   assumptions: readonly Assumption[]
+  notes: readonly string[]
 }
 
 export interface FindingLine {
@@ -50,6 +56,8 @@ export interface FindingLine {
   result: LineResult
   status: RuleStatus
   sourceUrl: string | null
+  clause: string | null
+  thaiQuote: string | null
   note: string
   /** Passes with no slack left: this rule shaped the design. */
   binding: boolean
@@ -60,11 +68,29 @@ export interface Pin {
   ruleId: string
   position: Position3
   kind: 'fail' | 'binding'
+  /** The measured span (setback or gap), drawn as a line. Absent for point findings. */
+  span: readonly [Position3, Position3] | null
+  /** Rank among pins at the same spot, so stacked labels do not overlap. */
+  stack: number
+  /** True when the line has no place of its own and the pin sits at the plot centre. */
+  atPlot: boolean
 }
 
-export type Checklist =
-  | { kind: 'checked'; lines: readonly FindingLine[]; passCount: number; testedCount: number }
-  | { kind: 'invalid'; errors: readonly string[] }
+export interface DesignView {
+  id: string
+  name: string
+  summary: string
+  notes: readonly string[]
+  volumes: readonly ViewVolume[]
+  area: AreaView
+  /** The checker's verdict. The generator's own `fits` flag is not shown as one. */
+  pass: boolean
+  lines: readonly FindingLine[]
+  passCount: number
+  testedCount: number
+  pins: readonly Pin[]
+  elevation: { frontageM: number; heightM: number; bars: readonly ElevationBar[] }
+}
 
 /** One bar of the street elevation: metres along the road edge, metres above ground. */
 export interface ElevationBar {
@@ -72,17 +98,4 @@ export interface ElevationBar {
   x1: number
   z0: number
   z1: number
-}
-
-export interface DesignView {
-  id: string
-  name: string
-  typology: string
-  volumes: readonly ViewVolume[]
-  area: AreaView
-  checklist: Checklist
-  pins: readonly Pin[]
-  /** FAIL or binding lines that have no spot on the model (area budgets, eligibility). */
-  unpinned: readonly string[]
-  elevation: { frontageM: number; heightM: number; bars: readonly ElevationBar[] }
 }

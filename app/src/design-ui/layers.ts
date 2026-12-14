@@ -1,19 +1,32 @@
 import type { Layer } from '@deck.gl/core'
-import { PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { LineLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { ACCENT_RGB } from '../theme'
 import type { DesignView, Pin, ViewVolume } from './types'
 
 const INK: [number, number, number] = [28, 27, 26]
 const PAPER: [number, number, number] = [250, 249, 246]
 
-/** Pins for FAIL lines and lines at their limit, labelled by rule ID. The focused one is enlarged. */
 /** `layerProps` is spread into every layer, for MapView's `beforeId` placement. */
 export type LayerPlacement = { beforeId?: string }
 
+/** Pins for FAIL lines and lines at their limit, labelled by rule ID, with the measured span drawn. The focused one is enlarged. */
 export function findingPins(design: DesignView, selectedFindingId: string | null, layerProps: LayerPlacement = {}): Layer[] {
   const colour = (p: Pin): [number, number, number] => (p.kind === 'fail' ? ACCENT_RGB : INK)
   const focused = (p: Pin) => p.lineId === selectedFindingId
+  const spans = design.pins.filter((p) => p.span)
   return [
+    new LineLayer<Pin>({
+      id: `design-pin-spans-${design.id}`,
+      ...layerProps,
+      data: spans,
+      getSourcePosition: (p) => [...p.span![0]],
+      getTargetPosition: (p) => [...p.span![1]],
+      getColor: colour,
+      getWidth: (p) => (focused(p) ? 3 : 2),
+      widthUnits: 'pixels',
+      parameters: { depthCompare: 'always' },
+      updateTriggers: { getWidth: selectedFindingId },
+    }),
     new ScatterplotLayer<Pin>({
       id: `design-pins-${design.id}`,
       ...layerProps,
@@ -39,7 +52,7 @@ export function findingPins(design: DesignView, selectedFindingId: string | null
       getText: (p) => p.ruleId,
       getSize: (p) => (focused(p) ? 14 : 12),
       getColor: colour,
-      getPixelOffset: [0, -16],
+      getPixelOffset: (p) => [0, -16 - 18 * p.stack],
       fontFamily: 'ui-sans-serif, system-ui, "Segoe UI", sans-serif',
       fontWeight: 600,
       background: true,

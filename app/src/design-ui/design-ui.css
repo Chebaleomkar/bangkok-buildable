@@ -98,6 +98,12 @@
 .is-fail > td.num:nth-of-type(3) { color: var(--dui-accent); font-weight: 600; }
 .is-na .dui-verdict, .is-info .dui-verdict { color: var(--dui-muted); font-weight: 400; }
 .is-na .dui-label { color: var(--dui-muted); }
+.dui-pinmark.is-plot { border-style: dotted; }
+.dui-clause { margin-top: 4px; font-size: 11.5px; color: var(--dui-muted); }
+.dui-clause summary { cursor: pointer; width: fit-content; }
+.dui-clause blockquote { margin: 4px 0 0; padding-left: 8px; border-left: 2px solid var(--dui-rule); color: var(--dui-ink); font-size: 12.5px; line-height: 1.6; }
+.dui-notes { margin: 8px 0 0; padding-left: 16px; font-size: 11.5px; color: var(--dui-muted); }
+.dui-rulerefs { font-size: 11px; color: var(--dui-muted); }
 .dui-binding { display: block; font-size: 11px; color: var(--dui-muted); }
 .dui-invalid { margin: 0; color: var(--dui-accent); }
 .dui-errors { margin: 6px 0 0; padding-left: 18px; }

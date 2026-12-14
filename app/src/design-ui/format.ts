@@ -19,3 +19,9 @@ export function fmtValue(v: number | null, unit: string): string {
 }
 
 export const fmtComparison = (c: '>=' | '<=' | 'none') => (c === '>=' ? '≥ ' : c === '<=' ? '≤ ' : '')
+
+export function fmtAssumption(a: { value: number | null; unit: string }): string {
+  if (a.value === null) return '–'
+  if (a.unit === 'ratio') return fmtPercent(a.value)
+  return `${int.format(a.value)} ${a.unit}`
+}

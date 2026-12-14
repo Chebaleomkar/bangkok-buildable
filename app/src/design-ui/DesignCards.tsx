@@ -7,6 +7,8 @@ type Props = {
   onSelect: (id: string) => void
 }
 
+const orNone = (v: number | null, fmt: (n: number) => string) => (v === null ? <span className="dui-pending">No sourced figure</span> : fmt(v))
+
 const ELEV_W = 132
 const ELEV_H = 84
 
@@ -34,10 +36,11 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
   const rows: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
     { label: 'Gross floor area', cell: (d) => fmtArea(d.area.gfaM2) },
     { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtRatio(d.area.farAllowed)}</span></> },
-    { label: 'Saleable area', cell: (d) => fmtArea(d.area.saleableM2) },
-    { label: 'Yield', cell: (d) => `${fmtInt(d.area.yield.count)} ${d.area.yield.label}` },
-    { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parkingSpaces) + (d.area.basementParking ? ' (basement)' : '') },
-    { label: 'First cost', cell: (d) => fmtBahtRange(d.area.costThb.low, d.area.costThb.high) },
+    { label: 'Height', cell: (d) => `${d.area.heightM.toFixed(1)} m, ${d.area.floors} fl` },
+    { label: 'Saleable area', cell: (d) => orNone(d.area.saleableM2, fmtArea) },
+    { label: 'Yield', cell: (d) => orNone(d.area.yield.value, fmtInt) },
+    { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parking.spaces) },
+    { label: 'First cost', cell: (d) => (d.area.costThb.low === null || d.area.costThb.high === null ? <span className="dui-pending">No sourced figure</span> : fmtBahtRange(d.area.costThb.low, d.area.costThb.high)) },
   ]
   return (
     <div className="dui dui-sheet-wrap">
@@ -49,20 +52,15 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
             </th>
             {designs.map((d) => {
               const selected = d.id === selectedId
-              const checks = d.checklist
-              const failing = checks.kind === 'checked' ? checks.testedCount - checks.passCount : null
+              const failing = d.testedCount - d.passCount
               return (
                 <th key={d.id} scope="col" className={selected ? 'dui-option is-selected' : 'dui-option'}>
-                  <button type="button" className="dui-option-btn" onClick={() => onSelect(d.id)} aria-pressed={selected}>
+                  <button type="button" className="dui-option-btn" onClick={() => onSelect(d.id)} aria-pressed={selected} title={d.summary}>
                     <Elevation design={d} scale={scale} />
                     <span className="dui-option-name">{d.name}</span>
-                    {checks.kind === 'checked' ? (
-                      <span className={failing ? 'dui-passcount has-fail' : 'dui-passcount'}>
-                        {checks.passCount}/{checks.testedCount} checks pass
-                      </span>
-                    ) : (
-                      <span className="dui-passcount has-fail">Not checked: invalid volumes</span>
-                    )}
+                    <span className={d.pass ? 'dui-passcount' : 'dui-passcount has-fail'}>
+                      {d.pass ? 'Passes every check' : `Fails ${failing} of ${d.testedCount} checks`}
+                    </span>
                   </button>
                 </th>
               )

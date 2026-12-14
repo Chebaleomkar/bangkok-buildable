@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AmbientLight, LightingEffect, _SunLight } from '@deck.gl/core'
 import { SolidPolygonLayer } from '@deck.gl/layers'
-import { featureCollection, polygon, union } from '@turf/turf'
 import type { LonLat, ViewVolume } from './types'
 
 export type SunMoment = { month: number; day: number; hour: number }
@@ -13,6 +12,8 @@ const BANGKOK_UTC_OFFSET_H = 7
 const YEAR = 2026
 /** Below this the shadows run off the map and say nothing useful. */
 const MIN_ALTITUDE_DEG = 2
+/** Opaque shade colour: the blend takes the darker of this and the ground. */
+const SHADE: [number, number, number, number] = [214, 212, 207, 255]
 
 /** Epoch ms for a Bangkok wall-clock time, independent of the machine's time zone. */
 export const bangkokTimestamp = (m: SunMoment) =>
@@ -52,7 +53,9 @@ type Ring = [number, number][]
 
 /**
  * Ground shadows of prisms, projected along the sun ray. Each prism gives its footprint at the base
- * and top offsets plus one quad per wall; their union is the exact shadow, so overlaps shade once.
+ * and top offsets plus one quad per wall; together they cover the exact shadow. They blend with
+ * `min`, so the result is min(ground, shade): overlapping pieces shade once, and ground already
+ * darker than the shade (roads, other shadows) is left as it is.
  */
 export function sunShadowLayer(casters: readonly ViewVolume[], moment: SunMoment, layerProps: { beforeId?: string } = {}) {
   const pieces: Ring[] = []
@@ -76,16 +79,13 @@ export function sunShadowLayer(casters: readonly ViewVolume[], moment: SunMoment
       }
     }
   }
-  const close = (r: Ring) => [...r, r[0]!]
-  const merged = pieces.length > 1 ? union(featureCollection(pieces.map((r) => polygon([close(r)])))) : null
-  const geometry = merged?.geometry
-  const rings: Ring[][] = !geometry ? [] : geometry.type === 'Polygon' ? [geometry.coordinates as Ring[]] : (geometry.coordinates as Ring[][])
-  return new SolidPolygonLayer<Ring[]>({
+  return new SolidPolygonLayer<Ring>({
     id: 'sun-shadows',
     ...layerProps,
-    data: rings,
+    data: pieces,
     getPolygon: (r) => r,
-    getFillColor: [28, 27, 26, 56],
-    parameters: { depthWriteEnabled: false },
+    getFillColor: SHADE,
+    updateTriggers: { getPolygon: [moment.month, moment.day, moment.hour] },
+    parameters: { depthWriteEnabled: false, blend: true, blendColorOperation: 'min', blendAlphaOperation: 'max' },
   })
 }

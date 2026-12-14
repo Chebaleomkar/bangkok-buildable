@@ -3,7 +3,8 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { PolygonLayer } from '@deck.gl/layers'
-import { AreaStatement, Checklist, DesignCards, SunControl, designLayers, sunShadowLayer, toDesignView, useSunShadow, type DesignView, type EngineDesign } from './index'
+import { AreaStatement, Checklist, DesignCards, SunControl, designLayers, sunShadowLayer, toDesignView, useSunShadow, type DesignView } from './index'
+import type { Design } from '@engine'
 import { localFrame } from './locate'
 import type { LonLat, ViewVolume } from './types'
 import fixture from './fixtures/designs.json'
@@ -30,7 +31,7 @@ const CONTEXT: ViewVolume[] = [
 }))
 
 function loadDesigns(): DesignView[] {
-  const base = fixture.designs.map((d) => toDesignView(d as unknown as EngineDesign, site))
+  const base = fixture.designs.map((d) => toDesignView(d as unknown as Design, site))
   return Array.from({ length: OPTION_COUNT }, (_, i) => {
     const d = base[i % base.length]!
     return i < base.length ? d : { ...d, id: `${d.id}-${i}`, name: `${d.name} (copy)` }
@@ -103,7 +104,7 @@ export function Demo() {
       <aside className="dui-demo-panel">
         <header>
           <h1>Concept options</h1>
-          <p className="dui-demo-site">40 × 60 m plot, {fixture.site.zoneLabel}, condo, one 12 m road on the south edge. Fixture data from the engine checker.</p>
+          <p className="dui-demo-site">40 × 60 m plot, {fixture.site.zoneLabel}, condo, one 8 m road on the south edge. Fixture data from the engine checker.</p>
         </header>
         <DesignCards designs={designs} selectedId={selectedId} onSelect={(id) => { setSelectedId(id); setFocusedLineId(null) }} />
         <AreaStatement design={design} />
