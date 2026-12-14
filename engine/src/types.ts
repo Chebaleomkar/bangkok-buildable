@@ -90,6 +90,7 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
 export type PlotError =
   | { code: 'too-few-points'; message: string }
   | { code: 'bad-coordinate'; message: string }
+  | { code: 'bad-input'; message: string }
   | { code: 'zero-area'; message: string }
   | { code: 'self-intersection'; message: string; at: LonLat }
   | { code: 'bad-road'; message: string; edgeIndex: number }
@@ -98,8 +99,28 @@ export type PlotError =
   | { code: 'bad-volume'; message: string; volumeIndex: number };
 
 export interface PlotWarning {
-  code: 'tiny-plot' | 'sliver-plot' | 'road-on-degenerate-edge';
+  code: 'tiny-plot' | 'sliver-plot' | 'road-on-degenerate-edge' | 'simplified-outline';
   message: string;
+}
+
+const BUILDING_TYPES: readonly BuildingType[] = ['condo', 'hotel', 'office', 'commercial'];
+/** Engine limits on the assumptions, so that a mistyped value gives an error and not a loop or a NaN. Not regulation values. */
+const FLOOR_HEIGHT_RANGE_M = [1, 50] as const;
+const MAX_STOREYS_LIMIT = 500;
+
+/** The first thing wrong with the building type or the assumptions, or null. Shared by the envelope and the checker. */
+export function inputError(buildingType: BuildingType, a: Assumptions): PlotError | null {
+  const bad = (message: string): PlotError => ({ code: 'bad-input', message });
+  if (!BUILDING_TYPES.includes(buildingType)) return bad(`Building type "${String(buildingType)}" is not one of ${BUILDING_TYPES.join(', ')}.`);
+  for (const key of ['groundFloorHeightM', 'typicalFloorHeightM'] as const) {
+    if (!(a[key] >= FLOOR_HEIGHT_RANGE_M[0] && a[key] <= FLOOR_HEIGHT_RANGE_M[1])) return bad(`${ASSUMPTION_INFO[key].label} must be between ${FLOOR_HEIGHT_RANGE_M[0]} and ${FLOOR_HEIGHT_RANGE_M[1]} m.`);
+  }
+  for (const key of ['minUsableAreaM2', 'minUsableWidthM'] as const) {
+    if (!(a[key] >= 0 && Number.isFinite(a[key]))) return bad(`${ASSUMPTION_INFO[key].label} must be zero or more.`);
+  }
+  if (!(Number.isInteger(a.maxStoreys) && a.maxStoreys >= 1 && a.maxStoreys <= MAX_STOREYS_LIMIT)) return bad(`${ASSUMPTION_INFO.maxStoreys.label} must be a whole number from 1 to ${MAX_STOREYS_LIMIT}.`);
+  if (!['auto', 'extra-large', 'standard'].includes(a.sizeRegime)) return bad(`${ASSUMPTION_INFO.sizeRegime.label} must be auto, extra-large or standard.`);
+  return null;
 }
 
 /** GeoJSON MultiPolygon coordinates: polygons of rings of closed lon/lat positions. */

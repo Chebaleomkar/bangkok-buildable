@@ -95,17 +95,20 @@ describe('1. rectangle 40 × 60 m, one road edge (ROW 12 m), ย.10 (2013 plan),
     expect(storey15.distanceM).toBeCloseTo(49.3 / 2 - 12, 6);
   });
 
-  // Standard regime, forced, to show the stepped classes (road edge: B50 1.2 m, then B55 2 m above 15 m):
-  //   tops ≤ 9 m   (storeys 1–2): sides 2, rear 2, road 1.2 → 36 × 56.8 = 2,044.8
-  //   tops 9–15 m  (storeys 3–4): sides 3, rear 3, road 1.2 → 34 × 55.8 = 1,897.2
-  //   tops 15–23 m (storeys 5–6): sides 3, rear 3, road 2   → 34 × 55   = 1,870.0
-  // Storey 7 tops out at 23.7 m. That would make the building a high-rise and put M33-4's 6 m on
-  // every storey below it (Ruling 1), so this envelope ends at storey 6. It holds 11,624 m², over the 10,000 m² limit.
-  it('steps the footprint at 9 m and stops below 23 m when the project is not extra-large', () => {
+  // Standard regime, forced. M55-50, B54 and B55 read the height of the whole building (brief 09,
+  // ruling 2), so every storey of a building keeps the same distances and each height band is a
+  // building of its own (road edge: B50 1.2 m, then B55 2 m for a building over 15 m):
+  //   building ≤ 9 m   (2 storeys): sides 2, rear 2, road 1.2 → 36 × 56.8 = 2,044.8 × 2 =  4,089.6
+  //   building 9–15 m  (4 storeys): sides 3, rear 3, road 1.2 → 34 × 55.8 = 1,897.2 × 4 =  7,588.8
+  //   building 15–23 m (6 storeys): sides 3, rear 3, road 2   → 34 × 55   = 1,870.0 × 6 = 11,220.0
+  // The 6-storey building holds the most, so it is the envelope. Storey 7 tops out at 23.7 m. That
+  // would make the building a high-rise and put M33-4's 6 m on every storey (Ruling 1), so it ends at storey 6.
+  it('keeps one footprint on every storey and stops below 23 m when the project is not extra-large', () => {
     const std = ok(analyze({ ...RECT_40x60, assumptions: { sizeRegime: 'standard' } }));
-    const expected = [2044.8, 2044.8, 1897.2, 1897.2, 1870, 1870];
+    const expected = [1870, 1870, 1870, 1870, 1870, 1870];
     expect(std.slabs).toHaveLength(6);
     expected.forEach((a, i) => expect(Math.abs(std.slabs[i]!.areaM2 - a)).toBeLessThan(0.5));
+    expect(std.slabs[0]!.setbacks.map((d) => [d.edgeIndex, d.distanceM, d.ruleIds])).toEqual([[0, 2, ['B55']], [1, 3, ['M55-50', 'B54']], [2, 3, ['M55-50', 'B54']], [3, 3, ['M55-50', 'B54']]]);
     expect(std.slabs.map((s) => s.heightClass)).toEqual(['up-to-9m', 'up-to-9m', '9-to-23m', '9-to-23m', '9-to-23m', '9-to-23m']);
     expect(std.stoppedBy).toBe('high-rise-threshold');
     expect(std.sizeRegime.gfaHeldBelowExtraLarge).toBe(true);
@@ -169,12 +172,14 @@ describe('2. concave plots: setbacks follow every edge', () => {
     });
   }
 
-  it('small L: the footprint steps in at 9 m', () => {
+  it('small L: the storeys under 9 m keep the side distance of the whole building (ruling 2)', () => {
     const r = ok(analyze({ plot: ring(smallL), roads: [{ edgeIndex: 0, rowWidthM: 16 }], zone: 'ย.10', buildingType: 'condo' }));
     expect(r.sizeRegime.extraLarge).toBe(false);
     expect(r.slabs[1]!.heightClass).toBe('up-to-9m');
     expect(r.slabs[2]!.heightClass).toBe('9-to-23m');
-    expect(r.slabs[2]!.areaM2).toBeLessThan(r.slabs[1]!.areaM2 - 10);
+    expect(r.envelopeHeightM).toBeGreaterThan(15);
+    for (const slab of r.slabs.slice(0, 3)) expect(slab.setbacks.filter((d) => d.edgeIndex !== 0).map((d) => d.distanceM)).toEqual([3, 3, 3, 3, 3]);
+    expect(r.slabs[2]!.areaM2).toBeCloseTo(r.slabs[0]!.areaM2, 6);
   });
 });
 
@@ -230,10 +235,10 @@ describe('5. toggles', () => {
   });
 
   it('M33-4 off makes the envelope wider', () => {
-    // Without M33-4 the ground storey falls back to 2 m sides and rear and 1.2 m on the road: 36 × 56.8 = 2,044.8 m².
+    // Without M33-4 a tall building falls back to 3 m sides and rear (M55-50, B54) and 2 m on the road (B55): 34 × 55 = 1,870 m².
     const off = ok(analyze({ ...RECT_40x60, enabledRules: without('M33-4') }));
     expect(off.slabs[0]!.areaM2).toBeGreaterThan(base.slabs[0]!.areaM2);
-    expect(Math.abs(costs['M33-4']!.footprintDeltaM2 - (2044.8 - 1344))).toBeLessThan(0.5);
+    expect(Math.abs(costs['M33-4']!.footprintDeltaM2 - (1870 - 1344))).toBeLessThan(0.5);
     expect(costs['M33-4']!.volumeDeltaM3).toBeGreaterThan(0);
   });
 

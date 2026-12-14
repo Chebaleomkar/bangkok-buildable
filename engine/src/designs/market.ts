@@ -44,12 +44,12 @@ export interface AssumptionValue {
 
 type Sourced = Omit<AssumptionValue, 'key' | 'label' | 'unit' | 'kind'>;
 
-const A1 = 'research/assumptions.md A1: Vaisiriroj and Ussavadilokrit, KKBS Journal 2021, table 1, 60 Bangkok condo projects (https://so04.tci-thaijo.org/index.php/kkbsjournal/article/download/247752/175680/968808)';
-const A2 = 'research/assumptions.md A2: journal table 1 and unit sizes of condos near Asok (suggested mean 35–45 m²)';
-const A3 = 'research/assumptions.md A3: same journal, 25.3–27.7 m² per car, aisles included';
-const A5 = 'research/assumptions.md A5: One Solution Asia, Construction Cost Data Asia Q1-2024, Bangkok, THB 36.20 per USD (https://onesolutionasia.com/wp-content/uploads/2024/06/Construction-Cost-Data_OSA_Q1-2024_21062024.pdf)';
-const A6 = 'research/assumptions.md A6: same cost table, basement car park up to 3 levels';
-const NOT_SOURCED = 'Not sourced (research/assumptions.md A4, A7): no Bangkok figure found. A user input.';
+const A1 = 'Vaisiriroj and Ussavadilokrit, KKBS Journal 2021, table 1, 60 Bangkok condo projects (https://so04.tci-thaijo.org/index.php/kkbsjournal/article/download/247752/175680/968808)';
+const A2 = 'KKBS Journal 2021, table 1, and unit sizes of condos near Asok (suggested mean 35–45 m²)';
+const A3 = 'KKBS Journal 2021, 25.3–27.7 m² per car, aisles included';
+const A5 = 'One Solution Asia, Construction Cost Data Asia Q1-2024, Bangkok, THB 36.20 per USD (https://onesolutionasia.com/wp-content/uploads/2024/06/Construction-Cost-Data_OSA_Q1-2024_21062024.pdf)';
+const A6 = 'One Solution Asia, Construction Cost Data Asia Q1-2024, basement car park up to 3 levels';
+const NOT_SOURCED = 'Not sourced: no Bangkok figure found. A user input.';
 const Q1_2024 = 'Q1 2024 prices, not escalated. Excludes land, fees, external works and finance.';
 
 const missing: Sourced = { value: null, range: null, source: NOT_SOURCED };
