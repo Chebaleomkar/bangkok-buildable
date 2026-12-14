@@ -35,13 +35,13 @@ Read the first section first. Those are the gaps that could mislead a client int
 
 | # | Gap | What the tool does | Effect | Source |
 |---|---|---|---|---|
-| C1 | Which floors count toward FAR (P3b) | Every roofed floor counts, parking included. | Assumption, not a finding: the plan's definition lists no exempt floors and I found no source either way for a basement car park. If BMA excludes some floors, a design can be larger than the tool shows. The only exemption found is public parking added for the FAR bonus. | Plan gazette ข้อ ๔, ๕๔ |
+| C1 | Which floors count toward FAR (P3b) | Every roofed floor counts, parking included. | Assumption, not a finding: the plan's definition lists no exempt floors and no source was found either way for a basement car park. If BMA excludes some floors, a design can be larger than the tool shows. The only exemption found is public parking added for the FAR bonus. | Plan gazette ข้อ ๔, ๕๔ |
 | C2 | FAR bonus up to +20% (P6) | Named, not applied. | Water retention, energy certification and some public-benefit measures can add floor area. The tool's cap is the base cap. | Plan gazette ข้อ ๕๑–๕๗ |
 | C3 | Permeable planting (P2b) | Shows the area required, never pass or fail. | Half of the required open space must be planted soil. Open space the tool counts as satisfied may be paved. | Plan gazette ข้อ ๒๒ |
 | C4 | Right of way versus "road width" | The input is right of way. | Bylaw art. 49–50 say "road width", not right of way, and define neither. If a court or BMA reads it as carriageway, setbacks and the height plane change. | Bylaw art. 5 (4), 49, 50 |
 | C5 | Front open space (B52(6), B53) | Tests the arithmetic: frontage against one sixth or eighth of the perimeter. | The 6 m internal road, headroom and whether the building sits on a public road are not tested. | Bylaw art. 52 (6), 53 |
 | C6 | Existing buildings, trees, utilities | Hides OSM buildings on the plot. | Demolition, easements, drains and neighbours' rights are not assessed. | Not a rule; a limit of the tool |
-| C7 | Demo plot | An OSM building footprint, not a surveyed lot. | Its frontage on Sukhumvit Road or Soi 17 depends on land lines we do not have. Soi 17's right of way was not found (user input). | RULES §4 |
+| C7 | Demo plot | An OSM building footprint, not a surveyed lot. | Its frontage on Sukhumvit Road or Soi 17 depends on land lines that are not available. Soi 17's right of way was not found (user input). | RULES §4 |
 | C8 | Road width defaults | Sukhumvit Road 31 m from BMA tables for the road segment. | A segment record, not a survey of this frontage. Press says 30 m for the same road further east. | https://webportal.bangkok.go.th/public/user_files_editor/354/%E0%B8%B7study/67/3.%E0%B8%A3%E0%B8%B2%E0%B8%A2%E0%B8%87%E0%B8%B2%E0%B8%99%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%A8%E0%B8%B6%E0%B8%81%E0%B8%A9%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A2%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%96%E0%B8%99%E0%B8%99%E0%B9%83%E0%B8%99%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%99%E0%B8%84%E0%B8%A3%20.pdf |
 | C9 | Hotel size when no room count is given | Treated as over 80 rooms. | Stricter band shown until a count is entered. | Plan gazette ข้อ ๒๒ (๘) |
 | C10 | Hotel as non-residential | Open-space shares for non-residential use (10%). | If BMA treats a hotel as residential, the share is 30%. Not found either way. | Bylaw art. 52; MR 33 ข้อ ๖ |
@@ -59,6 +59,6 @@ Read the first section first. Those are the gaps that could mislead a client int
 | D7 | Land title, covenants, neighbours' rights, utilities, permits other than building | Not assessed. | Not a planning rule |
 | D8 | Construction cost and sales figures | Cost per m² is Q1 2024, not escalated. Hotel and office efficiency and unit sizes have no Bangkok source (left blank). Commercial cost has none. Land price is not estimated. | `research/assumptions.md` A1–A7 |
 
-## What to say in one paragraph
+## In one paragraph
 
 The tool checks the geometry rules that shape a building on one plot in พ.5 (2013 plan) and the nearby ย.10: floor area, open space, setbacks, the 2:1 height plane and the high-rise and extra-large distances. It does not replace permit review. The gaps most likely to flatter a design are the fire road and basement setback (A1, A2), road access conditions it cannot see (A3, A4), fire and life-safety space (A6) and the choice to count every floor (C1). Each is labelled in the app where it applies.

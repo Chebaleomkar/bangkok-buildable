@@ -1,5 +1,6 @@
 import type { DesignFact, ExplainFacts, RuleRef } from './facts'
-import { shortName } from '../wording'
+import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE } from '@engine'
+import { capital, shortName } from '../wording'
 
 export type SectionId = 'build' | 'why' | 'levers' | 'limits' | 'designs'
 
@@ -34,7 +35,6 @@ const rules = (rs: RuleRef[]) => {
   const rest = far ? rs.filter((r) => r.id !== 'P1' && r.id !== 'M33-5') : rs
   return [...(far ? ['the zone’s floor area ratio (P1; also M33-5)'] : []), ...rest.map(rule)].join(' and ')
 }
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** "M33-2: …" from the engine becomes "Road access (M33-2): …". */
 const named = (line: string) => line.replace(/^([A-Z][A-Za-z0-9()/+-]*): /, (_, id: string) => `${capital(shortName(id as RuleRef['id'], id))} (${id}): `)
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`)
@@ -71,7 +71,7 @@ function why(f: ExplainFacts): string[] {
   const lines = f.shapers.map((s) => {
     const atLeast = s.atLeast ? 'at least ' : ''
     const height = s.heightM ? ` and ${atLeast}${s.heightM.text} of height` : ''
-    return `${rule(s.rule)} costs ${atLeast}${s.floorAreaM2.text} of envelope floor area${height}. Source: ${s.rule.source}.`
+    return `${capital(rule(s.rule))} costs ${atLeast}${s.floorAreaM2.text} of envelope floor area${height}. Source: ${s.rule.source}.`
   })
   return [`The rules that shape the envelope most, by the floor area each one takes away:`, ...lines]
 }
@@ -96,14 +96,25 @@ function levers(f: ExplainFacts): string[] {
   return out
 }
 
+/** The engine's general notes, and the rule each one is about. */
+const NOTE_RULE = new Map<string, string>([
+  [FLOOR_AREA_BASIS_NOTE, 'P3b'],
+  [FAR_BONUS_NOTE, 'P6'],
+])
+
 const RULE_ID = /\b(?:M33-\d+|M55-\d+|P\d+b?|PK\d+|B\d+)\b/g
 
 function limits(f: ExplainFacts): string[] {
-  // A gap that names a rule already listed as not checked would say the same thing twice: keep the rule line.
-  const listed = new Set(f.notChecked.map((n) => /^([^:]+):/.exec(n)?.[1]).filter(Boolean))
+  // One entry per rule. A rule's own not-checked line beats a research gap naming that rule; a gap beats the
+  // engine's general notes on the same rule (the gap says more).
+  const idsOf = (n: string) => [/^([^:]+):/.exec(n)?.[1], NOTE_RULE.get(n), ...(n.match(RULE_ID) ?? [])].filter((x): x is string => !!x)
+  const ruleLines = f.notChecked.filter((n) => !NOTE_RULE.has(n))
+  const listed = new Set(ruleLines.flatMap(idsOf))
   const gaps = f.gaps.filter((g) => !(g.title.match(RULE_ID) ?? []).some((id) => listed.has(id)))
+  const gapIds = new Set(gaps.flatMap((g) => g.title.match(RULE_ID) ?? []))
+  const notes = f.notChecked.filter((n) => !(NOTE_RULE.has(n) && gapIds.has(NOTE_RULE.get(n)!)))
   return [
-    ...f.notChecked.map((n) => sentence(named(n))),
+    ...notes.map((n) => sentence(named(n))),
     ...gaps.map((g) => `${g.title} (${g.id}): ${sentence(g.effect)}`),
     'This is a feasibility study, not a permit review.',
   ]

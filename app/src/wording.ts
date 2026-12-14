@@ -44,3 +44,6 @@ const SHORT_NAMES: Partial<Record<RuleId, string>> = {
 }
 
 export const shortName = (id: RuleId, label: string) => SHORT_NAMES[id] ?? label
+
+/** First letter upper case, for a short name that starts a sentence or a line. */
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
