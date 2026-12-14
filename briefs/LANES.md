@@ -13,7 +13,8 @@ The orchestrator (gm-builder) owns this file. One writer per path. A worker writ
 | 07 design UI | gm-builder-2 | `design-ui` | `app/src/design-ui/` | DONE |
 | 08 mount design UI | gm-builder-2 | `design-ui` | `app/` | running |
 | 09 engine hardening | subagent (Fable) | `hardening` | `engine/`, `eval/` | running |
+| 10 transcripts | subagent (Sonnet) | `transcripts` | `tools/transcripts/` | running (local only, never publishes) |
 
 Next up (unassigned):
 - 11 final polish and break-it on the live app (after 08)
-- 10 transcript export for Part 4
+- 12 raw-material pack for Omkar's doc (facts only, no prose), after 08 and 09
