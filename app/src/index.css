@@ -51,8 +51,18 @@ a:hover { text-decoration-color: currentColor; }
   /* Deeper than the cards inside it, so the panel lifts off the pale basemap. */
   box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.08), 0 2px 6px rgba(21, 23, 28, 0.08), 0 24px 56px -12px rgba(21, 23, 28, 0.32);
   overflow: hidden;
-  transition-property: width; transition-duration: 200ms; transition-timing-function: var(--ease);
+  transition-property: width, transform, opacity; transition-duration: 200ms; transition-timing-function: var(--ease);
 }
+/* Collapsed: the panel slides off to the left and stays mounted, so its inputs and explanation keep their state. */
+.panel.is-collapsed { transform: translateX(calc(-100% - 24px)); opacity: 0; pointer-events: none; }
+.icon-button { width: 32px; height: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.panel-pill {
+  position: absolute; z-index: 3; top: 16px; left: 16px;
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px;
+  border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.08), 0 2px 6px rgba(21, 23, 28, 0.08), 0 12px 28px -10px rgba(21, 23, 28, 0.3);
+}
+.panel-pill .n { color: var(--muted); font-weight: 500; }
 .panel.is-answer { width: 480px; }
 .panel.is-wide { width: min(680px, calc(100vw - 120px)); }
 .panel-head { padding: 16px 18px 0; border-bottom: 1px solid var(--line); }
@@ -365,6 +375,9 @@ button.link.edges-more { margin-top: 10px; font-size: 12.5px; }
   .headline-figures { grid-template-columns: 1fr 1fr; }
   .headline-limit { grid-column: 1 / -1; }
   .wide-toggle { display: none; }
+  /* Collapsed, the bottom sheet slides down and leaves a slim bar. */
+  .panel.is-collapsed { transform: translateY(100%); }
+  .panel-pill { top: auto; left: 0; right: 0; bottom: 0; min-height: 56px; border-radius: var(--radius) var(--radius) 0 0; padding: 0 18px; }
 }
 
 /* Road step, demo only: the named roads beside the plot as one tap. */
@@ -378,3 +391,12 @@ button.link.edges-more { margin-top: 10px; font-size: 12.5px; }
 .view-control button.is-on { color: #fff; background: var(--accent); }
 /* The explanation and floor table inside "Why this answer?" keep their own padding, not the card's as well. */
 .why > :not(dl):not(p) { margin-inline: -18px; }
+
+/* A slight vignette over the model, under the map controls; it never takes a click. */
+.map::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 60% 50%, transparent 55%, rgba(60, 56, 50, 0.12) 100%);
+}

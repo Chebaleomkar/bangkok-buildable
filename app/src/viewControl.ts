@@ -1,13 +1,12 @@
 import type * as maplibregl from 'maplibre-gl'
 import { createOrbit } from './orbit'
-import type { Basemap } from './basemap'
 import type { Pt } from './geo'
 
 const ICONS = {
   left: '<path d="M7.5 5.5H4v-3.5"/><path d="M4.4 5.4A6.5 6.5 0 1 1 3.6 12"/>',
   right: '<path d="M12.5 5.5H16v-3.5"/><path d="M15.6 5.4A6.5 6.5 0 1 0 16.4 12"/>',
-  satellite: '<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 12l4-4 4 4 2-2 4 4"/><circle cx="13" cy="7" r="1.2" fill="currentColor"/>',
-  map: '<path d="M3 5l4.5-2 5 2 4.5-2v12l-4.5 2-5-2L3 17z"/><path d="M7.5 3v12M12.5 5v12"/>',
+  top: '<rect x="4" y="4" width="12" height="12" rx="1.5"/><path d="M4 10h12M10 4v12"/>',
+  model: '<path d="M10 2.5l6.5 3.5v8L10 17.5 3.5 14V6z"/><path d="M3.5 6L10 9.5 16.5 6M10 9.5v8"/>',
   orbit: '<ellipse cx="10" cy="10" rx="7.5" ry="3.5"/><path d="M14.5 5.2l2.2 1.5-1.4 2.2"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/>',
 }
 
@@ -18,15 +17,15 @@ const ICONS = {
 export class ViewControl implements maplibregl.IControl {
   private box: HTMLDivElement | null = null
   private orbit: ReturnType<typeof createOrbit> | null = null
-  private ground: HTMLButtonElement | null = null
+  private viewButton: HTMLButtonElement | null = null
 
-  /** `centre`: where the orbit turns round (the plot); `basemap`: switch the ground, and say which one shows. */
+  /** `centre`: where the orbit turns round (the plot); `view`: the top-down or 3D camera, and its switch. */
   private centre: () => Pt | null
-  private basemap: { set(b: Basemap): void; mode(): Basemap } | null
+  private view: { isTop(): boolean; toggle(): void }
 
-  constructor(centre: () => Pt | null, basemap: { set(b: Basemap): void; mode(): Basemap } | null = null) {
+  constructor(centre: () => Pt | null, view: { isTop(): boolean; toggle(): void }) {
     this.centre = centre
-    this.basemap = basemap
+    this.view = view
   }
 
   onAdd(map: maplibregl.Map) {
@@ -60,28 +59,21 @@ export class ViewControl implements maplibregl.IControl {
     })
     // The orbit button's own click must not count as the input that stops it.
     spin.addEventListener('pointerdown', (e) => e.stopPropagation(), true)
-    if (this.basemap) {
-      const b = this.basemap
-      const ground = button('', '', () => {
-        b.set(b.mode() === 'satellite' ? 'map' : 'satellite')
-        this.showGround()
-      })
-      this.ground = ground
-      this.showGround()
-    }
+    this.viewButton = button('', '', () => this.view.toggle())
+    this.showView()
     this.box = box
     return box
   }
 
-  /** The button offers the other ground: the map icon over the photo, the photo icon over the map. */
-  showGround() {
-    const b = this.ground
-    if (!b || !this.basemap) return
-    const photo = this.basemap.mode() === 'satellite'
-    const label = photo ? 'Show the street map instead of the aerial photo' : 'Show the aerial photo instead of the street map'
+  /** The button offers the other camera: 3D over the top-down view, top-down over 3D. */
+  showView() {
+    const b = this.viewButton
+    if (!b) return
+    const top = this.view.isTop()
+    const label = top ? 'Show the 3D view' : 'Look straight down (corners land exactly where you click)'
     b.title = label
     b.setAttribute('aria-label', label)
-    b.querySelector('svg')!.innerHTML = photo ? ICONS.map : ICONS.satellite
+    b.querySelector('svg')!.innerHTML = top ? ICONS.model : ICONS.top
   }
 
   onRemove() {

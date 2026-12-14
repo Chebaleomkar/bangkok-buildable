@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ViewControl } from './viewControl'
-import { installBasemap, type Basemap } from './basemap'
+import { styleAsModel, GROUND_RGB } from './mapStyle'
+import { cameraFor, PITCH, type View } from './camera'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
@@ -19,13 +20,13 @@ import { ringOf, settleOutline } from './settleOutline'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import { bangkokTimestamp, WORST_CASE, type SunMoment } from './design-ui/sun'
-import { AmbientLight, LightingEffect, _SunLight as SunLight } from '@deck.gl/core'
+import { AmbientLight, DirectionalLight, LightingEffect, _SunLight as SunLight } from '@deck.gl/core'
 import type { StationMatch } from './stations'
-import { crossingLayers, edgeLayers, edgesOf, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
+import { crossingLayers, edgeLayers, edgesOf, plotGlowLayer, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
 import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
-import { ACCENT_RGB, INK } from './theme'
+import { ACCENT, ACCENT_RGB } from './theme'
 
 const ASOK: Pt = [100.5604, 13.7378]
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
@@ -45,12 +46,14 @@ type Props = {
   plot: Pt[] | null
   roads: ReadonlyMap<number, RoadMark>
   buildings: Building[]
+  /** Ids of the buildings inside the closed plot outline: the new building would replace them. */
+  replaced: ReadonlySet<number>
   solids: SolidSlab[]
   crossing: Pt | null
   /** The selected concept design: drawn in 3D, and the envelope dims behind it. */
   design: DesignView | null
   focusedLineId: string | null
-  /** Sun moment for shadows, or null for none. */
+  /** Sun moment for the shadows and the facade light; the worst-case afternoon when null. */
   sun: SunMoment | null
   /** The measured line from the plot to the nearest station, drawn while that measurement is in use. */
   station: StationMatch | null
@@ -74,28 +77,22 @@ type Props = {
 /** The camera fit keeps the envelope this far inside the visible map, and never zooms out past FIT_MIN_ZOOM. */
 const FIT_MARGIN_PX = 40
 
-/**
- * A label's English name, or nothing. OpenMapTiles fills name_en with the local (Thai) name when there is no
- * English one, so name_en counts only when it differs from name.
- */
-const ENGLISH_NAME = ['coalesce', ['get', 'name:en'], ['case', ['!=', ['get', 'name_en'], ['get', 'name']], ['get', 'name_en'], '']] as maplibregl.ExpressionSpecification
+/** Matte clay, the colour of an architect's massing model. Faces are shaded by the light, not tinted. */
+const CLAY: [number, number, number] = [240, 237, 231]
+/** Thin darker edges on the top and vertical edges of each block. */
+const CLAY_EDGE: [number, number, number, number] = [104, 99, 92, 150]
+/** Buildings inside the plot, which the new building would replace: footprint-light. */
+const REPLACED_ALPHA = 55
+/** Haze: blocks this far from the plot (m) start to fade into the ground, up to HAZE_MAX of the way. */
+const HAZE_FROM_M = 300
+const HAZE_SPAN_M = 900
+const HAZE_MAX = 0.55
 
-/** The envelope's slab edges on the aerial photo: a light indigo that reads on dark ground. */
-const PHOTO_EDGE: [number, number, number] = [184, 176, 255]
-
-/** How close to the plot's first corner (in degrees, about 90 m) a building is drawn see-through. */
-const NEAR_DEG = 0.0008
-
-/**
- * A city facade: warm stone for low buildings, paler cream for towers, with a small fixed variation per
- * building so a block does not read as one mass. A guessed height is drawn a shade cooler.
- */
-function facade(b: Building): [number, number, number] {
-  const t = Math.min(1, b.height / 120)
-  const jitter = ((b.id * 2654435761) % 13) - 6
-  const base: [number, number, number] = [214 + 24 * t, 204 + 28 * t, 188 + 34 * t]
-  const cool = b.source === 'default' ? -8 : 0
-  return [base[0] + jitter + cool, base[1] + jitter + cool / 2, base[2] + jitter]
+function hazed(b: Building, centre: Pt): [number, number, number] {
+  const [lon, lat] = b.ring[0]
+  const d = Math.hypot((lon - centre[0]) * 111_320 * Math.cos((centre[1] * Math.PI) / 180), (lat - centre[1]) * 110_574)
+  const t = Math.min(HAZE_MAX, Math.max(0, (d - HAZE_FROM_M) / HAZE_SPAN_M))
+  return [0, 1, 2].map((i) => Math.round(CLAY[i] + (GROUND_RGB[i] - CLAY[i]) * t)) as [number, number, number]
 }
 const FIT_MIN_ZOOM = 14
 
@@ -103,7 +100,7 @@ const FIT_MIN_ZOOM = 14
 const roundCoord = (v: number) => Math.round(v * 1e9) / 1e9
 
 export function MapView(props: Props) {
-  const { mode, plot, roads, buildings, solids, crossing, design, focusedLineId, sun, station, handleRef } = props
+  const { mode, plot, roads, buildings, replaced, solids, crossing, design, focusedLineId, sun, station, handleRef } = props
   const dim = design !== null
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
@@ -111,8 +108,11 @@ export function MapView(props: Props) {
   /** Set when a plot is loaded or drawn: the first envelope for it then gets the camera fitted to its height. */
   const fitPending = useRef(false)
   const [beforeId, setBeforeId] = useState<string>()
-  // The ground under the model: the aerial photo by default, the street map on request or if the photo fails.
-  const [basemap, setBasemap] = useState<Basemap>('satellite')
+  // The user's own camera choice from the view button, kept only while the mode it was made in lasts.
+  const [choice, setChoice] = useState<{ mode: DrawMode; view: View } | null>(null)
+  const camera = cameraFor(mode, choice?.mode === mode ? choice.view : null)
+  const viewRef = useRef<View>(camera.view)
+  const viewControl = useRef<ViewControl | null>(null)
   const cb = useRef(props)
   useLayoutEffect(() => {
     cb.current = props
@@ -227,42 +227,30 @@ export function MapView(props: Props) {
     }
 
     map.once('load', () => {
-      // English only: every basemap name label reads its English name, and a place with none shows no label.
-      // Labels without a name, such as road numbers, keep their own field.
-      for (const layer of map.getStyle().layers) {
-        if (layer.type === 'symbol' && JSON.stringify(layer.layout?.['text-field'] ?? '').includes('name')) {
-          map.setLayoutProperty(layer.id, 'text-field', ENGLISH_NAME)
-        }
-      }
-      // The aerial photo under the style, and the turn, orbit and ground buttons under the zoom controls.
-      // If the photo fails, the ground falls back to the street map and the toggle says so.
-      const ground = installBasemap(map, () => {
-        setBasemap('map')
-        view.showGround()
-      })
+      // The ground as an architect's site model, with English labels only.
+      styleAsModel(map)
+      // The turn, orbit and top-down buttons under the zoom controls.
       const plotCentre = (): Pt | null => {
         const ring = cb.current.plot
         return ring && ring.length ? [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length] : null
       }
       const view = new ViewControl(plotCentre, {
-        set: (b) => {
-          ground.set(b)
-          setBasemap(b)
-        },
-        mode: ground.mode,
+        isTop: () => viewRef.current === 'top',
+        toggle: () => setChoice({ mode: cb.current.mode, view: viewRef.current === 'top' ? '3d' : 'top' }),
       })
+      viewControl.current = view
       map.addControl(view, 'top-right')
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
       const polygonMode = new TerraDrawPolygonMode({
             pointerDistance: DRAW_POINTER_DISTANCE_PX,
             validation: guard,
             styles: {
-              fillColor: INK,
+              fillColor: ACCENT,
               fillOpacity: 0.05,
-              outlineColor: INK,
-              outlineWidth: 1.5,
+              outlineColor: ACCENT,
+              outlineWidth: 2,
               closingPointColor: '#ffffff',
-              closingPointOutlineColor: INK,
+              closingPointOutlineColor: ACCENT,
               closingPointWidth: 5,
               closingPointOutlineWidth: 1.5,
             },
@@ -281,15 +269,15 @@ export function MapView(props: Props) {
               },
             },
             styles: {
-              selectedPolygonColor: INK,
+              selectedPolygonColor: ACCENT,
               selectedPolygonFillOpacity: 0.05,
-              selectedPolygonOutlineColor: INK,
-              selectedPolygonOutlineWidth: 1.5,
+              selectedPolygonOutlineColor: ACCENT,
+              selectedPolygonOutlineWidth: 2,
               selectionPointColor: '#ffffff',
-              selectionPointOutlineColor: INK,
+              selectionPointOutlineColor: ACCENT,
               selectionPointWidth: 5,
               selectionPointOutlineWidth: 1.5,
-              midPointColor: INK,
+              midPointColor: ACCENT,
               midPointOutlineColor: '#ffffff',
               midPointWidth: 3,
               midPointOutlineWidth: 1,
@@ -396,83 +384,114 @@ export function MapView(props: Props) {
   // Interleaved placement under Terra Draw's handles; MapboxOverlay reads it, the layer types don't declare it.
   const at = useMemo(() => ({ beforeId }), [beforeId])
 
-  // Buildings next to the plot are drawn see-through, so they never hide the envelope. Keyed on a 20 m grid
-  // of the plot's centre, so a corner drag does not recolour the city every frame.
-  const nearKey = useMemo(() => {
-    if (!plot?.length) return null
-    const c = [plot.reduce((s, p) => s + p[0], 0) / plot.length, plot.reduce((s, p) => s + p[1], 0) / plot.length]
+  // Haze is measured from the plot's centre on a 20 m grid, so a corner drag does not recolour the city.
+  const hazeKey = useMemo(() => {
+    const c = plot?.length ? [plot.reduce((s, p) => s + p[0], 0) / plot.length, plot.reduce((s, p) => s + p[1], 0) / plot.length] : ASOK
     return `${Math.round(c[0] / 0.0002) * 0.0002},${Math.round(c[1] / 0.0002) * 0.0002}`
   }, [plot])
   const buildingLayer = useMemo(() => {
-    const [cx, cy] = nearKey ? nearKey.split(',').map(Number) : [NaN, NaN]
+    const centre = hazeKey.split(',').map(Number) as Pt
     return new PolygonLayer<Building>({
       id: 'site-buildings',
       ...at,
       data: buildings,
       getPolygon: (b) => b.ring,
-      getElevation: (b) => b.height,
+      // Flat footprints while the outline is drawn or reshaped. Only the height attribute updates on the
+      // switch; the polygons are not re-tessellated. (PolygonLayer does not pass elevationScale to its fill.)
+      getElevation: (b) => (camera.flat ? 0 : b.height),
+      // Flat, the footprints are plain 2D shapes with a crisp outline; a wireframe at height 0 would flicker.
+      extruded: !camera.flat,
+      wireframe: true,
+      stroked: camera.flat,
+      getFillColor: (b) => [...hazed(b, centre), replaced.has(b.id) ? REPLACED_ALPHA : 255],
+      getLineColor: (b) => (replaced.has(b.id) ? [CLAY_EDGE[0], CLAY_EDGE[1], CLAY_EDGE[2], 90] : CLAY_EDGE),
+      lineWidthMinPixels: 1,
+      lineWidthUnits: 'pixels',
+      getLineWidth: 1,
+      material: { ambient: 0.8, diffuse: 0.4, shininess: 0, specularColor: [0, 0, 0] },
+      updateTriggers: { getElevation: camera.flat, getFillColor: [hazeKey, replaced], getLineColor: replaced },
+    })
+  }, [buildings, replaced, at, hazeKey, camera.flat])
+
+  const envelopeLayers = useMemo(() => {
+    const solid = new PolygonLayer<SolidSlab>({
+      id: 'envelope',
+      ...at,
+      data: solids,
+      getPolygon: (s) => s.polygon,
+      getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
       wireframe: true,
-      getFillColor: (b) => {
-        const [r, g, bl] = facade(b)
-        const near = Math.abs(b.ring[0][0] - cx) < NEAR_DEG && Math.abs(b.ring[0][1] - cy) < NEAR_DEG
-        return [r, g, bl, near ? 120 : 255]
-      },
-      getLineColor: [120, 110, 96, 90],
+      pickable: !dim,
+      autoHighlight: true,
+      highlightColor: [...ACCENT_RGB, 150],
+      getFillColor: (s) => (dim ? [...ACCENT_RGB, 6] : s.withinCap ? [...ACCENT_RGB, 46] : [...ACCENT_RGB, 12]),
+      getLineColor: (s) => (dim ? [...ACCENT_RGB, 40] : s.withinCap ? [...ACCENT_RGB, 210] : [...ACCENT_RGB, 70]),
       lineWidthMinPixels: 1,
-      material: { ambient: 0.45, diffuse: 0.7, shininess: 12, specularColor: [200, 190, 175] },
-      updateTriggers: { getFillColor: nearKey },
+      updateTriggers: { getFillColor: [dim], getLineColor: [dim] },
+      parameters: { depthWriteEnabled: false },
     })
-  }, [buildings, at, nearKey])
-
-  const photo = basemap === 'satellite'
-  const envelopeLayer = useMemo(
-    () =>
-      new PolygonLayer<SolidSlab>({
-        id: 'envelope',
-        ...at,
-        data: solids,
-        getPolygon: (s) => s.polygon,
-        getElevation: (s) => s.topZ - s.baseZ,
-        extruded: true,
-        wireframe: true,
-        pickable: !dim,
-        autoHighlight: true,
-        highlightColor: [...ACCENT_RGB, 150],
-        // On the photo the slab edges turn a light indigo and the fill thickens, so the envelope reads on dark ground.
-        getFillColor: (s) => (dim ? [...ACCENT_RGB, 6] : s.withinCap ? [...ACCENT_RGB, photo ? 60 : 26] : [...ACCENT_RGB, photo ? 18 : 9]),
-        getLineColor: (s) => {
-          const edge = photo ? PHOTO_EDGE : ACCENT_RGB
-          return dim ? [...edge, 40] : s.withinCap ? [...edge, photo ? 235 : 150] : [...edge, photo ? 110 : 60]
-        },
-        lineWidthMinPixels: 1,
-        updateTriggers: { getFillColor: [dim, photo], getLineColor: [dim, photo] },
-        parameters: { depthWriteEnabled: false },
-      }),
-    [solids, dim, at, photo],
-  )
+    // The same slab edges, faint, drawn through any building in front, so the envelope stays readable.
+    const xray = new PolygonLayer<SolidSlab>({
+      id: 'envelope-xray',
+      ...at,
+      data: dim ? [] : solids.filter((s) => s.withinCap),
+      getPolygon: (s) => s.polygon,
+      getElevation: (s) => s.topZ - s.baseZ,
+      extruded: true,
+      wireframe: true,
+      filled: false,
+      getLineColor: [...ACCENT_RGB, 55],
+      lineWidthMinPixels: 1,
+      parameters: { depthCompare: 'always', depthWriteEnabled: false },
+    })
+    return [solid, xray]
+  }, [solids, dim, at])
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
 
-  // Casters: the context buildings near the design and the design itself. Keyed on the design, not the
-  // plot outline, so a corner drag does not recompute shadows every frame, and apart from the sun, so the
-  // sun slider only rebuilds the shadow quads.
-  const casters = useMemo(() => {
-    const origin = design?.volumes[0]?.polygon[0]
-    if (!origin) return null
-    const [lon0, lat0] = origin
-    const near = buildings.filter((b) => Math.abs(b.ring[0][0] - lon0) < 0.002 && Math.abs(b.ring[0][1] - lat0) < 0.002)
-    return [...near.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), ...(design?.volumes ?? [])]
-  }, [buildings, design])
-  const shadowLayer = useMemo(() => (sun && casters ? sunShadowLayer(casters, sun, at) : null), [casters, sun, at])
+  // Cast shadows on the ground from every block and from the design, projected along the sun ray. The
+  // city's shadows rebuild only when the sun or the buildings change, the design's only when the design
+  // does, so a plot drag never recomputes them. None while the buildings lie flat.
+  const moment = sun ?? WORST_CASE
+  const cityCasters = useMemo(() => buildings.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), [buildings])
+  const cityShadow = useMemo(() => sunShadowLayer(cityCasters, moment, { ...at, id: 'city-shadows' }), [cityCasters, moment, at])
+  const designShadow = useMemo(() => (design ? sunShadowLayer(design.volumes, moment, { ...at, id: 'design-shadows' }) : null), [design, moment, at])
+  const shadowLayers = useMemo(() => (camera.flat ? [] : [cityShadow, ...(designShadow ? [designShadow] : [])]), [camera.flat, cityShadow, designShadow])
 
-  // Facades lit from the sun the shadow control sets (the worst-case afternoon until the user picks one).
-  const sunMoment = sun ?? WORST_CASE
+  // Soft model lighting: an even ambient, the sun from the shadow control for orientation shading, and a
+  // weak light from straight above so roofs read lighter than walls.
   const lighting = useMemo(
-    () => [new LightingEffect({ ambient: new AmbientLight({ intensity: 1.0 }), sun: new SunLight({ timestamp: bangkokTimestamp(sunMoment), color: [255, 246, 232], intensity: 1.3 }) })],
-    [sunMoment],
+    () => [
+      new LightingEffect({
+        ambient: new AmbientLight({ intensity: 1.0 }),
+        sun: new SunLight({ timestamp: bangkokTimestamp(moment), color: [255, 250, 242], intensity: 1.1 }),
+        above: new DirectionalLight({ direction: [0, 0, -1], color: [255, 255, 255], intensity: 0.45 }),
+      }),
+    ],
+    [moment],
   )
   useEffect(() => overlay.current?.setProps({ effects: lighting }), [lighting])
+
+  // Ease to the top-down or 3D view when the camera choice changes; the bearing stays.
+  useEffect(() => {
+    viewRef.current = camera.view
+    viewControl.current?.showView()
+    mapRef.current?.easeTo({ pitch: PITCH[camera.view], duration: 600 })
+  }, [camera.view])
+
+  // When the panel opens, closes or widens, pan by half the change, so what was centred in the free map
+  // stays centred, moving with the panel's slide rather than jumping.
+  const lastInset = useRef(props.inset)
+  useEffect(() => {
+    const before = lastInset.current
+    lastInset.current = { left: props.inset.left, bottom: props.inset.bottom }
+    const dx = (before.left - props.inset.left) / 2
+    const dy = (props.inset.bottom - before.bottom) / 2
+    if (dx || dy) mapRef.current?.panBy([dx, dy], { duration: 200 })
+  }, [props.inset.left, props.inset.bottom])
+
+  const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 
   const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at), [edges, mode, at])
 
@@ -518,8 +537,10 @@ export function MapView(props: Props) {
   }, [solids])
 
   useEffect(() => {
-    overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), ...transitLayerList, buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayerList, ...stationLayerList, ...crossingLayerList] })
-  }, [shadowLayer, transitLayerList, buildingLayer, designLayerList, envelopeLayer, edgeLayerList, stationLayerList, crossingLayerList])
+    overlay.current?.setProps({
+      layers: [...shadowLayers, ...transitLayerList, ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+    })
+  }, [shadowLayers, transitLayerList, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

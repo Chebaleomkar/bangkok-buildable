@@ -28,8 +28,12 @@ export type StationMatch = {
   to: Pt
 }
 
-const PREFIX: Record<string, string> = { 'BTS Sukhumvit Line': 'BTS', 'MRT Blue Line': 'MRT', 'Airport Rail Link (ARL)': 'ARL' }
-export const stationLabel = (s: StationMatch) => `${PREFIX[s.line] ?? s.line} ${s.name} ${s.approximate ? 'station area' : 'platform'}`
+const PREFIX: Record<string, string> = { 'BTS Sukhumvit Line': 'BTS', 'MRT Blue Line': 'MRT', 'Airport Rail Link (ARL)': 'Airport Rail Link' }
+/** The line as a user reads it, from the data: "BTS", "MRT", "Airport Rail Link", or the data's own name. */
+export const lineName = (line: string) => PREFIX[line] ?? line
+/** BTS and MRT stations count for the 500 m rule; whether another line does is not settled. */
+export const isMassTransit = (line: string) => line.startsWith('BTS') || line.startsWith('MRT')
+export const stationLabel = (s: StationMatch) => `${lineName(s.line)} ${s.name} ${s.approximate ? 'station area' : 'platform'}`
 
 const STATIONS = DATA.features.map((f) => ({
   name: f.properties.name_en,

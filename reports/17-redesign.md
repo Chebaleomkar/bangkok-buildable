@@ -64,3 +64,79 @@ The bold element is the answer card. Its big figure ("You can build 24,918 m²")
 ## What stays
 
 Every number, every behaviour in `reports/11-retest-checklist.md`, the engine and its texts. The first-run "three inputs" list is replaced by the wizard itself; QA's step 1 needs rewording for that.
+
+## Checkpoint 5: the site-model look
+
+Omkar's call after checkpoint 4 was to drop the aerial photo. The clay blocks sitting on a satellite photo looked cheap. The map is now drawn as an architect's massing model, in the style that Autodesk Forma, Archistar and TestFit use.
+
+The screenshots below show the demo answer at 1536×720, before and after.
+
+| Before (checkpoint 4, aerial photo) | After (checkpoint 5, site model) |
+| --- | --- |
+| ![Checkpoint 4: cream blocks on the Esri aerial photo](17-before-satellite.jpg) | ![Checkpoint 5: clay massing model on a plain ground](17-after-model.jpg) |
+
+### What changed
+
+- **Ground (`mapStyle.ts`):**
+  - a plain warm-grey base, with roads slightly lighter than the blocks;
+  - sage parks and grey-blue water;
+  - the rail lines in green.
+- **Labels:**
+  - only major road names and district names remain, small and in English;
+  - every other basemap label is hidden.
+- **Sky:** MapLibre's sky gradient covers the horizon when the view is tilted.
+- **Photo removed:** the Esri imagery, its fallback and the Satellite/Map button are gone.
+- **Buildings:**
+  - one matte clay colour (#F0EDE7), with thin darker edges;
+  - shading comes from the light only: an even ambient light, the sun from the shadow control, and a weak light from straight above, so roofs read lighter than walls;
+  - blocks fade into the ground with distance from the plot (from 300 m, up to 55% of the way). The fade is measured on a 20 m grid, so it isn't recomputed on every drag frame.
+- **Shadows:**
+  - every building and the selected design cast ground shadows along the sun ray, using the projected-polygon method from report 07;
+  - the city's shadows rebuild only when the sun or the building set changes, and the design's only when the design changes.
+- **Why not deck.gl's own shadows:** I re-tested deck.gl's built-in shadow map (`_shadow: true`) on deck 9.4.2. It still turns the whole scene dark at bearings of 150° and 240°, as report 07 found. So shadows fall on the ground only and do not darken other buildings.
+- **Hero:**
+  - the plot outline is drawn in indigo, with a soft indigo glow;
+  - the envelope's fill and edges are stronger;
+  - faint edges of the envelope show through any building in front of it;
+  - the concept designs are a darker indigo.
+- **Stations:**
+  - small pills with the line name from the data;
+  - BTS and MRT are green;
+  - the Airport Rail Link (Makkasan) is a neutral grey, because whether it counts for the 500 m rule is not settled.
+- **Vignette:** a slight darkening at the map's edges, done in CSS.
+
+### Plot step: top-down drawing
+
+- **Drawing or reshaping:**
+  - the camera eases to straight down, keeping the bearing;
+  - buildings lie flat as outlined footprints, so a click lands exactly on the ground point under the cursor. In a real-click test, all four corners landed 0.00 m from the clicked ground points.
+  - The view button under the turn controls switches between the top-down and 3D views. Buildings stay flat while the outline is being shaped, whichever view is chosen.
+- **After the outline closes:**
+  - the camera eases back to 3D;
+  - buildings inside the plot are faded, and the panel says: "Existing buildings inside your plot are shown faded; the tool assumes they will be replaced."
+
+![The plot step: top-down view with flat footprints](17-plot-step-top-down.jpg)
+
+### Collapsible panel
+
+- **Hiding the panel:** a chevron button in the panel header, or the [ key (ignored while typing in a field), hides the panel.
+- **The pill:** what is left is a pill with the step and, on the answer step, the headline: "4 Answer · 24,918 m²".
+- **Map:** it pans by half the freed width, so the plot doesn't jump.
+- **State:**
+  - the panel stays mounted, so inputs and the explanation keep their state;
+  - the collapsed state lasts for the session.
+- **Mobile:** the bottom sheet collapses to a 56 px bar.
+
+![The panel collapsed to the step pill](17-panel-collapsed.jpg)
+
+### Speed
+
+These are time-per-frame figures while turning the camera for 3 seconds, on the demo answer at 1536×720 in the same browser.
+
+| Version | Mean | 95th percentile |
+| --- | --- | --- |
+| Checkpoint 4 (photo) | 18.7 ms | 31.6 ms |
+| Checkpoint 5, first run | 16.3 ms | 19.7 ms |
+| Checkpoint 5, second run | 10.1 ms | 14.5 ms |
+
+The runs are not strictly comparable, because other load on the machine differed. They show no regression. The demo still gives 24,918 m². I did not repeat the cold first-result timing.

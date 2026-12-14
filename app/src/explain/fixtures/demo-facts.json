@@ -40,7 +40,7 @@
         "id": "P1",
         "label": "Floor area limit of the zone (total floor area divided by plot area)",
         "status": "CONFIRMED",
-        "source": "Bangkok Comprehensive Plan 2013, summary table, floor area ratio row, footnote a"
+        "source": "Bangkok Comprehensive Plan 2013, clause 22, last paragraph (zone P.5: maximum floor area ratio)"
       },
       {
         "id": "M33-5",
@@ -166,7 +166,7 @@
         "id": "P2",
         "label": "Open space as a share of total floor area, by zone",
         "status": "CONFIRMED",
-        "source": "Bangkok Comprehensive Plan 2013, summary table, open space ratio row, footnote b"
+        "source": "Bangkok Comprehensive Plan 2013, clause 22, last paragraph, item 2 (zone P.5: minimum open space)"
       },
       {
         "id": "B52(1)/(2)",
@@ -187,7 +187,7 @@
           "id": "P2",
           "label": "Open space as a share of total floor area, by zone",
           "status": "CONFIRMED",
-          "source": "Bangkok Comprehensive Plan 2013, summary table, open space ratio row, footnote b"
+          "source": "Bangkok Comprehensive Plan 2013, clause 22, last paragraph, item 2 (zone P.5: minimum open space)"
         },
         "requiredM2": {
           "id": "openSpace.P2",

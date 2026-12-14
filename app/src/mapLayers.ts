@@ -4,7 +4,7 @@ import type { PickingInfo } from '@deck.gl/core'
 import type { Pt } from './geo'
 import type { SolidSlab } from './engineBridge'
 import type { RoadMark } from './plotModel'
-import { stationLabel, type StationMatch } from './stations'
+import { isMassTransit, lineName, stationLabel, type StationMatch } from './stations'
 import { ACCENT_RGB, INK_RGB, edgeName } from './theme'
 import { fmt } from './format'
 
@@ -185,7 +185,7 @@ export function crossingLayers(crossing: Pt | null) {
 
 type Platform = { polygon: Pt[]; name: string; line: string; centre: Pt }
 
-/** Every BTS and MRT platform in the research snapshot, as green slabs with an English name. Static data. */
+/** Every station platform in the research snapshot, with its English name. Static data. */
 const PLATFORMS: Platform[] = (JSON.parse(stationsRaw) as { features: { geometry: { coordinates: Pt[][] }; properties: { name_en: string; line: string } }[] }).features.map((f) => {
   const ring = f.geometry.coordinates[0]
   return {
@@ -195,9 +195,12 @@ const PLATFORMS: Platform[] = (JSON.parse(stationsRaw) as { features: { geometry
     centre: [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length],
   }
 })
-const TRANSIT_RGB: [number, number, number] = [31, 158, 87]
+const TRANSIT_RGB: [number, number, number] = [31, 140, 80]
+/** A line whose place in the 500 m rule is not settled (the Airport Rail Link) gets a neutral grey. */
+const OTHER_RGB: [number, number, number] = [96, 101, 110]
+const lineRgb = (line: string) => (isMassTransit(line) ? TRANSIT_RGB : OTHER_RGB)
 
-/** The station platforms; drawn once, they never change with the plot. */
+/** The station platforms, small and quiet; drawn once, they never change with the plot. */
 export function transitLayers(at: Placement) {
   return [
     new PolygonLayer<Platform>({
@@ -205,20 +208,34 @@ export function transitLayers(at: Placement) {
       ...at,
       data: PLATFORMS,
       getPolygon: (p) => p.polygon,
-      getFillColor: [...TRANSIT_RGB, 170],
-      getLineColor: [255, 255, 255, 220],
-      lineWidthMinPixels: 1,
-      stroked: true,
+      getFillColor: (p) => [...lineRgb(p.line), 110],
+      stroked: false,
     }),
     new TextLayer<Platform>({
       id: 'transit-names',
       ...LABEL,
       data: PLATFORMS.filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i),
       getPosition: (p) => p.centre,
-      getText: (p) => `${p.line.startsWith('MRT') ? 'MRT' : 'BTS'} ${p.name}`,
+      getText: (p) => `${lineName(p.line)} ${p.name}`,
       getColor: [255, 255, 255, 255],
-      getBackgroundColor: [...TRANSIT_RGB, 235],
-      getSize: 11,
+      getBackgroundColor: (p) => [...lineRgb(p.line), 230],
+      getSize: 10,
+      backgroundPadding: [5, 2, 5, 2],
     }),
   ]
+}
+
+/** A soft indigo glow along the closed plot outline, under the buildings, so the plot reads as the hero. */
+export function plotGlowLayer(plot: Pt[], at: Placement) {
+  return new PathLayer<Pt[]>({
+    id: 'plot-glow',
+    ...at,
+    data: [[...plot, plot[0]]],
+    getPath: (r) => r,
+    getWidth: 9,
+    widthUnits: 'pixels',
+    getColor: [...ACCENT_RGB, 60],
+    jointRounded: true,
+    capRounded: true,
+  })
 }

@@ -30,7 +30,8 @@ type Props = {
   zone: ZoneReading
   heights: HeightsDraft | null
   defaults: Assumptions | null
-  hiddenCount: number
+  /** Buildings mostly inside the closed outline, which the new building would replace. */
+  replacedCount: number
   siteStatus: SiteStatus
   /** Mapped buildings near the plot; null before a plot is drawn. */
   buildingCount: number | null
@@ -99,6 +100,9 @@ export function PlotStep(p: Props) {
           </p>
         )}
         {p.moveNote && <p className="alert">{MOVE_TEXT[p.moveNote]}</p>}
+        {hasPlot && p.mode !== 'drawing' && p.replacedCount > 0 && (
+          <p className="aside">Existing buildings inside your plot are shown faded; the tool assumes they will be replaced.</p>
+        )}
         {p.isDemo && hasPlot && (
           <p className="aside">
             Illustrative plot (OSM footprint), not a surveyed lot. Edge I faces Sukhumvit Road and edge K faces Soi Sukhumvit 17, both behind service lanes. Which edge is the legal frontage depends on land lines we don't have.
@@ -132,7 +136,6 @@ export function PlotStep(p: Props) {
               ? `No mapped buildings within ${CONTEXT_RADIUS_M} m of this plot`
               : `Context: ${fmt(p.buildingCount)} OpenStreetMap buildings within ${CONTEXT_RADIUS_M} m of the plot`}
           {p.siteStatus.state === 'loading' ? ', loading more…' : p.siteStatus.state === 'error' ? `. The live update failed (${p.siteStatus.message})` : ''}.
-          {p.hiddenCount > 0 && ` Existing buildings on the plot are hidden (${p.hiddenCount}).`}
         </p>
         )}
       </section>

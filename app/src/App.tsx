@@ -18,6 +18,8 @@ import { useGlossary } from './glossaryContext'
 import { toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
+import { usePanelCollapse } from './panelCollapse'
+import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
 type Tab = 'answer' | 'rules' | 'designs'
@@ -63,6 +65,8 @@ type SelfIntersection = Extract<Extract<EngineResult, { status: 'invalid' }>['er
 
 /** Panel widths in index.css, so the camera can keep the plot clear of the panel. */
 const PANEL_PX = { step: 408, answer: 480, wide: 680 }
+/** On mobile, the collapsed bottom sheet keeps a slim bar this tall. */
+const COLLAPSED_BAR_PX = 56
 const MOBILE_PX = 760
 
 function GlossaryButton() {
@@ -195,7 +199,7 @@ export default function App() {
     if (slowRing) loader.current?.load(slowRing)
   }, [slowRing])
 
-  const { hiddenCount, visibleBuildings, nearbyCount } = useSiteContext(site.buildings, slowRing)
+  const { replacedCount, replaced, nearbyCount } = useSiteContext(site.buildings, slowRing)
 
   /** Marks a point on the map with a message under the plot, for six seconds. */
   const flag = (at: Pt, note: MoveNote) => {
@@ -316,8 +320,14 @@ export default function App() {
   const onAnswer = current === 'answer'
   const shown = onAnswer && tab === 'designs' ? selected : null
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
+  const { collapsed, toggle: togglePanel } = usePanelCollapse()
   const panelPx = !current ? 0 : onAnswer ? (wide ? PANEL_PX.wide : PANEL_PX.answer) : PANEL_PX.step
-  const inset = mobile ? { left: 0, bottom: current ? Math.round(window.innerHeight * 0.58) : 0 } : { left: panelPx + 16, bottom: 0 }
+  // Collapsed, the panel leaves only a slim pill (desktop) or bar (mobile), and the map takes the space.
+  const inset = mobile
+    ? { left: 0, bottom: !current ? 0 : collapsed ? COLLAPSED_BAR_PX : Math.round(window.innerHeight * 0.58) }
+    : { left: collapsed ? 0 : panelPx + 16, bottom: 0 }
+  // The pill names the step, and on the answer step the headline figure.
+  const headline = onAnswer && panelResult && panelResult.status !== 'invalid' ? `${fmt(panelResult.budgets.achievableGfaM2)} m²` : null
   const meta = current ? STEPS[at] : null
 
   const stepProps = {
@@ -334,7 +344,7 @@ export default function App() {
     zone,
     heights,
     defaults: result && result.status !== 'invalid' ? result.assumptions : null,
-    hiddenCount,
+    replacedCount,
     siteStatus,
     buildingCount: nearbyCount,
     onDraw: () => {
@@ -362,12 +372,13 @@ export default function App() {
         mode={mode}
         plot={ring}
         roads={plot.roads}
-        buildings={visibleBuildings}
+        buildings={site.buildings}
+        replaced={replaced}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         crossing={mark?.at ?? null}
         design={shown}
         focusedLineId={focusedLine}
-        sun={shown ? moment : null}
+        sun={moment}
         station={stationOverride === null ? station : null}
         inset={inset}
         onPlot={onPlot}
@@ -421,11 +432,22 @@ export default function App() {
         </div>
       ) : (
         current && meta && (
-          <aside className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}`} aria-label="Bangkok Buildable">
+          <>
+          {collapsed && (
+            <button type="button" className="panel-pill" onClick={togglePanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 5l5 5-5 5" /></svg>
+              <span className="n">{at + 1}</span>
+              <span>{STEPS[at].label}{headline && ` · ${headline}`}</span>
+            </button>
+          )}
+          <aside id="panel" className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label="Bangkok Buildable" inert={collapsed}>
             <header className="panel-head">
               <div className="brand">
                 <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
                 <div className="brand-actions">
+                  <button type="button" className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
+                  </button>
                   {onAnswer && (
                     <button type="button" className="ghost wide-toggle" onClick={() => setWide(!wide)} aria-pressed={wide} aria-label={wide ? 'Make the panel narrower' : 'Make the panel wider'} title={wide ? 'Make the panel narrower' : 'Make the panel wider'}>
                       <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -521,6 +543,7 @@ export default function App() {
               {onAnswer && <span className="why-not">Change any step above, and the answer follows.</span>}
             </footer>
           </aside>
+          </>
         )
       )}
     </div>

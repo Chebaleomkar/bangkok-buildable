@@ -1,6 +1,6 @@
 import type { Layer } from '@deck.gl/core'
 import { LineLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
-import { ACCENT_RGB } from '../theme'
+import { ACCENT_DEEP_RGB, ACCENT_RGB } from '../theme'
 import type { DesignView, Pin, ViewVolume } from './types'
 
 const INK: [number, number, number] = [28, 27, 26]
@@ -77,7 +77,7 @@ export function designLayers(design: DesignView, selectedFindingId: string | nul
       getElevation: (v) => v.topZ - v.baseZ,
       extruded: true,
       wireframe: true,
-      getFillColor: [...ACCENT_RGB, 225],
+      getFillColor: [...ACCENT_DEEP_RGB, 225],
       getLineColor: [...INK, 200],
       lineWidthMinPixels: 1,
       material: { ambient: 0.5, diffuse: 0.6, shininess: 8, specularColor: [60, 60, 60] },

@@ -3,10 +3,10 @@
 Plain-English meanings of the terms in the app, and where each comes from. Numbers are for the demo zone (commercial zone P.5, 2013 plan) unless stated. This explains terms; it is not legal advice. Where a term is the tool's own and not a legal one, it says so.
 
 Sources used below:
-- **The 2013 plan**: the Ministerial Regulation that enforces the Bangkok Comprehensive Plan 2013, Royal Gazette volume 130, 16 May 2013. Clean copy: https://www.feasyonline.com/assets/documents/landuse/1001.pdf. The city's own explainer: https://3d-cpd.bangkok.go.th/bmaall/BangkokMasterPlan.pdf
+- **The 2013 plan**: the Ministerial Regulation that enforces the Bangkok Comprehensive Plan 2013, Royal Gazette volume 130, 16 May 2013. Official file: https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF (archived copy: https://web.archive.org/web/20211229144443/http://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF). The city's own explainer: https://3d-cpd.bangkok.go.th/bmaall/BangkokMasterPlan.pdf
 - **The bylaw**: Bangkok Building Control Bylaw 2001. https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf
 - **Regulation No. 55**: Ministerial Regulation No. 55 (2000), as amended to No. 68. https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf
-- **Regulation No. 33**: Ministerial Regulation No. 33 (1992) on high-rise and extra-large buildings, as amended to No. 69 (2021). https://download.asa.or.th/03media/04law/cba/mr/mr35-33-upd69.pdf
+- **Regulation No. 33**: Ministerial Regulation No. 33 (1992) on high-rise and extra-large buildings, as amended to No. 69 (2021). https://www.bsa.or.th/%E0%B8%81%E0%B8%8E%E0%B8%AB%E0%B8%A1%E0%B8%B2%E0%B8%A2/%E0%B8%81%E0%B8%8E%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%97%E0%B8%A3%E0%B8%A7%E0%B8%87-%E0%B8%89%E0%B8%9A%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B5%E0%B9%88-33-%E0%B8%9E%E0%B8%A8-2535.html
 
 ---
 

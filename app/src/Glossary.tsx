@@ -109,6 +109,9 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
               </p>
             )
           })}
+          <hr />
+          <h3>Keyboard</h3>
+          <p>Press [ to hide or show the side panel. It does nothing while you are typing in a field.</p>
         </div>
       </dialog>
     </GlossaryContext.Provider>

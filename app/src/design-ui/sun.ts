@@ -44,7 +44,7 @@ type Ring = [number, number][]
  * `min`, so the result is min(ground, shade): overlapping pieces shade once, and ground already
  * darker than the shade (roads, other shadows) is left as it is.
  */
-export function sunShadowLayer(casters: readonly ViewVolume[], moment: SunMoment, layerProps: { beforeId?: string } = {}) {
+export function sunShadowLayer(casters: readonly ViewVolume[], moment: SunMoment, layerProps: { beforeId?: string; id?: string } = {}) {
   const pieces: Ring[] = []
   const origin = casters[0]?.polygon[0]
   if (origin) {

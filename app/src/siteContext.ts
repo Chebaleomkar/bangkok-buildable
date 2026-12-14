@@ -7,7 +7,7 @@ import { CONTEXT_RADIUS_M, type Building } from './sites'
  * count of those within CONTEXT_RADIUS_M is for the context line.
  */
 export function useSiteContext(buildings: Building[], ring: Pt[] | null) {
-  // A string key, so the neighbour layer rebuilds only when the hidden set changes.
+  // A string key, so the building layer recolours only when the set inside the plot changes.
   const hiddenKey = useMemo(() => {
     if (!ring) return ''
     const lons = ring.map((p) => p[0])
@@ -18,15 +18,14 @@ export function useSiteContext(buildings: Building[], ring: Pt[] | null) {
       .map((b) => b.id)
       .join(',')
   }, [buildings, ring])
-  const hiddenCount = hiddenKey ? hiddenKey.split(',').length : 0
-  const visibleBuildings = useMemo(() => {
-    const hidden = new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])
-    return buildings.filter((b) => !hidden.has(b.id))
-  }, [buildings, hiddenKey])
+  const replacedCount = hiddenKey ? hiddenKey.split(',').length : 0
+  // The buildings mostly inside the plot: shown faded, as the new building would replace them.
+  const replaced = useMemo(() => new Set(hiddenKey ? hiddenKey.split(',').map(Number) : []), [hiddenKey])
+  const neighbours = useMemo(() => buildings.filter((b) => !replaced.has(b.id)), [buildings, replaced])
   const nearbyCount = useMemo(() => {
     if (!ring) return null
     const box = bboxOf(ring, CONTEXT_RADIUS_M)
-    return visibleBuildings.filter((b) => b.ring.some(([x, y]) => x >= box.west && x <= box.east && y >= box.south && y <= box.north)).length
-  }, [ring, visibleBuildings])
-  return { hiddenCount, visibleBuildings, nearbyCount }
+    return neighbours.filter((b) => b.ring.some(([x, y]) => x >= box.west && x <= box.east && y >= box.south && y <= box.north)).length
+  }, [ring, neighbours])
+  return { replacedCount, replaced, nearbyCount }
 }
