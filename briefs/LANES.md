@@ -16,6 +16,8 @@ The orchestrator (gm-builder) owns this file. One writer per path. Omkar granted
 | 11 break-it QA | gm-QA-tester | none | nothing (messages only) | running |
 | 12 doc fact sheet | gm-orchestrator | none | `D:\research\gm-doc\` (outside the repo) | running |
 
+| 15 client-text accuracy (engine) | fresh subagent after 09 | client-text | `engine/` | queued (after 09) |
+
 Queued:
 - 13 client-ready polish (gm-builder-2, after the QA fixes)
 - final eval re-run, after 09
