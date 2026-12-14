@@ -10,7 +10,7 @@ The orchestrator (gm-builder) owns this file. One writer per path. A worker writ
 | 04 designs | subagent (Fable) | `designs` | `engine/` | running |
 | 05 integrate | subagent (Opus) | `integrate` | `app/` except `app/src/design-ui/` | running |
 | 06 eval | subagent (Opus) | `eval` | `eval/` | DONE: 94/97 |
-| 07 design UI | gm-builder-2 | `design-ui` | `app/src/design-ui/` | running (no merge; orchestrator mounts it) |
+| 07 design UI | gm-builder-2 | `design-ui` | `app/src/design-ui/` | DONE at 9e5aaf3, waiting for 05 to mount |
 
 Next up (unassigned):
 - 08 mount the design UI plus findings, and the polish pass
