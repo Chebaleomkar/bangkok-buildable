@@ -7,6 +7,7 @@ import type { FloorHeights, Gate } from './App'
 import { toUtm, type Pt } from './geo'
 import { edgeName } from './theme'
 import { fmt } from './format'
+import { NumberField } from './NumberField'
 
 type Props = {
   mode: DrawMode
@@ -107,22 +108,15 @@ export function Inputs(p: Props) {
                       <div className="road">
                         <label className="road-width">
                           <span>Road width (right of way)</span>
-                          <span className="field">
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              min={1}
-                              step={0.5}
-                              placeholder="enter"
-                              aria-label={`Road width for edge ${edgeName(i)} in metres`}
-                              value={road.widthM ?? ''}
-                              onChange={(e) => {
-                                const v = e.currentTarget.valueAsNumber
-                                p.onWidth(i, Number.isFinite(v) && v > 0 ? v : null)
-                              }}
-                            />
-                            <small>m</small>
-                          </span>
+                          <NumberField
+                            value={road.widthM}
+                            min={1}
+                            max={200}
+                            step={0.5}
+                            placeholder="enter"
+                            label={`Road width for edge ${edgeName(i)} in metres`}
+                            onCommit={(v) => p.onWidth(i, v)}
+                          />
                         </label>
                         <RoadNote mark={road} />
                       </div>
@@ -161,23 +155,11 @@ export function Inputs(p: Props) {
         <div className="assumptions">
           <label>
             <span>Ground floor, floor to floor</span>
-            <span className="field">
-              <input type="number" min={2.5} max={8} step={0.1} value={heights.groundFloorHeightM} onChange={(e) => {
-                const v = e.currentTarget.valueAsNumber
-                if (v >= 2.5 && v <= 8) p.onHeights({ ...heights, groundFloorHeightM: v })
-              }} />
-              <small>m</small>
-            </span>
+            <NumberField value={heights.groundFloorHeightM} min={2.5} max={8} step={0.1} label="Ground floor, floor to floor, metres" onCommit={(v) => v !== null && p.onHeights({ ...heights, groundFloorHeightM: v })} />
           </label>
           <label>
             <span>Typical floor, floor to floor</span>
-            <span className="field">
-              <input type="number" min={2.5} max={6} step={0.1} value={heights.typicalFloorHeightM} onChange={(e) => {
-                const v = e.currentTarget.valueAsNumber
-                if (v >= 2.5 && v <= 6) p.onHeights({ ...heights, typicalFloorHeightM: v })
-              }} />
-              <small>m</small>
-            </span>
+            <NumberField value={heights.typicalFloorHeightM} min={2.5} max={6} step={0.1} label="Typical floor, floor to floor, metres" onCommit={(v) => v !== null && p.onHeights({ ...heights, typicalFloorHeightM: v })} />
           </label>
         </div>
         {p.defaults && (

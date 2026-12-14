@@ -26,7 +26,8 @@ export type DrawMode = 'idle' | 'drawing' | 'roads' | 'editing'
 export type MapHandle = {
   startDrawing(): void
   clear(): void
-  loadPlot(ring: Pt[]): void
+  /** False when Terra Draw refuses the outline. */
+  loadPlot(ring: Pt[]): boolean
   setMode(mode: 'roads' | 'editing'): void
 }
 
@@ -237,7 +238,7 @@ export function MapView(props: Props) {
           if (!result?.valid) {
             console.error('plot rejected by Terra Draw:', result?.reason)
             cb.current.onMode('idle')
-            return
+            return false
           }
           plotId = result.id as string | number
           emit()
@@ -251,6 +252,7 @@ export function MapView(props: Props) {
             ],
             { padding: { top: 220, bottom: 80, left: 120, right: 120 }, pitch: 50, bearing: -20, duration: 800, maxZoom: 18.5 },
           )
+          return true
         },
         setMode: enter,
       }

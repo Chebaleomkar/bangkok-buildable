@@ -7,7 +7,8 @@ export default defineConfig({
   resolve: {
     alias: { '@engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)) },
   },
-  optimizeDeps: { exclude: ['maplibre-gl'] },
+  // The engine and the research data live beside app/, outside Vite's default serving root.
+  server: { fs: { allow: ['..'] } },
   worker: { format: 'es' },
   build: {
     // maplibre-gl alone is about 1 MB minified and cannot be split further.

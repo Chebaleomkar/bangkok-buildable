@@ -33,6 +33,7 @@ export default function App() {
   const [heights, setHeights] = useState<FloorHeights | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [costs, setCosts] = useState<Costs | null>(null)
+  const [engineError, setEngineError] = useState<string | null>(null)
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
@@ -42,8 +43,14 @@ export default function App() {
 
   useEffect(() => {
     clients.current = {
-      analyze: createEngineClient<Job & { kind: 'analyze' }>(setAnalysis),
-      costs: createEngineClient<Job & { kind: 'costs' }>(setCosts, 180),
+      analyze: createEngineClient<Job & { kind: 'analyze' }>(
+        (a) => {
+          setAnalysis(a)
+          setEngineError(null)
+        },
+        setEngineError,
+      ),
+      costs: createEngineClient<Job & { kind: 'costs' }>(setCosts, setEngineError, 180),
     }
     loader.current = createSiteLoader(setSite, setSiteStatus)
     return () => {
@@ -178,10 +185,7 @@ export default function App() {
             setIsDemo(false)
             handle.current?.startDrawing()
           }}
-          onDemo={() => {
-            handle.current?.loadPlot(DEMO)
-            setIsDemo(true)
-          }}
+          onDemo={() => setIsDemo(handle.current?.loadPlot(DEMO) ?? false)}
           onClear={() => handle.current?.clear()}
           onMode={(m) => handle.current?.setMode(m)}
           onToggleRoad={toggleRoad}
@@ -192,6 +196,8 @@ export default function App() {
         <Results
           gate={gate}
           result={result}
+          error={input ? engineError : null}
+          defaults={roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' }))}
           costs={input ? costs : null}
           enabled={enabled}
           greyed={zone.blocked !== null}

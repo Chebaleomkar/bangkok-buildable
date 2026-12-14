@@ -63,18 +63,27 @@ const key = ([x, y]: Pt) => `${x},${y}`
 
 /**
  * Keeps road marks on the right edges when a corner is added or removed. A drag keeps the corner
- * count, so indices hold. Otherwise an old road edge p→q passes its mark to every new edge on the
- * path from p to q, as long as that path only runs through new corners.
+ * count, so indices hold. Otherwise an old road edge p→q is stretched to the nearest corners that
+ * survive (back from p, forward from q), and passes its mark to every new edge between them that
+ * runs only through corners the old ring did not have or that were removed.
  */
 function remapRoads(prev: Pt[], next: Pt[], roads: ReadonlyMap<number, RoadMark>): ReadonlyMap<number, RoadMark> {
   if (prev.length === next.length || roads.size === 0) return roads
   const nextIndex = new Map(next.map((p, i) => [key(p), i]))
+  const survivor = (from: number, step: 1 | -1) => {
+    for (let k = 0; k < prev.length; k++) {
+      const i = (((from + step * k) % prev.length) + prev.length) % prev.length
+      const at = nextIndex.get(key(prev[i]))
+      if (at !== undefined) return at
+    }
+    return undefined
+  }
   const prevKeys = new Set(prev.map(key))
   const out = new Map<number, RoadMark>()
   for (const [edge, mark] of roads) {
-    const from = nextIndex.get(key(prev[edge]))
-    const to = nextIndex.get(key(prev[(edge + 1) % prev.length]))
-    if (from === undefined || to === undefined) continue
+    const from = survivor(edge, -1)
+    const to = survivor(edge + 1, 1)
+    if (from === undefined || to === undefined || from === to) continue
     const path: number[] = []
     for (let i = from; ; i = (i + 1) % next.length) {
       path.push(i)
@@ -85,7 +94,7 @@ function remapRoads(prev: Pt[], next: Pt[], roads: ReadonlyMap<number, RoadMark>
         break
       }
     }
-    for (const i of path) out.set(i, mark)
+    for (const i of path) if (!out.has(i)) out.set(i, mark)
   }
   return out
 }

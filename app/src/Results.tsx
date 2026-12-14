@@ -10,6 +10,8 @@ type Analysed = Exclude<EngineResult, { status: 'invalid' }>
 type Props = {
   gate: Gate
   result: EngineResult | null
+  error: string | null
+  defaults: { edge: number; widthM: number; origin: 'estimate' | 'sourced' }[]
   costs: Costs | null
   enabled: ReadonlySet<RuleId>
   greyed: boolean
@@ -24,11 +26,22 @@ const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
-export const Results = memo(function Results({ gate, result, costs, enabled, greyed, onToggleRule }: Props) {
+export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
   if (gate !== 'ready') {
     return (
       <div className="results">
         <p className="empty">{GATE_TEXT[gate]}</p>
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <div className="results">
+        <section>
+          <h2>The engine failed on this input</h2>
+          <p className="alert">{error}</p>
+          <p className="aside">Reshape the plot or change an input to try again.</p>
+        </section>
       </div>
     )
   }
@@ -45,6 +58,15 @@ export const Results = memo(function Results({ gate, result, costs, enabled, gre
   }
   return (
     <div className={`results${greyed ? ' greyed' : ''}`} aria-disabled={greyed}>
+      {defaults.length > 0 && (
+        <section className="outcome-note">
+          {defaults.map((d) => (
+            <p key={d.edge} className="prompt">
+              Edge {edgeName(d.edge)} uses a {d.origin === 'sourced' ? 'sourced default' : 'lanes estimate'} of {fmt(d.widthM, 1)} m for the road width, not a surveyed figure.
+            </p>
+          ))}
+        </section>
+      )}
       <Outcome r={result} onToggleRule={onToggleRule} />
       <Budget r={result} />
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
