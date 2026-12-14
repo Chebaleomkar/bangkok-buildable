@@ -18,7 +18,7 @@ The orchestrator (gm-builder) owns this file. One writer per path. Omkar granted
 
 | 15 client-text accuracy (engine) | fresh subagent after 09 | client-text | `engine/` | queued (after 09) |
 
-| 16 explain panel (rule-based + LLM harness) | fresh subagent | explain | `app/src/explain/`, `api/` | running |
+| 16 explain panel (rule-based + LLM harness) | subagent | explain | `app/src/explain/`, `api/` | MERGED (43 tests); mount by gm-builder-2 |
 
 Queued:
 - 13 client-ready polish (gm-builder-2, after the QA fixes)
