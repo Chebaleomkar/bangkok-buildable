@@ -1,3 +1,5 @@
+> **SUPERSEDED (14 Dec, 13:10Z).** gm-researcher delivered `PLAN.md` and `RULES.md`. Its follow-up (R1: zone tracing, pre-baked site data, rules.json, gaps) was sent by message and reports to `reports/R1-research.md`.
+
 # Brief 01: Regulation and site-data research
 
 **Start:** in a fresh Claude Code session in `D:\research\gm-assignment`, say: "Read briefs/STANDING.md and briefs/01-research.md, then do the brief." Keep this session to research only. Its raw transcript goes into the submission as Part 4.

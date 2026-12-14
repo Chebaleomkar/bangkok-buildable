@@ -1,47 +1,47 @@
-# Brief 02: Deployed skeleton (hour-4 checkpoint)
-
-**Start:** in a fresh Claude Code session in `D:\research\gm-assignment`, say: "Read briefs/STANDING.md and briefs/02-skeleton.md, then do the brief." This can run in parallel with brief 01. It does not depend on which zone research picks.
+# Brief 02: Deployed skeleton (hour-4 checkpoint), v2
 
 GOAL
-Have a public Vercel URL where a user can draw any polygon plot on a Bangkok map and see it in 3D among the real OSM buildings around it. A three.js mesh must render aligned to the map, to prove the 3D pipeline that later envelope work will use.
+A public Vercel URL where a user draws any polygon plot on a Bangkok map (default view Asok) and sees it in 3D among real OSM buildings, with a deck.gl extruded test volume sitting exactly on the plot. This proves the 3D pipeline the envelope will use.
 
 SCOPE
-- Write `app/` (the Vite project root), `vercel.json` if needed, `README.md`, and `reports/02-skeleton.md`.
-- Work on branch `skeleton`, and merge to `main` only when acceptance passes.
-- Do not touch `research/`, `briefs/` or `DECISIONS.md`.
+- Write only `app/` (the Vite project root), `vercel.json` at the repo root if needed, `README.md`, and `reports/02-skeleton.md`.
+- Work in your own git worktree on branch `skeleton`. Merge to `main` (fast-forward) only after acceptance passes.
+- Do not touch `engine/`, `research/`, `briefs/`, `DECISIONS.md`, `PLAN.md` or `RULES.md`.
 
 CONTEXT
-- Stack: Vite + React + TypeScript; MapLibre GL JS with free OpenFreeMap vector tiles (https://tiles.openfreemap.org/styles/positron is a good fit for the studio look); terra-draw (or maplibre-gl-draw if terra-draw fights you) for polygon drawing; three.js as a MapLibre custom layer for our own meshes; Turf for area.
-- Context buildings: fetch from Overpass (https://overpass-api.de/api/interpreter) for a bbox around the plot (plot bbox plus 300 m). Height is the `height` tag, else `building:levels` × 3.2 m, else 9 m (a placeholder; research will refine it). Render them as MapLibre `fill-extrusion` in soft grey. Cache per bbox and debounce.
-- Default camera: central Bangkok (lng 100.5600, lat 13.7370), pitched 55°.
-- The look is "architect's studio" (see STANDING item 9). It's a skeleton, but don't make it ugly.
+- Read `PLAN.md` §5 (geometry), §7 (break cases) and §8 (the stack).
+- Stack: Vite + React + TypeScript, MapLibre GL JS with OpenFreeMap tiles (try `https://tiles.openfreemap.org/styles/positron` for the studio look), Terra Draw for polygon drawing and vertex editing, deck.gl via `MapboxOverlay` (interleaved) for our own volumes, proj4 for UTM 47N (EPSG:32647), Turf only for display helpers.
+- A separate worker is building the rule engine in `engine/` right now. Don't build rule logic. Leave a clear seam: a function `computeEnvelope(input) => slabs[]` stubbed in `app/src/engineBridge.ts` that returns one test slab (the plot × 30 m). Call it from a Web Worker so the real engine drops in later.
+- Site data: if `research/site/buildings.geojson` exists when you get there, import it (copy it into `app/public/site/`). Otherwise fetch from Overpass at runtime for the plot bbox plus 300 m, cached and debounced. Height comes from `height`, else `building:levels` × 3.2 m, else 9 m. Draw estimated heights in a lighter grey than tagged ones, as decided in PLAN.md. Neighbours go in one merged deck.gl `PolygonLayer` (extruded) or MapLibre `fill-extrusion`, whichever measures smoother.
+- Default camera: Asok (lng 100.5604, lat 13.7378), pitch 55°.
+- Look: STANDING item 9. It's a skeleton but should already look calm and deliberate: a paper-white panel on the left, the map on the right.
+- Deployment: link the repo to Vercel so pushes to `main` deploy to production. Omkar pre-approved this (STANDING 13). Use the `vercel` CLI, already logged in. Set the root directory to `app/`.
 
 ACCEPTANCE
-- The URL opens in an incognito window, so no sign-in is needed.
-- Drawing a concave polygon works: it shows the plot outline and area in m² (Turf), and editing a vertex updates the area live.
-- OSM buildings within 300 m of the plot render extruded with plausible heights, with no reload.
-- A three.js prism (plot polygon × 30 m, translucent) sits exactly on the drawn plot. It rotates and pitches with the map, and doesn't drift when you zoom.
-- Panning and rotating stay smooth (subjectively) on this laptop. Give the building count rendered.
-- `npm run build` passes with no TypeScript errors.
-- The GitHub repo is connected to Vercel so pushes to `main` deploy to production. Report the production URL.
+- The production URL opens in an incognito/private window with no sign-in.
+- You can draw a concave polygon. Its outline and area in m² (computed in UTM, not Turf's spherical area) show in the panel. Dragging a vertex updates the area and the test volume live, with no reload.
+- OSM buildings near the plot render extruded, with tagged and estimated heights visually distinct.
+- The deck.gl test volume sits exactly on the plot outline at all zooms, pitches and bearings.
+- Report the building count, and whether panning and rotating stay smooth on this laptop.
+- `npm run build` passes with zero TypeScript errors.
 
 VERIFY
-- Run `npm run build`.
-- Deploy, then `curl -sI <prod-url>`, which must return 200.
-- Open it via the `run` skill or claude-in-chrome. Draw a polygon, take a screenshot into `reports/02-skeleton-*.png`, and check the console for errors.
-- No Playwright E2E.
+- Run `npm run build` in `app/`.
+- Push, then check that `curl -sI <prod-url>` returns 200.
+- Drive the live site with the `run` skill or claude-in-chrome. Draw an L-shaped plot, drag one vertex, and save screenshots to `reports/02-skeleton-*.png`. Read the console for errors. No Playwright E2E.
 
 TIMEBOX
-3.5 hours, until about 21:45 IST on 14 Dec.
+3 hours. On expiry, push what works, report the gaps and stop.
 
 FORBIDDEN
-- No rule logic.
-- No paid map keys.
-- No force-push to `main`.
-- Don't edit `DECISIONS.md` or `briefs/`.
+- Rule logic.
+- Paid map keys.
+- Force-pushing `main`.
+- Editing files outside SCOPE.
+- `Co-Authored-By` trailers.
 
 REPORT
-Write `reports/02-skeleton.md` with: status, the prod URL, the branch and head SHA, screenshots, building count and smoothness notes, decisions (what, why, what with more time), deviations, and known issues.
+Write `reports/02-skeleton.md` with: status, the prod URL, branch and head SHA, screenshots, building count and smoothness, decisions (what, why, what with more time), deviations and known issues.
 
 STANDING
-See `briefs/STANDING.md` (read it in full first).
+Read `briefs/STANDING.md` in full first. It binds you.
