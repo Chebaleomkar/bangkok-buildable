@@ -5,7 +5,7 @@ On the live app, a user draws a plot, marks which edge(s) face a road and how wi
 
 SCOPE
 - Write `app/`, `vercel.json`, `README.md` and `reports/05-integrate.md`.
-- Use your own worktree on branch `integrate`. Fast-forward `main` when acceptance passes (merge `origin/main` into your branch first if `main` moved). `main` auto-deploys to https://bangkok-buildable.vercel.app.
+- Use your own worktree on branch `integrate`. Fast-forward `main` when acceptance passes (merge `origin/main` into your branch first if `main` moved). `main` auto-deploys to https://bangkok-buildable-delta.vercel.app.
 - Don't touch `engine/` (another worker is adding designs there now), `research/`, `briefs/`, `DECISIONS.md`, `PLAN.md` or `RULES.md`.
 
 CONTEXT
@@ -39,7 +39,7 @@ ACCEPTANCE
 - Changing condo to office, or the road width from 12 to 30 m, updates everything with no reload.
 - The floor table total equals the reported envelope area, and the budget card shows FAR cap vs fits.
 - With no road edge selected, there's a prompt and no envelope. A self-intersecting plot is rejected with its crossing point marked.
-- `npm run build` is clean, and `curl -sI https://bangkok-buildable.vercel.app` returns 200 after your merge.
+- `npm run build` is clean, and `curl -sI https://bangkok-buildable-delta.vercel.app` returns 200 after your merge.
 - Dragging a vertex stays smooth. Report fps the way the skeleton did.
 
 VERIFY
