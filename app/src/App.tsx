@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { analyze, RULE_IDS, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
 import { createEngineClient } from './workerClient'
 import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
-import type { Analysis, Costs, Job } from './engineBridge'
+import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
 import { Inputs } from './Inputs'
@@ -15,6 +15,8 @@ export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'ready'
 
 export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
 
+const NO_SOLIDS: SolidSlab[] = []
+
 const DEMO = (() => {
   const f = (JSON.parse(demoRaw) as { features: { geometry: { coordinates: Pt[][] } }[] }).features[0]
   return openRing(f.geometry.coordinates[0])
@@ -23,6 +25,7 @@ const DEMO = (() => {
 export default function App() {
   const [plot, dispatch] = useReducer(plotReducer, EMPTY_PLOT)
   const [mode, setMode] = useState<DrawMode>('idle')
+  const [mapReady, setMapReady] = useState(false)
   const [isDemo, setIsDemo] = useState(false)
   const [crossing, setCrossing] = useState<Pt | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
@@ -135,13 +138,16 @@ export default function App() {
     dispatch({ type: 'toggle-road', edge, hint })
   }
 
-  const toggleRule = (id: RuleId) =>
-    setEnabled((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const toggleRule = useCallback(
+    (id: RuleId) =>
+      setEnabled((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      }),
+    [],
+  )
 
   const result = input ? analysis?.result ?? null : null
 
@@ -154,6 +160,7 @@ export default function App() {
         </header>
         <Inputs
           mode={mode}
+          mapReady={mapReady}
           metrics={metrics}
           ring={ring}
           roads={plot.roads}
@@ -196,13 +203,14 @@ export default function App() {
         plot={ring}
         roads={plot.roads}
         buildings={visibleBuildings}
-        solids={input && analysis ? analysis.solids : []}
+        solids={input && analysis ? analysis.solids : NO_SOLIDS}
         greyed={zone.blocked !== null}
         crossing={crossing}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}
         onEdgeClick={toggleRoad}
+        onReady={() => setMapReady(true)}
         handleRef={handle}
       />
     </div>

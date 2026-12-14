@@ -42,6 +42,7 @@ type Props = {
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
   onEdgeClick: (edge: number) => void
+  onReady: () => void
   handleRef: React.MutableRefObject<MapHandle | null>
 }
 
@@ -94,6 +95,35 @@ export function MapView(props: Props) {
     const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
     overlay.current = deck
     map.addControl(deck)
+    // Terra Draw refuses a crossing corner drag on its own, before our validation sees it. Rebuild the
+    // attempted outline from the pointer so the engine can still mark where it would cross.
+    let dragged: number | null = null
+    map.on('mousedown', (e) => {
+      const ring = cb.current.plot
+      dragged = null
+      if (cb.current.mode !== 'editing' || !ring) return
+      let best = 14
+      ring.forEach((c, i) => {
+        const p = map.project(c)
+        const d = Math.hypot(p.x - e.point.x, p.y - e.point.y)
+        if (d < best) [best, dragged] = [d, i]
+      })
+    })
+    map.on('mouseup', () => (dragged = null))
+    map.on('mousemove', (e) => {
+      const ring = cb.current.plot
+      if (dragged === null || !ring || e.originalEvent.buttons !== 1) return
+      const attempt = ring.map((c, i): Pt => (i === dragged ? [roundCoord(e.lngLat.lng), roundCoord(e.lngLat.lat)] : c))
+      const f = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...attempt, attempt[0]]] }, properties: {} } as GeoJSONStoreFeatures
+      if (!ValidateNotSelfIntersecting(f).valid) cb.current.onReject(attempt)
+    })
+
+    // deck's layer onClick does not fire in interleaved mode here, so pick the edge on MapLibre's click.
+    map.on('click', (e) => {
+      if (cb.current.mode !== 'roads') return
+      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges'] })
+      if (hit?.object) cb.current.onEdgeClick((hit.object as Edge).index)
+    })
 
     let draw: TerraDraw | null = null
     let plotId: string | number | null = null
@@ -224,7 +254,8 @@ export function MapView(props: Props) {
         },
         setMode: enter,
       }
-      Object.assign(window, { __gm: { map, draw } })
+      Object.assign(window, { __gm: { map, draw, deck } })
+      cb.current.onReady()
     })
 
     return () => {
@@ -308,10 +339,6 @@ export function MapView(props: Props) {
         pickable: picking,
         autoHighlight: picking,
         highlightColor: [...ACCENT_RGB, 170],
-        onClick: ({ object }) => {
-          if (object) cb.current.onEdgeClick((object as Edge).index)
-          return true
-        },
         updateTriggers: { getWidth: picking, getColor: picking },
         parameters: { depthCompare: 'always' },
       }),
@@ -344,6 +371,7 @@ export function MapView(props: Props) {
               getPosition: (p) => p,
               getRadius: 9,
               radiusUnits: 'pixels',
+              billboard: true,
               stroked: true,
               filled: true,
               getFillColor: [255, 255, 255, 220],

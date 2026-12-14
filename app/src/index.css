@@ -44,10 +44,11 @@ h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted);
 
 .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 button {
-  font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer;
+  font: inherit; font-size: 13px; padding: 6px 11px; cursor: pointer;
   background: #fff; color: var(--ink); border: 1px solid var(--ink); border-radius: 3px;
 }
 button:hover:not(:disabled) { background: var(--wash); }
+button:disabled { opacity: 0.4; cursor: default; }
 button.primary { background: var(--ink); color: #fff; }
 button.primary:hover { background: #3a3e45; }
 button.quiet { border-color: var(--rule); color: var(--muted); }

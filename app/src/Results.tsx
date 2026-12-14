@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { RULES, type AppliedRule, type EngineResult, type RuleCost, type RuleId } from '@engine'
 import type { Costs } from './engineBridge'
 import type { Gate } from './App'
@@ -23,7 +24,7 @@ const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
-export function Results({ gate, result, costs, enabled, greyed, onToggleRule }: Props) {
+export const Results = memo(function Results({ gate, result, costs, enabled, greyed, onToggleRule }: Props) {
   if (gate !== 'ready') {
     return (
       <div className="results">
@@ -52,7 +53,7 @@ export function Results({ gate, result, costs, enabled, greyed, onToggleRule }: 
       <Designs costs={costs} />
     </div>
   )
-}
+})
 
 function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): void }) {
   return (

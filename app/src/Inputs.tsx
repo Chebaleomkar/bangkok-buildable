@@ -10,6 +10,7 @@ import { fmt } from './format'
 
 type Props = {
   mode: DrawMode
+  mapReady: boolean
   metrics: { area: number; perimeter: number; corners: number } | null
   ring: Pt[] | null
   roads: ReadonlyMap<number, RoadMark>
@@ -63,8 +64,8 @@ export function Inputs(p: Props) {
       <section className="step">
         <h2><span className="step-no">1</span>Plot</h2>
         <div className="actions">
-          <button className="primary" onClick={p.onDraw}>{hasPlot || p.mode === 'drawing' ? 'Redraw' : 'Draw plot'}</button>
-          <button onClick={p.onDemo}>Load demo plot</button>
+          <button className="primary" onClick={p.onDraw} disabled={!p.mapReady}>{hasPlot || p.mode === 'drawing' ? 'Redraw' : 'Draw plot'}</button>
+          <button onClick={p.onDemo} disabled={!p.mapReady}>Load demo plot</button>
           {hasPlot && (
             <button onClick={() => p.onMode(p.mode === 'editing' ? 'roads' : 'editing')}>
               {p.mode === 'editing' ? 'Done reshaping' : 'Reshape'}
