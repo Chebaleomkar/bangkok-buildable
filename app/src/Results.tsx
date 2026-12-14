@@ -118,9 +118,26 @@ function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
   )
 }
 
+/**
+ * The engine's access cap, when the roads forbid a high-rise (coming from the engine as `analyze().regime`).
+ * Typed optional here so the headline is ready before the field lands; the fields read are the ones announced.
+ */
+type AccessCap = {
+  kind: 'low-rise-only'
+  reason: string
+  note: string
+  highRiseIfAccess?: { roadWidthM?: number; achievableGfaM2?: number; envelopeHeightM?: number }
+}
+const accessCap = (r: Analysed): AccessCap | null => {
+  const regime = (r as { regime?: Partial<AccessCap> }).regime
+  return regime?.kind === 'low-rise-only' ? (regime as AccessCap) : null
+}
+
 /** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
 function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
   const b = r.budgets
+  const cap = accessCap(r)
+  const alt = cap?.highRiseIfAccess
   const capBinds = b.envelopeAreaM2 > b.maxGfaM2
   // Envelope-limited: the shaping rule whose removal gains the most floor area (an unbounded gain ranks first).
   const shaper = capBinds
@@ -131,6 +148,19 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
   const limitIds = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
   return (
     <section className="headline" aria-live="polite">
+      {cap && (
+        <div className="headline-cap" role="note">
+          <p><strong>Low-rise only:</strong> {cap.note || cap.reason}</p>
+          {alt && alt.roadWidthM !== undefined && (alt.achievableGfaM2 !== undefined || alt.envelopeHeightM !== undefined) && (
+            <p className="aside">
+              With a {fmt(alt.roadWidthM, 1)} m road:
+              {alt.achievableGfaM2 !== undefined && ` ${m2(alt.achievableGfaM2)} of floor area`}
+              {alt.achievableGfaM2 !== undefined && alt.envelopeHeightM !== undefined && ','}
+              {alt.envelopeHeightM !== undefined && ` up to ${fmt(alt.envelopeHeightM, 1)} m high`}.
+            </p>
+          )}
+        </div>
+      )}
       <dl className="headline-figures">
         <div><dt>Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
         <div><dt>Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>

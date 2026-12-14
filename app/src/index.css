@@ -228,3 +228,7 @@ dialog.glossary::backdrop { background: rgba(35, 38, 43, 0.35); }
 .glossary-entry { scroll-margin-top: 8px; padding: 2px 6px; margin: 8px -6px; }
 .glossary-entry.is-target { background: #e8ebf6; outline: 1px solid var(--accent); }
 .glossary-source { font-size: 12px; color: var(--muted); }
+
+.headline-cap { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin: 0 0 12px; }
+.headline-cap p { margin: 0; }
+.headline-cap .aside { margin-top: 3px; }
