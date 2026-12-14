@@ -1,0 +1,112 @@
+/**
+ * The grounding guard: every number in an LLM reply must be one the engine produced. A reply number
+ * matches a fact number when the fact, rounded to the precision the reply wrote, equals it, and the
+ * units agree. Only type imports here, so the smoke script can run this file under plain Node.
+ */
+
+export type NumUnit = 'm²' | 'm' | 'm³' | '%' | 'storeys' | null
+
+export interface FoundNumber {
+  /** The text as written, unit included. */
+  raw: string
+  value: number
+  /** The rounding step the text was written at: 1 for "2,492", 0.1 for "12.5", 1000 for "30k". */
+  step: number
+  unit: NumUnit
+}
+
+export type GroundResult = { ok: true; checked: number } | { ok: false; checked: number; ungrounded: string[] }
+
+const THAI_DIGITS = /[๐-๙]/g
+const toAscii = (text: string) => text.replace(THAI_DIGITS, (d) => String(d.charCodeAt(0) - 0x0e50))
+
+// Thousands separated by commas, thin or non-breaking spaces, or a plain space before exactly three digits.
+const NUMBER = /\d{1,3}(?:(?:,|\u202f|\u00a0| )\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?/g
+
+const MULTIPLIERS: [RegExp, number][] = [
+  [/^\s?k\b/i, 1e3],
+  [/^\s?thousand\b/i, 1e3],
+  [/^\s?million\b/i, 1e6],
+]
+
+const UNITS: [RegExp, Exclude<NumUnit, null>][] = [
+  [/^[\s-]?(?:m²|m2\b|sq\.?\s?m\b|sqm\b|square\s(?:metre|meter)s?\b)/i, 'm²'],
+  [/^[\s-]?(?:m³|m3\b|cubic\s(?:metre|meter)s?\b)/i, 'm³'],
+  [/^\s?(?:%|percent\b|per\scent\b)/i, '%'],
+  [/^[\s-]?(?:storeys?\b|stories\b|story\b|floors?\b|levels?\b)/i, 'storeys'],
+  [/^[\s-]?(?:m\b|metres?\b|meters?\b)/i, 'm'],
+]
+
+/** Spelled-out numbers above ten are not checked against the facts, so a reply that uses one is withheld. */
+const NUMBER_WORDS = /\b(?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b/i
+
+export function extractNumbers(text: string): FoundNumber[] {
+  const src = toAscii(text)
+  const out: FoundNumber[] = []
+  NUMBER.lastIndex = 0
+  for (let m = NUMBER.exec(src); m; m = NUMBER.exec(src)) {
+    const literal = m[0].replace(/[,\u202f\u00a0 ]/g, '')
+    const decimals = literal.includes('.') ? literal.split('.')[1].length : 0
+    let value = Number(literal)
+    let step = 10 ** -decimals
+    let rest = src.slice(m.index + m[0].length)
+    for (const [re, factor] of MULTIPLIERS) {
+      const hit = re.exec(rest)
+      if (!hit) continue
+      value *= factor
+      step *= factor
+      rest = rest.slice(hit[0].length)
+      break
+    }
+    const unitHit = UNITS.map(([re, u]) => [re.exec(rest), u] as const).find(([hit]) => hit)
+    const end = src.length - rest.length + (unitHit?.[0]?.[0].length ?? 0)
+    out.push({ raw: src.slice(m.index, end).trim(), value, step, unit: unitHit?.[1] ?? null })
+    // The unit is consumed, so the 2 of "m2" is not read as a number.
+    NUMBER.lastIndex = end
+  }
+  return out
+}
+
+/** Every number in the facts: typed `{ value, unit }` fields, and the numbers written inside its strings. */
+export function factNumbers(facts: unknown): FoundNumber[] {
+  const out: FoundNumber[] = []
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') out.push(...extractNumbers(v))
+    else if (typeof v === 'number' && Number.isFinite(v)) out.push({ raw: String(v), value: v, step: 0, unit: null })
+    else if (Array.isArray(v)) v.forEach(walk)
+    else if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>
+      if (typeof o.value === 'number' && typeof o.unit === 'string') {
+        const unit = o.unit === '' ? null : (o.unit as NumUnit)
+        out.push({ raw: String(o.value), value: o.value, step: 0, unit })
+      }
+      for (const [k, child] of Object.entries(o)) if (k !== 'value') walk(child)
+    }
+  }
+  walk(facts)
+  return out
+}
+
+const roundTo = (x: number, step: number) => Math.round(x / step) * step
+
+/** Unitless whole numbers this small read as counts ("three rules", "2:1"), so they need no fact. */
+const isSmallCount = (n: FoundNumber) => n.unit === null && n.step >= 1 && n.value <= 10
+
+function grounded(n: FoundNumber, facts: readonly FoundNumber[]): boolean {
+  if (isSmallCount(n)) return true
+  return facts.some((f) => {
+    // A unit in the reply must be the fact's unit; a bare number may restate any fact.
+    if (n.unit !== null && f.unit !== n.unit) return false
+    const tol = n.step * 1e-6
+    return Math.abs(roundTo(Math.abs(f.value), n.step) - n.value) <= tol
+  })
+}
+
+export function ground(reply: string, facts: unknown): GroundResult {
+  const found = extractNumbers(reply)
+  const known = factNumbers(facts)
+  const ungrounded = found.filter((n) => !grounded(n, known)).map((n) => n.raw)
+  const word = NUMBER_WORDS.exec(reply)
+  if (word) ungrounded.push(word[0])
+  return ungrounded.length === 0 ? { ok: true, checked: found.length } : { ok: false, checked: found.length, ungrounded }
+}

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { demoFacts } from './demoFacts'
+import { extractNumbers, ground } from './ground'
+
+const facts = demoFacts()
+const plot = facts.plot.areaM2
+const fits = facts.fits
+const b49 = facts.shapers.find((s) => s.rule.id === 'B49')!
+
+const accepts = (reply: string) => expect(ground(reply, facts), reply).toMatchObject({ ok: true })
+const rejects = (reply: string, ...bad: string[]) => {
+  const r = ground(reply, facts)
+  expect(r.ok, reply).toBe(false)
+  if (!r.ok && bad.length) expect(r.ungrounded).toEqual(bad)
+}
+
+describe('extractNumbers', () => {
+  it('reads separators, decimals, units and multipliers', () => {
+    expect(extractNumbers('2,492 m² and 228.5 m, 30 000 m2, 30k m², 20%, 71 storeys, 12-storey, 6 metres')).toEqual([
+      { raw: '2,492 m²', value: 2492, step: 1, unit: 'm²' },
+      { raw: '228.5 m', value: 228.5, step: 0.1, unit: 'm' },
+      { raw: '30 000 m2', value: 30000, step: 1, unit: 'm²' },
+      { raw: '30k m²', value: 30000, step: 1000, unit: 'm²' },
+      { raw: '20%', value: 20, step: 1, unit: '%' },
+      { raw: '71 storeys', value: 71, step: 1, unit: 'storeys' },
+      { raw: '12-storey', value: 12, step: 1, unit: 'storeys' },
+      { raw: '6 metres', value: 6, step: 1, unit: 'm' },
+    ])
+  })
+
+  it('reads Thai digits, and never a hyphen as a minus sign', () => {
+    expect(extractNumbers('ข้อ ๔๙').map((n) => n.value)).toEqual([49])
+    expect(extractNumbers('M33-4').map((n) => n.value)).toEqual([33, 4])
+  })
+})
+
+describe('the grounding guard accepts a faithful reply', () => {
+  it('quotes the facts as written', () => {
+    accepts(`On this ${plot.text} plot in ${facts.zone}, the plan allows ${facts.allowed.maxGfaM2!.text}. The envelope holds ${fits.envelopeAreaM2.text} in ${fits.storeys.text}, up to ${fits.heightM.text}.`)
+  })
+
+  it('paraphrases with other separators, unit spellings and coarser rounding', () => {
+    accepts(`The plot is ${plot.value.toLocaleString('fr-FR')} square metres and the envelope tops out near ${Math.round(fits.heightM.value)} metres.`)
+    accepts(`About ${Math.round(fits.envelopeAreaM2.value / 1000)}k m² fits in the envelope.`)
+    accepts(`B49 costs at least ${b49.floorAreaM2.value} m2 of floor area.`)
+  })
+
+  it('cites rule IDs, clauses and the plan year', () => {
+    accepts('B49 (Bangkok bylaw on building control B.E. 2544, ข้อ ๔๙) and M33-4 shape it; P1 and M33-5 set the cap under the 2013 plan.')
+    accepts('B52(1)/(2) and P2 set the open space. The 2:1 height plane applies.')
+  })
+
+  it('lets small unitless counts through', () => {
+    accepts('Three rules matter, and 2 of them are setbacks. See point 4.')
+  })
+})
+
+describe('the grounding guard rejects an invented number', () => {
+  it('an area the engine never produced', () => {
+    rejects(`The plan allows 25,500 m² on this ${plot.text} plot.`, '25,500 m²')
+  })
+
+  it('a height off by rounding the reply did not ask for', () => {
+    rejects(`The envelope reaches ${(fits.heightM.value + 0.2).toFixed(1)} m.`, `${(fits.heightM.value + 0.2).toFixed(1)} m`)
+  })
+
+  it('a more precise number than the facts hold', () => {
+    rejects(`The plot is ${plot.value}.37 m².`)
+  })
+
+  it('a rounding coarse enough to flatter: 30k is not 24,918', () => {
+    rejects('Roughly 30k m² can be built.', '30k m²')
+  })
+
+  it('a small number with a unit: 1 to 10 are free only as counts', () => {
+    rejects('A setback of 4 m applies on the side.', '4 m')
+    rejects('Build 9 storeys.', '9 storeys')
+  })
+
+  it('a real number with the wrong unit', () => {
+    rejects(`The tower is ${plot.value} m tall.`, `${plot.value} m`)
+    rejects(`It has ${fits.storeys.value} m² of floor.`, `${fits.storeys.value} m²`)
+  })
+
+  it('a rule ID the facts never mention', () => {
+    rejects('M55-48 does not apply.', '48')
+  })
+
+  it('a large number spelled out', () => {
+    rejects('About twenty thousand square metres fit.', 'twenty')
+  })
+
+  it('a number written in Thai digits', () => {
+    rejects('ความสูง ๑๒๓ เมตร', '123')
+  })
+})

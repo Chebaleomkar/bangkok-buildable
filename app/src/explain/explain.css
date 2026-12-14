@@ -1,0 +1,30 @@
+.explain-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.explain-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.explain-section ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.explain-section li + li {
+  margin-top: 4px;
+}
+
+.explain-note {
+  border-left: 2px solid currentColor;
+  padding-left: 8px;
+  font-size: 13px;
+}
