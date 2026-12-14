@@ -1,0 +1,300 @@
+// Rule table mirroring RULES.md (v1, 14 Dec 2026). Data only: every regulation number the engine
+// uses is a `params` value here, with the status label and source RULES.md gives it.
+// Replace with research/rules.json when that file exists.
+import type { BuildingType, RuleId, RuleRecord, Zone, ZoneId } from './types';
+
+const BYLAW = 'Bangkok bylaw on building control B.E. 2544';
+const BYLAW_URL = 'https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf';
+const MR55 = 'Ministerial Regulation 55 (B.E. 2543), updated through MR 68';
+const MR55_URL = 'https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf';
+const MR33 = 'Ministerial Regulation 33 (B.E. 2535), English translation';
+const MR33_URL = 'https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf';
+const PLAN_TABLE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), BMA summary table';
+const PLAN_URL = 'https://www.feasyonline.com/assets/documents/landuse/1001.pdf';
+const MR33_NOTE = 'Translation only; the Thai text of MR 33 was not read.';
+
+export const RULES = {
+  P1: {
+    id: 'P1',
+    label: 'Floor area ratio (FAR) by zone',
+    kind: 'area-budget',
+    params: {},
+    appliesTo: 'Whole plot; the ratio comes from the zone table',
+    status: 'CONFIRMED',
+    source: { document: PLAN_TABLE, clause: 'FAR row, footnote ก', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดิน' },
+  },
+  P2: {
+    id: 'P2',
+    label: 'Open space ratio (OSR), percent of total floor area',
+    kind: 'area-budget',
+    params: {},
+    appliesTo: 'Whole plot; the ratio comes from the zone table',
+    status: 'CONFIRMED',
+    source: { document: PLAN_TABLE, clause: 'OSR row, footnote ข', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
+  },
+  P3: {
+    id: 'P3',
+    label: 'The plan sets no setback or height cap for ย.5–ย.10 and พ. zones (2013 plan)',
+    kind: 'flag',
+    params: {},
+    appliesTo: 'Zones ย.5–ย.10 and พ.3–พ.5 (2013 plan)',
+    status: 'CONFIRMED',
+    source: { document: PLAN_TABLE, clause: 'Setback and maximum height rows (blank cells)', url: PLAN_URL, thai: 'ที่ว่างด้านหน้า/ด้านข้าง/ด้านหลังอาคาร, ความสูงสูงสุด' },
+  },
+  P4: {
+    id: 'P4',
+    label: 'Permitted use, with road-width or station condition',
+    kind: 'eligibility',
+    params: { cond1RowM: 12, cond2RowM: 16, cond3RowM: 30, stationRadiusM: 500, sizeBandM2: 10000, hotelRoomBand: 80 },
+    appliesTo: 'By building type and size band',
+    status: 'UNVERIFIED',
+    statusNote: 'Read from the BMA summary table. Not checked against the annex text. How the 500 m is measured is not settled.',
+    source: { document: PLAN_TABLE, clause: 'Use table and legend 1–3', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
+  },
+  B49: {
+    id: 'B49',
+    label: 'Height at any point ≤ 2 × distance to the far side of the road',
+    kind: 'height-plane',
+    params: { heightPerDistance: 2 },
+    appliesTo: 'Road edges',
+    status: 'CONFIRMED',
+    statusNote: 'Whether "road width" means right of way or carriageway is UNVERIFIED; the engine uses right of way.',
+    source: { document: BYLAW, clause: 'ข้อ ๔๙', url: BYLAW_URL, thai: 'ความสูงของอาคารไม่ว่าจากจุดหนึ่งจุดใด ต้องไม่เกิน ๒ เท่าของระยะราบ วัดจากจุดนั้นไปตั้งฉากกับแนวถนนด้านตรงข้ามของถนนสาธารณะที่อยู่ใกล้อาคารนั้นที่สุด' },
+  },
+  'M55-44': {
+    id: 'M55-44',
+    label: 'National 2:1 height rule, same as B49',
+    kind: 'flag',
+    params: { heightPerDistance: 2 },
+    appliesTo: 'Road edges',
+    status: 'CONFIRMED',
+    sameAs: 'B49',
+    source: { document: MR55, clause: 'ข้อ ๔๔', url: MR55_URL, thai: 'ความสูงของอาคารไม่ว่าจากจุดหนึ่งจุดใด ต้องไม่เกินสองเท่าของระยะราบ…' },
+  },
+  'M55-45/46': {
+    id: 'M55-45/46',
+    label: 'Two roads: the engine applies the 2:1 plane of every road edge',
+    kind: 'flag',
+    params: {},
+    appliesTo: 'Plots with more than one road edge',
+    status: 'UNVERIFIED',
+    statusNote: 'CONFIRMED for MR 55. Whether the bylaw has an equal clause is UNVERIFIED, so v1 takes the minimum over all road edges (RULES C5).',
+    source: { document: MR55, clause: 'ข้อ ๔๕, ข้อ ๔๖', url: MR55_URL, thai: 'ข้อ ๔๕, ข้อ ๔๖' },
+  },
+  B50: {
+    id: 'B50',
+    label: 'Setback from the road, by road width',
+    kind: 'footprint-offset',
+    params: { narrowRoadBelowM: 10, narrowFromCentreM: 6, midRoadUpToM: 20, midRoadFraction: 0.1, wideFromBoundaryM: 2 },
+    appliesTo: 'Road edges',
+    status: 'CONFIRMED',
+    statusNote: 'Road width is taken as right of way (UNVERIFIED). The exemption for small residential buildings is not applied.',
+    source: { document: BYLAW, clause: 'ข้อ ๕๐', url: BYLAW_URL, thai: 'ข้อ ๕๐ … (๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ตั้งแต่ ๑๐ เมตรขึ้นไป แต่ไม่เกิน ๒๐ เมตร … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … เกิน ๒๐ เมตรขึ้นไป … อย่างน้อย ๒ เมตร' },
+  },
+  'M55-41': {
+    id: 'M55-41',
+    label: 'National road setback, same numbers as B50',
+    kind: 'flag',
+    params: {},
+    appliesTo: 'Road edges',
+    status: 'CONFIRMED',
+    sameAs: 'B50',
+    source: { document: MR55, clause: 'ข้อ ๔๑', url: MR55_URL, thai: 'ข้อ ๔๑' },
+  },
+  B51: {
+    id: 'B51',
+    label: 'Corner cut-off where two roads 3–8 m wide meet',
+    kind: 'footprint-offset',
+    params: { minRoadM: 3, maxRoadM: 8, maxCornerAngleDeg: 135, cutLengthM: 4 },
+    appliesTo: 'Corners between two road edges',
+    status: 'CONFIRMED',
+    source: { document: BYLAW, clause: 'ข้อ ๕๑', url: BYLAW_URL, thai: 'ข้อ ๕๑ ที่ดินที่อยู่มุมถนนสาธารณะที่กว้างตั้งแต่ ๓ เมตรขึ้นไปแต่ไม่เกิน ๘ เมตร และมีมุมหักน้อยกว่า ๑๓๕ องศา รั้วหรือกำแพงกั้นเขตต้องปาดมุมมีระยะไม่น้อยกว่า ๔ เมตร' },
+  },
+  'M55-50': {
+    id: 'M55-50',
+    label: 'Distance from the plot boundary for walls with openings',
+    kind: 'footprint-offset',
+    params: { lowMaxHeightM: 9, lowDistanceM: 2, midDistanceM: 3, highRiseFromM: 23 },
+    appliesTo: 'Side and rear edges',
+    status: 'CONFIRMED',
+    statusNote: 'The engine assumes walls with openings. From 23 m M33-4 governs; with M33-4 switched off the engine keeps the 3 m band.',
+    source: { document: MR55, clause: 'ข้อ ๕๐', url: MR55_URL, thai: 'ข้อ ๕๐ … (๑) อาคารที่มีความสูงไม่เกิน ๙ เมตร … ไม่น้อยกว่า ๒ เมตร (๒) อาคารที่มีความสูงเกิน ๙ เมตร แต่ไม่ถึง ๒๓ เมตร … ไม่น้อยกว่า ๓ เมตร' },
+  },
+  'M55-48': {
+    id: 'M55-48',
+    label: 'Spacing between buildings under 23 m on one plot',
+    kind: 'flag',
+    params: { lowMaxHeightM: 9, bothMidM: 6, lowFacingMidM: 5, bothLowM: 4 },
+    appliesTo: 'Pairs of separate buildings, all under 23 m',
+    status: 'CONFIRMED',
+    statusNote: 'The engine assumes facing walls with openings (the larger distances).',
+    source: { document: MR55, clause: 'ข้อ ๔๘', url: MR55_URL, thai: 'ข้อ ๔๘' },
+  },
+  'M55-33': {
+    id: 'M55-33',
+    label: 'Open space as a share of the largest single floor',
+    kind: 'area-budget',
+    params: { residentialPercent: 30, otherPercent: 10 },
+    appliesTo: 'Whole plot',
+    status: 'CONFIRMED',
+    source: { document: MR55, clause: 'ข้อ ๓๓ (๑)', url: MR55_URL, thai: 'ข้อ ๓๓ (๑) … ไม่น้อยกว่า ๓๐ ใน ๑๐๐ ส่วนของพื้นที่ชั้นใดชั้นหนึ่งที่มากที่สุดของอาคาร' },
+  },
+  'B52(1)/(2)': {
+    id: 'B52(1)/(2)',
+    label: 'Open space as a share of the land area',
+    kind: 'area-budget',
+    params: { residentialPercent: 30, otherPercent: 10 },
+    appliesTo: 'Whole plot',
+    status: 'CONFIRMED',
+    source: { document: BYLAW, clause: 'ข้อ ๕๒ (๑), (๒)', url: BYLAW_URL, thai: 'ข้อ ๕๒ (๑) อาคารอยู่อาศัย ต้องมีที่ว่างไม่น้อยกว่า ๓๐ ใน ๑๐๐ ส่วนของพื้นที่ที่ดิน' },
+  },
+  'B52(6) + B53': {
+    id: 'B52(6) + B53',
+    label: 'Front open space and frontage as a share of the building perimeter',
+    kind: 'eligibility',
+    params: { appliesAboveFloors: 2, appliesAboveHeightM: 8, frontSpaceM: 6, frontSpaceOver3FloorsM: 12, tallAboveFloors: 3, perimeterFractionB52: 1 / 6, internalRoadM: 6, perimeterFractionB53: 1 / 8, maxFrontDistanceB53M: 20 },
+    appliesTo: 'Buildings over 2 floors or 8 m',
+    status: 'CONFIRMED',
+    statusNote: 'The checker tests the arithmetic only. The 6 m internal road of B52(6) is not modelled.',
+    source: { document: BYLAW, clause: 'ข้อ ๕๒ (๖), ข้อ ๕๓', url: BYLAW_URL, thai: 'ข้อ ๕๒ (๖) … ถ้าสูงเกิน ๓ ชั้น ให้มีที่ว่างกว้างไม่น้อยกว่า ๑๒ เมตร … ๑ ใน ๖ ของความยาวเส้นรอบรูปภายนอกอาคาร; ข้อ ๕๓ … ๑ ใน ๘ ส่วน … ไม่เกิน ๒๐ เมตร' },
+  },
+  B54: {
+    id: 'B54',
+    label: 'Openings facing a private boundary',
+    kind: 'footprint-offset',
+    params: { lowMaxFloors: 2, lowMaxHeightM: 9, lowDistanceM: 2, highDistanceM: 3 },
+    appliesTo: 'Side and rear edges',
+    status: 'CONFIRMED',
+    statusNote: 'Same numbers as M55-50, with an extra break at the third floor. The engine applies whichever is stricter.',
+    source: { document: BYLAW, clause: 'ข้อ 54', url: BYLAW_URL, thai: 'ข้อ 54 … ชั้น 2 ลงมาหรือสูงไม่เกิน 9 เมตร ต้องอยู่ห่างเขตที่ดินไม่น้อยกว่า 2 เมตร และสำหรับชั้น 3 ขึ้นไปหรือสูงเกิน 9 เมตร ต้องห่างไม่น้อยกว่า 3 เมตร' },
+  },
+  B55: {
+    id: 'B55',
+    label: 'Clear space round the building',
+    kind: 'footprint-offset',
+    params: { lowMaxHeightM: 15, lowDistanceM: 1, highDistanceM: 2 },
+    appliesTo: 'All edges',
+    status: 'CONFIRMED',
+    source: { document: BYLAW, clause: 'ข้อ ๕๕', url: BYLAW_URL, thai: 'ข้อ ๕๕' },
+  },
+  'M33-1': {
+    id: 'M33-1',
+    label: 'High-rise (23 m or taller) and extra-large (10,000 m² or more) thresholds',
+    kind: 'flag',
+    params: { highRiseFromM: 23, extraLargeFromM2: 10000 },
+    appliesTo: 'Whole project',
+    status: 'UNVERIFIED',
+    statusNote: MR33_NOTE,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+  'M33-2': {
+    id: 'M33-2',
+    label: 'Plot access: 12 m of frontage on a road 10 m wide (18 m over 30,000 m²)',
+    kind: 'eligibility',
+    params: { minFrontageM: 12, minRoadM: 10, largeProjectAboveM2: 30000, largeProjectRoadM: 18 },
+    appliesTo: 'High-rise and extra-large buildings',
+    status: 'UNVERIFIED',
+    statusNote: `${MR33_NOTE} "Passage area" is read as right of way.`,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+  'M33-3': {
+    id: 'M33-3',
+    label: 'Uncovered fire road 6 m wide all round the building',
+    kind: 'flag',
+    params: { roadWidthM: 6 },
+    appliesTo: 'High-rise and extra-large buildings',
+    status: 'UNVERIFIED',
+    statusNote: MR33_NOTE,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+  'M33-4': {
+    id: 'M33-4',
+    label: 'Every part of the building 6 m from other land and from the public road',
+    kind: 'footprint-offset',
+    params: { distanceM: 6 },
+    appliesTo: 'All edges; storeys from 23 m, or every storey of an extra-large project',
+    status: 'UNVERIFIED',
+    statusNote: MR33_NOTE,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+  'M33-5': {
+    id: 'M33-5',
+    label: 'Floor area ratio of the whole plot ≤ 10 : 1',
+    kind: 'area-budget',
+    params: { maxFar: 10 },
+    appliesTo: 'High-rise and extra-large buildings',
+    status: 'UNVERIFIED',
+    statusNote: MR33_NOTE,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+  'M33-6': {
+    id: 'M33-6',
+    label: 'Vacant land as a share of the plot area',
+    kind: 'area-budget',
+    params: { residentialPercent: 30, otherPercent: 10 },
+    appliesTo: 'High-rise and extra-large buildings',
+    status: 'UNVERIFIED',
+    statusNote: MR33_NOTE,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+  'M33-7': {
+    id: 'M33-7',
+    label: 'No residential use below ground',
+    kind: 'flag',
+    params: {},
+    appliesTo: 'High-rise and extra-large buildings',
+    status: 'UNVERIFIED',
+    statusNote: `${MR33_NOTE} Not measured by the engine.`,
+    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+  },
+} as const satisfies Record<RuleId, RuleRecord>;
+
+export const RULE_IDS = Object.keys(RULES) as RuleId[];
+
+/** Rules that change the envelope geometry, in table order. */
+export const GEOMETRIC_RULE_IDS: readonly RuleId[] = RULE_IDS.filter(
+  (id) => RULES[id].kind === 'footprint-offset' || RULES[id].kind === 'height-plane',
+);
+
+const zone = (id: ZoneId, far: number, osrPercent: number): Zone => ({
+  id,
+  planYear: 2013,
+  label: `${id} (2013 plan)`,
+  far,
+  osrPercent,
+});
+
+/** RULES.md P1 / P2 (CONFIRMED). */
+export const ZONES: Readonly<Record<ZoneId, Zone>> = {
+  'ย.5': zone('ย.5', 4, 7.5),
+  'ย.6': zone('ย.6', 4.5, 6.5),
+  'ย.7': zone('ย.7', 5, 6),
+  'ย.8': zone('ย.8', 6, 5),
+  'ย.9': zone('ย.9', 7, 4.5),
+  'ย.10': zone('ย.10', 8, 4),
+  'พ.3': zone('พ.3', 7, 4.5),
+  'พ.4': zone('พ.4', 8, 4),
+  'พ.5': zone('พ.5', 10, 3),
+};
+
+/** Outcome of a P4 table cell. 1, 2, 3 are the road-or-station conditions of the legend. */
+export type P4Cell = 'allowed' | 1 | 2 | 3 | 'not-allowed';
+export type P4Band = 'condo' | 'hotel-small' | 'hotel-large' | 'commercial-small' | 'commercial-large' | 'office-large';
+
+/**
+ * RULES.md P4, the rows and zones it lists and nothing else. A missing entry means RULES.md has
+ * no row for that zone and band, and the engine reports "not in the rule table" instead of guessing.
+ */
+export const P4_TABLE: Readonly<Partial<Record<ZoneId, Readonly<Record<P4Band, P4Cell>>>>> = {
+  'ย.10': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 1, 'commercial-large': 2, 'office-large': 1 },
+  'ย.9': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 1, 'commercial-large': 2, 'office-large': 2 },
+  'ย.8': { condo: 'allowed', 'hotel-small': 2, 'hotel-large': 2, 'commercial-small': 2, 'commercial-large': 3, 'office-large': 'not-allowed' },
+};
+
+/** B52, M33-6 and M55-33 split residential from other uses. Only the condo is residential here. */
+export const IS_RESIDENTIAL: Readonly<Record<BuildingType, boolean>> = {
+  condo: true,
+  hotel: false,
+  office: false,
+  commercial: false,
+};

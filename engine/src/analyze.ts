@@ -1,0 +1,389 @@
+// The envelope-side entry point: validate, pick the size regime, stack the slabs, total the areas.
+import { evaluateEligibility, type EligibilityLine } from './eligibility';
+import { b51Triangles, type EdgeDemand, type HeightClass } from './envelope/distances';
+import { computeSlabs, toPolygons, totalArea, totalVolume, type LocalEnvelope } from './envelope/envelope';
+import { parsePlot, type Plot } from './plot';
+import { GEOMETRIC_RULE_IDS, IS_RESIDENTIAL, RULE_IDS, RULES, ZONES } from './rules';
+import {
+  DEFAULT_ASSUMPTIONS,
+  type Assumptions,
+  type BuildingType,
+  type LonLat,
+  type MultiPolygonCoords,
+  type PlotError,
+  type PlotWarning,
+  type RoadEdge,
+  type RuleId,
+  type RuleRecord,
+  type Zone,
+  type ZoneId,
+} from './types';
+
+export interface EngineInput {
+  /** Plot outline, lon/lat. The closing point is optional. */
+  plot: readonly LonLat[];
+  roads: readonly RoadEdge[];
+  zone: ZoneId;
+  buildingType: BuildingType;
+  /** Defaults to every rule. A rule left out of the set is switched off. */
+  enabledRules?: Iterable<RuleId>;
+  assumptions?: Partial<Assumptions>;
+  /** P4: within 500 m of a mass-transit station. */
+  nearStation?: boolean;
+  /** P4 hotel bands. Left out, the larger band is assumed. */
+  hotelRooms?: number;
+}
+
+export interface Slab {
+  /** 1 is the ground floor. */
+  storey: number;
+  baseZ: number;
+  topZ: number;
+  heightClass: HeightClass;
+  areaM2: number;
+  polygons: MultiPolygonCoords;
+  /** Per plot edge: the distance kept and the rules that set it. */
+  setbacks: EdgeDemand[];
+}
+
+export interface FloorRow {
+  storey: number;
+  topZ: number;
+  areaM2: number;
+  cumulativeAreaM2: number;
+  /** False from the storey where the running total passes the floor-area cap. */
+  withinGfaCap: boolean;
+}
+
+export interface OpenSpaceBudget {
+  /** One row per denominator (RULES C1). */
+  byRule: { ruleId: RuleId; requiredM2: number; basis: string }[];
+  requiredM2: number;
+  /** The rules asking for the most. More than one when they tie; empty when all are switched off. */
+  bindingRuleIds: RuleId[];
+  /** Plot area minus the ground slab: what is left open if the ground slab is fully built. */
+  providedAtFullCoverageM2: number;
+  /** Largest ground coverage that still leaves the required open space. */
+  maxGroundCoverageM2: number;
+}
+
+export interface Budgets {
+  plotAreaM2: number;
+  /** P1: zone FAR × plot area. */
+  farCapM2: number;
+  /** M33-5: 10 × plot area. */
+  m33_5CapM2: number;
+  maxGfaM2: number;
+  /** The rules that set max GFA. P1 and M33-5 both bind where the zone FAR equals 10 (RULES C4). */
+  gfaBindingRuleIds: RuleId[];
+  /** Sum of every slab: the floor area the geometry alone allows. */
+  envelopeAreaM2: number;
+  /** min(envelope area, max GFA). */
+  achievableGfaM2: number;
+  /** First storey at which the running total reaches the cap, or null if the envelope never does. */
+  storeyReachingCap: number | null;
+  openSpace: OpenSpaceBudget;
+}
+
+export interface SizeRegime {
+  /** Whether M33-4 was applied to every storey as for an M33-1 extra-large project. */
+  extraLarge: boolean;
+  /** True when the envelope stays in the standard regime only by keeping floor area under 10,000 m². */
+  gfaHeldBelowExtraLarge: boolean;
+  explanation: string;
+}
+
+export interface AppliedRule {
+  rule: RuleRecord;
+  enabled: boolean;
+  /** Whether the rule has any bearing on this plot and envelope. */
+  applies: boolean;
+}
+
+interface AnalysisBase {
+  zone: Zone;
+  buildingType: BuildingType;
+  plot: { areaM2: number; perimeterM: number; edges: { edgeIndex: number; kind: 'road' | 'side'; lengthM: number; rowWidthM: number | null }[] };
+  warnings: PlotWarning[];
+  assumptions: Assumptions;
+  sizeRegime: SizeRegime;
+  appliedRules: AppliedRule[];
+  slabs: Slab[];
+  envelopeHeightM: number;
+  envelopeVolumeM3: number;
+  /** 'max-storeys' means no enabled rule ended the envelope; the engine limit did. */
+  stoppedBy: 'no-usable-floor' | 'max-storeys';
+  floorTable: FloorRow[];
+  budgets: Budgets;
+  eligibility: EligibilityLine[];
+}
+
+export type EngineResult =
+  | { status: 'invalid'; errors: PlotError[] }
+  | ({ status: 'ok' } & AnalysisBase)
+  | ({
+      status: 'no-buildable-area';
+      /** The smallest set of rules that, switched off together, gives a usable ground floor. Empty if no set of up to three does. */
+      emptiedBy: RuleId[];
+      message: string;
+    } & AnalysisBase);
+
+/** Two area requirements this close are reported as tied. */
+const TIE_M2 = 1e-6;
+
+interface Resolved {
+  plot: Plot;
+  warnings: PlotWarning[];
+  enabled: Set<RuleId>;
+  assumptions: Assumptions;
+}
+
+function resolve(input: EngineInput): { ok: true; value: Resolved } | { ok: false; errors: PlotError[] } {
+  if (!(input.zone in ZONES)) {
+    return { ok: false, errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
+  }
+  const parsed = parsePlot(input.plot, input.roads ?? []);
+  if (!parsed.ok) return parsed;
+  if (!parsed.plot.edges.some((e) => e.kind === 'road')) {
+    return { ok: false, errors: [{ code: 'no-road-edge', message: 'Mark at least one plot edge as a road. The engine does not guess one.' }] };
+  }
+  return {
+    ok: true,
+    value: {
+      plot: parsed.plot,
+      warnings: parsed.warnings,
+      enabled: new Set(input.enabledRules ?? RULE_IDS),
+      assumptions: { ...DEFAULT_ASSUMPTIONS, ...input.assumptions },
+    },
+  };
+}
+
+function gfaCaps(plot: Plot, zone: Zone, enabled: ReadonlySet<RuleId>) {
+  const farCapM2 = zone.far * plot.areaM2;
+  const m33_5CapM2 = RULES['M33-5'].params.maxFar * plot.areaM2;
+  const caps: { ruleId: RuleId; capM2: number }[] = [];
+  if (enabled.has('P1')) caps.push({ ruleId: 'P1', capM2: farCapM2 });
+  if (enabled.has('M33-5')) caps.push({ ruleId: 'M33-5', capM2: m33_5CapM2 });
+  const capM2 = Math.min(Infinity, ...caps.map((c) => c.capM2));
+  return { farCapM2, m33_5CapM2, capM2, bindingRuleIds: caps.filter((c) => c.capM2 <= capM2 + TIE_M2).map((c) => c.ruleId) };
+}
+
+function pickRegime(r: Resolved, capM2: number): { envelope: LocalEnvelope; regime: SizeRegime } {
+  const threshold = RULES['M33-1'].params.extraLargeFromM2;
+  const { plot, enabled, assumptions } = r;
+  const standard = () => computeSlabs(plot, enabled, assumptions, false);
+  const extraLarge = () => computeSlabs(plot, enabled, assumptions, true);
+  const reach = (e: LocalEnvelope) => Math.min(totalArea(e.slabs), capM2);
+
+  if (assumptions.sizeRegime === 'extra-large') {
+    return { envelope: extraLarge(), regime: { extraLarge: true, gfaHeldBelowExtraLarge: false, explanation: 'Set by the user: extra-large project, so M33-4 applies to every storey.' } };
+  }
+  const std = standard();
+  if (reach(std) < threshold) {
+    return { envelope: std, regime: { extraLarge: false, gfaHeldBelowExtraLarge: false, explanation: `The plot cannot reach ${threshold} m² of floor area, so the project is not extra-large (M33-1).` } };
+  }
+  if (assumptions.sizeRegime === 'auto') {
+    const xl = extraLarge();
+    if (reach(xl) >= threshold) {
+      return { envelope: xl, regime: { extraLarge: true, gfaHeldBelowExtraLarge: false, explanation: `A full build reaches ${threshold} m² or more, so the project is extra-large (M33-1) and M33-4 applies to every storey.` } };
+    }
+  }
+  return { envelope: std, regime: { extraLarge: false, gfaHeldBelowExtraLarge: true, explanation: `Floor area is held under ${threshold} m² so the project stays below the extra-large threshold (M33-1).` } };
+}
+
+function openSpaceBudget(plot: Plot, zone: Zone, buildingType: BuildingType, enabled: ReadonlySet<RuleId>, gfaM2: number, groundSlabM2: number): OpenSpaceBudget {
+  const share = (p: { residentialPercent: number; otherPercent: number }) => (IS_RESIDENTIAL[buildingType] ? p.residentialPercent : p.otherPercent);
+  const landShare = share(RULES['B52(1)/(2)'].params);
+  const floorShare = share(RULES['M55-33'].params);
+  const all: OpenSpaceBudget['byRule'] = [
+    { ruleId: 'P2', requiredM2: (zone.osrPercent / 100) * gfaM2, basis: `${zone.osrPercent}% of ${gfaM2.toFixed(0)} m² total floor area` },
+    { ruleId: 'B52(1)/(2)', requiredM2: (landShare / 100) * plot.areaM2, basis: `${landShare}% of ${plot.areaM2.toFixed(0)} m² land area (M33-6 asks the same)` },
+    { ruleId: 'M55-33', requiredM2: (floorShare / 100) * groundSlabM2, basis: `${floorShare}% of the ${groundSlabM2.toFixed(0)} m² largest floor` },
+  ];
+  const byRule = all.filter((row) => enabled.has(row.ruleId));
+  const requiredM2 = Math.max(0, ...byRule.map((row) => row.requiredM2));
+  return {
+    byRule,
+    requiredM2,
+    bindingRuleIds: byRule.filter((row) => row.requiredM2 >= requiredM2 - TIE_M2).map((row) => row.ruleId),
+    providedAtFullCoverageM2: plot.areaM2 - groundSlabM2,
+    maxGroundCoverageM2: Math.max(0, plot.areaM2 - requiredM2),
+  };
+}
+
+/** Smallest set of geometric rules whose removal leaves a usable ground floor. */
+function findEmptyingRules(r: Resolved, extraLarge: boolean): RuleId[] {
+  const candidates = GEOMETRIC_RULE_IDS.filter((id) => r.enabled.has(id));
+  const restores = (off: RuleId[]) => {
+    const enabled = new Set(r.enabled);
+    off.forEach((id) => enabled.delete(id));
+    return computeSlabs(r.plot, enabled, r.assumptions, extraLarge, 1).slabs.length > 0;
+  };
+  const combos = (size: number, from = 0): RuleId[][] =>
+    size === 0 ? [[]] : candidates.slice(from).flatMap((id, i) => combos(size - 1, from + i + 1).map((rest) => [id, ...rest]));
+  for (let size = 1; size <= 3; size++) {
+    const hit = combos(size).find(restores);
+    if (hit) return hit;
+  }
+  return [];
+}
+
+function ruleApplies(id: RuleId, plot: Plot, highRiseOrExtraLarge: boolean): boolean {
+  const roads = plot.edges.filter((e) => e.kind === 'road').length;
+  switch (id) {
+    case 'B51':
+      return b51Triangles(plot).length > 0;
+    case 'M55-45/46':
+      return roads > 1;
+    case 'M55-50':
+    case 'B54':
+      return roads < plot.edges.length;
+    case 'M33-2':
+    case 'M33-3':
+    case 'M33-4':
+    case 'M33-5':
+    case 'M33-6':
+    case 'M33-7':
+      return highRiseOrExtraLarge;
+    // Spacing between separate buildings: nothing to apply to an envelope, the checker measures it.
+    case 'M55-48':
+      return false;
+    default:
+      return true;
+  }
+}
+
+export function analyze(input: EngineInput): EngineResult {
+  const resolved = resolve(input);
+  if (!resolved.ok) return { status: 'invalid', errors: resolved.errors };
+  const r = resolved.value;
+  const { plot, enabled, assumptions } = r;
+  const zone = ZONES[input.zone];
+
+  const caps = gfaCaps(plot, zone, enabled);
+  const { envelope, regime } = pickRegime(r, caps.capM2);
+  const threshold = RULES['M33-1'].params.extraLargeFromM2;
+  const maxGfaM2 = regime.gfaHeldBelowExtraLarge ? threshold : caps.capM2;
+  const gfaBindingRuleIds: RuleId[] = regime.gfaHeldBelowExtraLarge ? ['M33-1'] : caps.bindingRuleIds;
+
+  let running = 0;
+  let storeyReachingCap: number | null = null;
+  const floorTable: FloorRow[] = envelope.slabs.map((s) => {
+    running += s.region.areaM2;
+    if (storeyReachingCap === null && running >= maxGfaM2) storeyReachingCap = s.storey;
+    return { storey: s.storey, topZ: s.topZ, areaM2: s.region.areaM2, cumulativeAreaM2: running, withinGfaCap: running <= maxGfaM2 };
+  });
+  const envelopeAreaM2 = running;
+  const achievableGfaM2 = Math.min(envelopeAreaM2, maxGfaM2);
+  const groundSlabM2 = envelope.slabs[0]?.region.areaM2 ?? 0;
+  const envelopeHeightM = envelope.slabs[envelope.slabs.length - 1]?.topZ ?? 0;
+  const highRiseOrExtraLarge = regime.extraLarge || envelopeHeightM >= RULES['M33-1'].params.highRiseFromM;
+
+  const close = (ring: readonly (readonly [number, number])[]): LonLat[] => {
+    const out = ring.map((p) => plot.frame.toLonLat(p));
+    return [...out, out[0]!];
+  };
+  const base: AnalysisBase = {
+    zone,
+    buildingType: input.buildingType,
+    plot: {
+      areaM2: plot.areaM2,
+      perimeterM: plot.perimeterM,
+      edges: plot.edges.map((e) => ({ edgeIndex: e.index, kind: e.kind, lengthM: e.lengthM, rowWidthM: e.rowWidthM })),
+    },
+    warnings: r.warnings,
+    assumptions,
+    sizeRegime: regime,
+    appliedRules: RULE_IDS.map((id) => ({ rule: RULES[id], enabled: enabled.has(id), applies: ruleApplies(id, plot, highRiseOrExtraLarge) })),
+    slabs: envelope.slabs.map((s) => ({
+      storey: s.storey,
+      baseZ: s.baseZ,
+      topZ: s.topZ,
+      heightClass: s.heightClass,
+      areaM2: s.region.areaM2,
+      polygons: toPolygons(s.region).map((polygon) => polygon.map(close)),
+      setbacks: s.demands,
+    })),
+    envelopeHeightM,
+    envelopeVolumeM3: totalVolume(envelope.slabs),
+    stoppedBy: envelope.stoppedBy,
+    floorTable,
+    budgets: {
+      plotAreaM2: plot.areaM2,
+      farCapM2: caps.farCapM2,
+      m33_5CapM2: caps.m33_5CapM2,
+      maxGfaM2,
+      gfaBindingRuleIds,
+      envelopeAreaM2,
+      achievableGfaM2,
+      storeyReachingCap,
+      openSpace: openSpaceBudget(plot, zone, input.buildingType, enabled, achievableGfaM2, groundSlabM2),
+    },
+    eligibility: evaluateEligibility({
+      plot,
+      zone: input.zone,
+      buildingType: input.buildingType,
+      gfaM2: achievableGfaM2,
+      highRiseOrExtraLarge,
+      nearStation: input.nearStation ?? false,
+      hotelRooms: input.hotelRooms,
+    }),
+  };
+
+  if (envelope.slabs.length > 0) return { status: 'ok', ...base };
+  const emptiedBy = findEmptyingRules(r, regime.extraLarge);
+  return {
+    status: 'no-buildable-area',
+    emptiedBy,
+    message:
+      emptiedBy.length > 0
+        ? `No buildable area: ${emptiedBy.join(' and ')} leave${emptiedBy.length === 1 ? 's' : ''} no usable ground floor on this plot. Switching ${emptiedBy.length === 1 ? 'it' : 'them'} off restores one.`
+        : `No buildable area: the plot is too small or too narrow for a floor ${assumptions.minUsableWidthM} m wide and ${assumptions.minUsableAreaM2} m² in area, whatever rules are switched off.`,
+    ...base,
+  };
+}
+
+export interface RuleCost {
+  ruleId: RuleId;
+  /** Envelope volume gained by switching this one rule off. */
+  volumeDeltaM3: number;
+  /** Ground-floor footprint gained. */
+  footprintDeltaM2: number;
+  /** Summed floor area of all slabs gained. */
+  floorAreaDeltaM2: number;
+  heightDeltaM: number;
+  /** True when, with the rule off, only the engine's storey limit ends the envelope, so the deltas are a lower bound. */
+  unbounded: boolean;
+}
+
+/** What each enabled geometric rule costs: the envelope with that rule off, minus the envelope as it is. */
+export function ruleCosts(input: EngineInput): RuleCost[] {
+  const resolved = resolve(input);
+  if (!resolved.ok) return [];
+  const r = resolved.value;
+  const { extraLarge } = pickRegime(r, gfaCaps(r.plot, ZONES[input.zone], r.enabled).capM2).regime;
+  const measure = (enabled: ReadonlySet<RuleId>) => {
+    const e = computeSlabs(r.plot, enabled, r.assumptions, extraLarge);
+    return {
+      volume: totalVolume(e.slabs),
+      footprint: e.slabs[0]?.region.areaM2 ?? 0,
+      area: totalArea(e.slabs),
+      height: e.slabs[e.slabs.length - 1]?.topZ ?? 0,
+      stoppedBy: e.stoppedBy,
+    };
+  };
+  const base = measure(r.enabled);
+  return GEOMETRIC_RULE_IDS.filter((id) => r.enabled.has(id)).map((ruleId) => {
+    const without = new Set(r.enabled);
+    without.delete(ruleId);
+    const off = measure(without);
+    return {
+      ruleId,
+      volumeDeltaM3: off.volume - base.volume,
+      footprintDeltaM2: off.footprint - base.footprint,
+      floorAreaDeltaM2: off.area - base.area,
+      heightDeltaM: off.height - base.height,
+      unbounded: off.stoppedBy === 'max-storeys',
+    };
+  });
+}

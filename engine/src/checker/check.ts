@@ -1,0 +1,490 @@
+// The independent pass/fail checker. It takes finished volumes and measures them against the rule
+// table from scratch. It shares the plot parser, the rule data and the types with the envelope
+// code, and nothing else (test/isolation.test.ts enforces this).
+import { parsePlot, type Plot, type PlotEdge } from '../plot';
+import { IS_RESIDENTIAL, P4_TABLE, RULES, ZONES, type P4Band } from '../rules';
+import { DEFAULT_ASSUMPTIONS, type Assumptions, type BuildingType, type LonLat, type PlotError, type RoadEdge, type RuleId, type RuleStatus, type Vec2, type ZoneId } from '../types';
+import {
+  leftDistance,
+  pointInRing,
+  pointSegmentDistance,
+  properCrossing,
+  ringArea,
+  ringPerimeter,
+  ringRingDistance,
+  ringSegmentDistance,
+  sampleRingEdges,
+  sampleRingInterior,
+  unionArea,
+} from './geom';
+
+export interface Volume {
+  /** Footprint, lon/lat. The closing point is optional. */
+  polygon: readonly LonLat[];
+  baseZ: number;
+  topZ: number;
+  /** Floors inside the volume. Left out, they are counted from the floor-height assumptions. */
+  floors?: number;
+}
+
+export interface CheckInput {
+  plot: readonly LonLat[];
+  roads: readonly RoadEdge[];
+  zone: ZoneId;
+  buildingType: BuildingType;
+  volumes: readonly Volume[];
+  nearStation?: boolean;
+  hotelRooms?: number;
+  assumptions?: Partial<Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>>;
+}
+
+export interface CheckLine {
+  /** 'PLOT' is the engine's own containment check, not a regulation. */
+  ruleId: RuleId | 'PLOT';
+  label: string;
+  required: number | null;
+  measured: number | null;
+  unit: 'm' | 'm²' | 'ratio' | '';
+  /** How measured must relate to required. */
+  comparison: '>=' | '<=' | 'none';
+  result: 'PASS' | 'FAIL' | 'N/A' | 'INFO';
+  /** False only when result is FAIL. */
+  pass: boolean;
+  status: RuleStatus | 'ENGINE';
+  sourceUrl: string | null;
+  note: string;
+}
+
+export interface CheckSummary {
+  pass: boolean;
+  failedRuleIds: (RuleId | 'PLOT')[];
+  heightM: number;
+  floors: number;
+  gfaM2: number;
+  far: number;
+  highRise: boolean;
+  extraLarge: boolean;
+  buildingCount: number;
+  groundCoverageM2: number;
+  openSpaceM2: number;
+  requiredOpenSpaceM2: number;
+  /** More than one when requirements tie. */
+  openSpaceBindingRuleIds: RuleId[];
+}
+
+export type CheckResult =
+  | { status: 'invalid'; errors: PlotError[] }
+  | { status: 'checked'; lines: CheckLine[]; summary: CheckSummary };
+
+/** Measuring tolerances and sampling density. Not regulation values. */
+const LENGTH_TOL_M = 1e-3;
+const AREA_TOL_M2 = 1e-2;
+const RATIO_TOL = 1e-6;
+const EDGE_SAMPLE_STEP_M = 1;
+const INTERIOR_SAMPLES_PER_SIDE = 6;
+const FRONTAGE_MAX_BEND_DEG = 15;
+
+interface Solid {
+  index: number;
+  ring: Vec2[];
+  areaM2: number;
+  baseZ: number;
+  topZ: number;
+  floors: number;
+  /** Storey number of the volume's top floor, counted from the ground. */
+  topStorey: number;
+}
+
+interface Margin {
+  required: number;
+  measured: number;
+  where: string;
+}
+
+/** Keeps the case with the least slack. `slack` is positive when the rule is met. */
+class Worst {
+  private slack = Infinity;
+  case: Margin | null = null;
+  offer(slack: number, margin: Margin) {
+    if (slack < this.slack) {
+      this.slack = slack;
+      this.case = margin;
+    }
+  }
+}
+
+function makeLine(
+  ruleId: RuleId | 'PLOT',
+  label: string,
+  spec: { required: number | null; measured: number | null; unit: CheckLine['unit']; comparison: CheckLine['comparison']; applicable?: boolean; note?: string; forceResult?: CheckLine['result'] },
+): CheckLine {
+  const tol = spec.unit === 'm' ? LENGTH_TOL_M : spec.unit === 'm²' ? AREA_TOL_M2 : RATIO_TOL;
+  let result: CheckLine['result'];
+  if (spec.forceResult) result = spec.forceResult;
+  else if (spec.applicable === false || spec.required === null || spec.measured === null) result = 'N/A';
+  else if (spec.comparison === 'none') result = 'INFO';
+  else if (spec.comparison === '>=') result = spec.measured >= spec.required - tol ? 'PASS' : 'FAIL';
+  else result = spec.measured <= spec.required + tol ? 'PASS' : 'FAIL';
+  const rule = ruleId === 'PLOT' ? null : RULES[ruleId];
+  return {
+    ruleId,
+    label,
+    required: spec.required,
+    measured: spec.measured,
+    unit: spec.unit,
+    comparison: spec.comparison,
+    result,
+    pass: result !== 'FAIL',
+    status: rule?.status ?? 'ENGINE',
+    sourceUrl: rule?.source.url ?? null,
+    note: spec.note ?? '',
+  };
+}
+
+function worstLine(ruleId: RuleId, label: string, worst: Worst, comparison: '>=' | '<=', notApplicable: string): CheckLine {
+  const c = worst.case;
+  return makeLine(ruleId, label, {
+    required: c?.required ?? null,
+    measured: c?.measured ?? null,
+    unit: 'm',
+    comparison,
+    applicable: c !== null,
+    note: c ? `Tightest case: ${c.where}.` : notApplicable,
+  });
+}
+
+function parseVolumes(volumes: readonly Volume[], plot: Plot, a: Assumptions): { solids: Solid[]; errors: PlotError[] } {
+  const errors: PlotError[] = [];
+  const solids: Solid[] = [];
+  /** Storey tops sit at ground height, then every typical height above it. */
+  const floorsBetween = (z0: number, z1: number) => {
+    let count = 0;
+    for (let top = a.groundFloorHeightM; top <= z1 + LENGTH_TOL_M; top += a.typicalFloorHeightM) if (top > z0 + LENGTH_TOL_M) count++;
+    return count;
+  };
+  volumes.forEach((v, index) => {
+    const bad = (message: string) => errors.push({ code: 'bad-volume', message: `Volume ${index}: ${message}`, volumeIndex: index });
+    if (!Array.isArray(v.polygon) || v.polygon.some((p) => !Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return bad('the footprint needs finite [longitude, latitude] points.');
+    if (!Number.isFinite(v.baseZ) || !Number.isFinite(v.topZ) || v.baseZ < 0 || v.topZ <= v.baseZ) return bad('topZ must be above baseZ, and baseZ at or above ground.');
+    if (v.floors !== undefined && (!Number.isInteger(v.floors) || v.floors < 1)) return bad('floors must be a whole number of 1 or more.');
+    const ring = v.polygon.map((p) => plot.frame.toLocal(p));
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (first && last && ring.length > 1 && Math.hypot(first[0] - last[0], first[1] - last[1]) < LENGTH_TOL_M) ring.pop();
+    const areaM2 = ring.length >= 3 ? ringArea(ring) : 0;
+    if (areaM2 < AREA_TOL_M2) return bad('the footprint has no area.');
+    const floors = v.floors ?? Math.max(1, floorsBetween(v.baseZ, v.topZ));
+    solids.push({ index, ring, areaM2, baseZ: v.baseZ, topZ: v.topZ, floors, topStorey: floorsBetween(0, v.baseZ) + floors });
+  });
+  return { solids, errors };
+}
+
+/** Volumes that touch or overlap in plan form one building. */
+function groupBuildings(solids: readonly Solid[]): Solid[][] {
+  const parent = solids.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < solids.length; i++) {
+    for (let j = i + 1; j < solids.length; j++) {
+      if (find(i) !== find(j) && ringRingDistance(solids[i]!.ring, solids[j]!.ring) <= LENGTH_TOL_M) parent[find(i)] = find(j);
+    }
+  }
+  const groups = new Map<number, Solid[]>();
+  solids.forEach((s, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), s]));
+  return [...groups.values()];
+}
+
+function longestFrontage(plot: Plot, minRowM: number): number {
+  const edges = plot.edges;
+  const ok = (e: PlotEdge) => e.rowWidthM !== null && e.rowWidthM >= minRowM;
+  let best = 0;
+  for (let start = 0; start < edges.length; start++) {
+    let run = 0;
+    for (let k = 0; k < edges.length; k++) {
+      const e = edges[(start + k) % edges.length]!;
+      if (!ok(e)) break;
+      run += e.lengthM;
+      const next = edges[(start + k + 1) % edges.length]!;
+      const bend = Math.acos(Math.max(-1, Math.min(1, ((e.b[0] - e.a[0]) * (next.b[0] - next.a[0]) + (e.b[1] - e.a[1]) * (next.b[1] - next.a[1])) / (e.lengthM * next.lengthM))));
+      if (!ok(next) || next.rowWidthM !== e.rowWidthM || bend > (FRONTAGE_MAX_BEND_DEG * Math.PI) / 180) break;
+    }
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+/** Deepest reach of any volume into a B51 corner cut-off, in metres past the cut line. */
+function cornerIntrusion(plot: Plot, solids: readonly Solid[]): { depth: number; corners: number; where: string } {
+  const p = RULES.B51.params;
+  const inRange = (e: PlotEdge) => e.rowWidthM !== null && e.rowWidthM >= p.minRoadM && e.rowWidthM <= p.maxRoadM;
+  let depth = 0;
+  let corners = 0;
+  let where = '';
+  plot.edges.forEach((incoming, i) => {
+    const outgoing = plot.edges[(i + 1) % plot.edges.length]!;
+    if (!inRange(incoming) || !inRange(outgoing)) return;
+    const corner = incoming.b;
+    // Inside is on the left of each edge, so a convex corner turns left.
+    if (leftDistance(outgoing.b, incoming.a, incoming.b) <= 0) return;
+    const back: Vec2 = [(incoming.a[0] - corner[0]) / incoming.lengthM, (incoming.a[1] - corner[1]) / incoming.lengthM];
+    const ahead: Vec2 = [(outgoing.b[0] - corner[0]) / outgoing.lengthM, (outgoing.b[1] - corner[1]) / outgoing.lengthM];
+    const angle = Math.acos(Math.max(-1, Math.min(1, back[0] * ahead[0] + back[1] * ahead[1])));
+    if (angle >= (p.maxCornerAngleDeg * Math.PI) / 180) return;
+    corners++;
+    const leg = p.cutLengthM / 2 / Math.sin(angle / 2);
+    const onIncoming: Vec2 = [corner[0] + back[0] * leg, corner[1] + back[1] * leg];
+    const onOutgoing: Vec2 = [corner[0] + ahead[0] * leg, corner[1] + ahead[1] * leg];
+    // The corner lies to the right of the cut line onIncoming→onOutgoing.
+    const past = (q: Vec2) => -leftDistance(q, onIncoming, onOutgoing);
+    const inTriangle = (q: Vec2) => past(q) >= 0 && leftDistance(q, incoming.a, incoming.b) >= 0 && leftDistance(q, outgoing.a, outgoing.b) >= 0;
+    for (const s of solids) {
+      const probes: Vec2[] = s.ring.filter(inTriangle);
+      if (pointInRing(corner, s.ring)) probes.push(corner);
+      for (let k = 0; k < s.ring.length; k++) {
+        const a = s.ring[k]!;
+        const b = s.ring[(k + 1) % s.ring.length]!;
+        for (const hit of [properCrossing(a, b, corner, onIncoming), properCrossing(a, b, corner, onOutgoing)]) if (hit) probes.push(hit);
+      }
+      for (const q of probes) {
+        if (past(q) > depth) {
+          depth = past(q);
+          where = `volume ${s.index} at the corner of edges ${incoming.index} and ${outgoing.index}`;
+        }
+      }
+    }
+  });
+  return { depth, corners, where };
+}
+
+export function check(input: CheckInput): CheckResult {
+  if (!(input.zone in ZONES)) {
+    return { status: 'invalid', errors: [{ code: 'unknown-zone', message: `Zone "${String(input.zone)}" is not in the 2013 plan table.` }] };
+  }
+  const parsed = parsePlot(input.plot, input.roads ?? []);
+  if (!parsed.ok) return { status: 'invalid', errors: parsed.errors };
+  const plot = parsed.plot;
+  const assumptions: Assumptions = { ...DEFAULT_ASSUMPTIONS, ...input.assumptions };
+  const { solids, errors } = parseVolumes(input.volumes ?? [], plot, assumptions);
+  if (errors.length > 0) return { status: 'invalid', errors };
+
+  const zone = ZONES[input.zone];
+  const residential = IS_RESIDENTIAL[input.buildingType];
+  const m331 = RULES['M33-1'].params;
+  const lines: CheckLine[] = [];
+
+  const heightM = solids.reduce((m, s) => Math.max(m, s.topZ), 0);
+  const floors = solids.reduce((m, s) => Math.max(m, s.topStorey), 0);
+  const gfaM2 = solids.reduce((sum, s) => sum + s.areaM2 * s.floors, 0);
+  const levels = [...new Set(solids.map((s) => s.baseZ))];
+  const largestFloorM2 = levels.reduce((m, z) => Math.max(m, unionArea(solids.filter((s) => s.baseZ <= z + LENGTH_TOL_M && s.topZ > z + LENGTH_TOL_M).map((s) => s.ring))), 0);
+  const highRise = heightM >= m331.highRiseFromM;
+  const extraLarge = gfaM2 >= m331.extraLargeFromM2 || largestFloorM2 >= m331.extraLargeFromM2;
+  const special = highRise || extraLarge;
+  const buildings = groupBuildings(solids);
+  const sideEdges = plot.edges.filter((e) => e.kind === 'side');
+  const roadEdges = plot.edges.filter((e) => e.kind === 'road');
+  const distance = (s: Solid, e: PlotEdge) => ringSegmentDistance(s.ring, e.a, e.b);
+  const at = (s: Solid, e: PlotEdge) => `volume ${s.index} (top ${s.topZ.toFixed(1)} m) to edge ${e.index}`;
+
+  // Containment. Edge distances say nothing about a volume that sits outside the plot.
+  let outside = 0;
+  let outsideWhere = '';
+  for (const s of solids) {
+    for (const q of sampleRingEdges(s.ring, EDGE_SAMPLE_STEP_M / 2)) {
+      if (pointInRing(q, plot.ring)) continue;
+      const d = Math.min(...plot.edges.map((e) => pointSegmentDistance(q, e.a, e.b)));
+      if (d > outside) {
+        outside = d;
+        outsideWhere = `volume ${s.index}`;
+      }
+    }
+  }
+  lines.push(makeLine('PLOT', 'Every volume lies inside the plot', { required: 0, measured: outside, unit: 'm', comparison: '<=', note: outside > LENGTH_TOL_M ? `${outsideWhere} reaches ${outside.toFixed(2)} m outside the plot.` : '' }));
+
+  // M33-1 thresholds.
+  lines.push(makeLine('M33-1', `High-rise threshold: ${highRise ? 'high-rise' : 'not high-rise'}`, { required: m331.highRiseFromM, measured: heightM, unit: 'm', comparison: 'none', note: `High-rise from ${m331.highRiseFromM} m. Height is taken to the top of the highest volume.` }));
+  lines.push(makeLine('M33-1', `Extra-large threshold: ${extraLarge ? 'extra-large' : 'not extra-large'}`, { required: m331.extraLargeFromM2, measured: Math.max(gfaM2, largestFloorM2), unit: 'm²', comparison: 'none', note: `Extra-large from ${m331.extraLargeFromM2} m² in total or on any one floor.` }));
+
+  // Distances to plot edges. Each volume is classed by its own top, as the envelope classes storeys.
+  const m5550 = new Worst();
+  const b54 = new Worst();
+  const b55 = new Worst();
+  const b50 = new Worst();
+  const m334 = new Worst();
+  let closestLowerPart: { d: number; s: Solid } | null = null;
+  for (const s of solids) {
+    const needs334 = extraLarge || s.topZ >= m331.highRiseFromM;
+    for (const e of plot.edges) {
+      const d = distance(s, e);
+      const where = at(s, e);
+      if (e.kind === 'side') {
+        const p = RULES['M55-50'].params;
+        const need = s.topZ <= p.lowMaxHeightM ? p.lowDistanceM : p.midDistanceM;
+        m5550.offer(d - need, { required: need, measured: d, where });
+        const q = RULES.B54.params;
+        const need54 = s.topStorey <= q.lowMaxFloors && s.topZ <= q.lowMaxHeightM ? q.lowDistanceM : q.highDistanceM;
+        b54.offer(d - need54, { required: need54, measured: d, where });
+      } else {
+        const p = RULES.B50.params;
+        const w = e.rowWidthM!;
+        const need = w < p.narrowRoadBelowM ? p.narrowFromCentreM - w / 2 : w <= p.midRoadUpToM ? w * p.midRoadFraction : p.wideFromBoundaryM;
+        b50.offer(d - need, { required: need, measured: d, where: `${where}, road ${w} m wide` });
+      }
+      const r = RULES.B55.params;
+      const need55 = s.topZ <= r.lowMaxHeightM ? r.lowDistanceM : r.highDistanceM;
+      b55.offer(d - need55, { required: need55, measured: d, where });
+      if (needs334) m334.offer(d - RULES['M33-4'].params.distanceM, { required: RULES['M33-4'].params.distanceM, measured: d, where });
+      else if (highRise && (closestLowerPart === null || d < closestLowerPart.d)) closestLowerPart = { d, s };
+    }
+  }
+  lines.push(worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.'));
+  lines.push(worstLine('M55-50', RULES['M55-50'].label, m5550, '>=', 'The plot has no side or rear edge.'));
+  lines.push(worstLine('B54', RULES.B54.label, b54, '>=', 'The plot has no side or rear edge.'));
+  lines.push(worstLine('B55', RULES.B55.label, b55, '>=', 'No volumes.'));
+  const m334Line = worstLine('M33-4', RULES['M33-4'].label, m334, '>=', `No volume reaches ${m331.highRiseFromM} m and the project is not extra-large.`);
+  const lower = closestLowerPart as { d: number; s: Solid } | null;
+  if (lower && lower.d < RULES['M33-4'].params.distanceM - LENGTH_TOL_M) {
+    m334Line.note += ` Open question: volume ${lower.s.index} (top ${lower.s.topZ.toFixed(1)} m) is ${lower.d.toFixed(2)} m from the boundary. It is classed by its own height here, but M33-4 says every part of a high-rise building.`;
+  }
+  lines.push(m334Line);
+
+  // B49: height against twice the distance to the far side of each road, the road taken as an infinite line.
+  const b49 = new Worst();
+  const slope = RULES.B49.params.heightPerDistance;
+  for (const s of solids) {
+    const probes = [...sampleRingEdges(s.ring, EDGE_SAMPLE_STEP_M), ...sampleRingInterior(s.ring, INTERIOR_SAMPLES_PER_SIDE)];
+    for (const e of roadEdges) {
+      for (const q of probes) {
+        const allowed = slope * Math.max(0, leftDistance(q, e.a, e.b) + e.rowWidthM!);
+        b49.offer(allowed - s.topZ, { required: allowed, measured: s.topZ, where: `volume ${s.index} against the road on edge ${e.index} (${e.rowWidthM} m wide)` });
+      }
+    }
+  }
+  lines.push(worstLine('B49', RULES.B49.label, b49, '<=', 'No volumes.'));
+
+  // B51 corner cut-off.
+  const corner = cornerIntrusion(plot, solids);
+  lines.push(makeLine('B51', RULES.B51.label, { required: 0, measured: corner.depth, unit: 'm', comparison: '<=', applicable: corner.corners > 0, note: corner.corners === 0 ? 'No corner between two roads 3 to 8 m wide.' : corner.depth > LENGTH_TOL_M ? `Deepest intrusion past the cut line: ${corner.where}.` : '' }));
+
+  // Gaps between separate buildings.
+  const m333 = new Worst();
+  const m5548 = new Worst();
+  const topOf = (b: Solid[]) => b.reduce((m, s) => Math.max(m, s.topZ), 0);
+  for (let i = 0; i < buildings.length; i++) {
+    for (let j = i + 1; j < buildings.length; j++) {
+      const [a, b] = [buildings[i]!, buildings[j]!];
+      let gap = Infinity;
+      for (const s of a) for (const t of b) gap = Math.min(gap, ringRingDistance(s.ring, t.ring));
+      const where = `buildings holding volumes ${a[0]!.index} and ${b[0]!.index}`;
+      const [ha, hb] = [topOf(a), topOf(b)];
+      if (extraLarge || ha >= m331.highRiseFromM || hb >= m331.highRiseFromM) {
+        const need = RULES['M33-3'].params.roadWidthM;
+        m333.offer(gap - need, { required: need, measured: gap, where });
+      } else {
+        const p = RULES['M55-48'].params;
+        const lows = (ha <= p.lowMaxHeightM ? 1 : 0) + (hb <= p.lowMaxHeightM ? 1 : 0);
+        const need = lows === 2 ? p.bothLowM : lows === 1 ? p.lowFacingMidM : p.bothMidM;
+        m5548.offer(gap - need, { required: need, measured: gap, where });
+      }
+    }
+  }
+  lines.push(worstLine('M33-3', `${RULES['M33-3'].label} (gap between buildings)`, m333, '>=', 'No pair of separate buildings with a high-rise or extra-large one.'));
+  lines.push(worstLine('M55-48', RULES['M55-48'].label, m5548, '>=', 'No pair of separate buildings under 23 m.'));
+
+  // Floor area.
+  const far = gfaM2 / plot.areaM2;
+  lines.push(makeLine('P1', `${RULES.P1.label}: ${zone.label}`, { required: zone.far, measured: far, unit: 'ratio', comparison: '<=', note: `${gfaM2.toFixed(1)} m² of floor area on ${plot.areaM2.toFixed(1)} m² of land. Every floor counts, parking included (P3b UNVERIFIED).` }));
+  lines.push(makeLine('M33-5', RULES['M33-5'].label, { required: RULES['M33-5'].params.maxFar, measured: far, unit: 'ratio', comparison: '<=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+
+  // Open space under all three denominators (RULES C1).
+  const groundCoverageM2 = unionArea(solids.map((s) => s.ring));
+  const openSpaceM2 = plot.areaM2 - groundCoverageM2;
+  const landPercent = residential ? RULES['B52(1)/(2)'].params.residentialPercent : RULES['B52(1)/(2)'].params.otherPercent;
+  const land336 = residential ? RULES['M33-6'].params.residentialPercent : RULES['M33-6'].params.otherPercent;
+  const floorPercent = residential ? RULES['M55-33'].params.residentialPercent : RULES['M55-33'].params.otherPercent;
+  const openRows: { ruleId: RuleId; required: number; applicable: boolean; note: string }[] = [
+    { ruleId: 'P2', required: (zone.osrPercent / 100) * gfaM2, applicable: true, note: `${zone.osrPercent}% of total floor area, ${zone.label}.` },
+    { ruleId: 'B52(1)/(2)', required: (landPercent / 100) * plot.areaM2, applicable: true, note: `${landPercent}% of the land area.` },
+    { ruleId: 'M33-6', required: (land336 / 100) * plot.areaM2, applicable: special, note: special ? `${land336}% of the plot area.` : 'Not a high-rise or extra-large building.' },
+    { ruleId: 'M55-33', required: (floorPercent / 100) * largestFloorM2, applicable: true, note: `${floorPercent}% of the largest floor, ${largestFloorM2.toFixed(1)} m².` },
+  ];
+  const bindingOpen = openRows.filter((r) => r.applicable).reduce((max, r) => (r.required > max.required ? r : max));
+  const isBindingOpen = (r: (typeof openRows)[number]) => r.applicable && r.required >= bindingOpen.required - AREA_TOL_M2;
+  for (const row of openRows) {
+    lines.push(makeLine(row.ruleId, RULES[row.ruleId].label, { required: row.required, measured: openSpaceM2, unit: 'm²', comparison: '>=', applicable: row.applicable, note: `${row.note}${isBindingOpen(row) ? ' This is the largest of the open-space requirements.' : ''}` }));
+  }
+
+  // M33-2 access.
+  const m332 = RULES['M33-2'].params;
+  const needRow = gfaM2 > m332.largeProjectAboveM2 ? m332.largeProjectRoadM : m332.minRoadM;
+  const widestRow = roadEdges.reduce((m, e) => Math.max(m, e.rowWidthM!), 0);
+  lines.push(makeLine('M33-2', `Access road width (${gfaM2 > m332.largeProjectAboveM2 ? 'over' : 'up to'} ${m332.largeProjectAboveM2} m²)`, { required: needRow, measured: widestRow, unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+  lines.push(makeLine('M33-2', `Plot frontage on a road ≥ ${needRow} m wide`, { required: m332.minFrontageM, measured: longestFrontage(plot, needRow), unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
+
+  // B52(6) + B53, arithmetic only. A building passes on B53 (frontage over 1/8 of its perimeter,
+  // within 20 m of the road) or on B52(6) (front space wide enough, along 1/6 of its perimeter).
+  const f = RULES['B52(6) + B53'].params;
+  const frontApplies = floors > f.appliesAboveFloors || heightM > f.appliesAboveHeightM;
+  const front = new Worst();
+  for (const b of buildings) {
+    const ground = b.filter((s) => s.baseZ <= LENGTH_TOL_M).sort((p, q) => q.areaM2 - p.areaM2)[0];
+    if (!ground || roadEdges.length === 0) continue;
+    const road = roadEdges.reduce((near, e) => (distance(ground, e) < distance(ground, near) ? e : near));
+    const frontDistance = distance(ground, road);
+    const along = ground.ring.map((q) => ((q[0] - road.a[0]) * (road.b[0] - road.a[0]) + (q[1] - road.a[1]) * (road.b[1] - road.a[1])) / road.lengthM);
+    const frontage = Math.max(...along) - Math.min(...along);
+    const perimeter = ringPerimeter(ground.ring);
+    const frontSpace = b.some((s) => s.topStorey > f.tallAboveFloors) ? f.frontSpaceOver3FloorsM : f.frontSpaceM;
+    const onB53 = frontDistance <= f.maxFrontDistanceB53M + LENGTH_TOL_M;
+    const need = onB53 ? perimeter * f.perimeterFractionB53 : perimeter * f.perimeterFractionB52;
+    const slack = onB53 || frontDistance >= frontSpace - LENGTH_TOL_M ? frontage - need : -Infinity;
+    front.offer(slack, { required: need, measured: frontage, where: `volume ${ground.index}, ${frontDistance.toFixed(1)} m from the road on edge ${road.index}, perimeter ${perimeter.toFixed(1)} m, tested on ${onB53 ? 'B53 (1/8 of perimeter)' : 'B52(6) (1/6 of perimeter)'}` });
+  }
+  const frontLine = worstLine('B52(6) + B53', RULES['B52(6) + B53'].label, front, '>=', 'No ground-level volume.');
+  if (!frontApplies) {
+    frontLine.result = 'N/A';
+    frontLine.pass = true;
+    frontLine.note = `Applies over ${f.appliesAboveFloors} floors or ${f.appliesAboveHeightM} m.`;
+  } else {
+    frontLine.note += ' Frontage is the width of the ground footprint along the road. The 6 m internal road of B52(6) is not modelled.';
+  }
+  lines.push(frontLine);
+
+  // P4 permitted use.
+  const p4 = RULES.P4.params;
+  const band: P4Band | null =
+    input.buildingType === 'condo' ? 'condo'
+    : input.buildingType === 'hotel' ? (input.hotelRooms !== undefined && input.hotelRooms <= p4.hotelRoomBand ? 'hotel-small' : 'hotel-large')
+    : input.buildingType === 'commercial' ? (gfaM2 <= p4.sizeBandM2 ? 'commercial-small' : 'commercial-large')
+    : gfaM2 > p4.sizeBandM2 ? 'office-large' : null;
+  const cell = band === null ? undefined : P4_TABLE[input.zone]?.[band];
+  const station = input.nearStation ?? false;
+  if (cell === undefined) {
+    lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'INFO', note: `UNVERIFIED: no sourced use-table row for ${input.buildingType} of this size in ${zone.label} yet. Treated as allowed.` }));
+  } else if (cell === 'allowed' || cell === 'not-allowed') {
+    lines.push(makeLine('P4', RULES.P4.label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: cell === 'allowed' ? 'PASS' : 'FAIL', note: cell === 'allowed' ? `Allowed in ${zone.label} with no condition.` : `Not allowed in ${zone.label}.` }));
+  } else {
+    const need = cell === 1 ? p4.cond1RowM : cell === 2 ? p4.cond2RowM : p4.cond3RowM;
+    lines.push(makeLine('P4', `${RULES.P4.label}: condition ${cell}`, { required: need, measured: widestRow, unit: 'm', comparison: '>=', forceResult: station ? 'PASS' : undefined, note: `Road right of way ≥ ${need} m, or within ${p4.stationRadiusM} m of a mass-transit station (${station ? 'set: within' : 'not set'}).` }));
+  }
+
+  const failedRuleIds = [...new Set(lines.filter((l) => !l.pass).map((l) => l.ruleId))];
+  return {
+    status: 'checked',
+    lines,
+    summary: {
+      pass: failedRuleIds.length === 0,
+      failedRuleIds,
+      heightM,
+      floors,
+      gfaM2,
+      far,
+      highRise,
+      extraLarge,
+      buildingCount: buildings.length,
+      groundCoverageM2,
+      openSpaceM2,
+      requiredOpenSpaceM2: bindingOpen.required,
+      openSpaceBindingRuleIds: openRows.filter(isBindingOpen).map((r) => r.ruleId),
+    },
+  };
+}
