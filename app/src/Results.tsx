@@ -85,7 +85,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
           ))}
         </section>
       )}
-      {result.status === 'ok' && <Headline r={result} />}
+      {result.status === 'ok' && <Headline r={result} costs={costs} />}
       <Outcome r={result} onToggleRule={onToggleRule} />
       <Budget r={result} />
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
@@ -95,18 +95,39 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
   )
 })
 
-/** The answer in one line: what can be built, and whether the plan's cap or the envelope stops it. */
-function Headline({ r }: { r: Analysed }) {
+/** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
+function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
   const b = r.budgets
   const capBinds = b.envelopeAreaM2 > b.maxGfaM2
+  // Envelope-limited: the shaping rule whose removal gains the most floor area (an unbounded gain ranks first).
+  const shaper = capBinds
+    ? null
+    : Object.values(costs?.byRule ?? {})
+        .filter((c) => c.floorAreaDeltaM2 > 0)
+        .sort((x, y) => Number(y.unbounded) - Number(x.unbounded) || y.floorAreaDeltaM2 - x.floorAreaDeltaM2)[0]
+  const limitIds = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
   return (
     <section className="headline" aria-live="polite">
-      <p className="headline-figure">
-        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built here
-      </p>
-      <p>
-        The plan allows {m2(b.maxGfaM2)}. The setbacks and height plane fit {m2(b.envelopeAreaM2)}
-        {capBinds ? ', so the plan’s cap is the limit.' : ', so the envelope is the limit, not the cap.'}
+      <dl className="headline-figures">
+        <div><dt>Allowed</dt><dd>{m2(b.maxGfaM2)}</dd></div>
+        <div><dt>Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>
+        <div className="headline-limit">
+          <dt>Limited by</dt>
+          <dd>
+            {limitIds.length > 0
+              ? limitIds.map((id) => (
+                  <span key={id} className="limit-rule">
+                    <span className="rid">{id}</span> {RULES[id].label}
+                  </span>
+                ))
+              : capBinds
+                ? 'the plan’s floor-area cap'
+                : costs ? 'the setbacks and height plane' : 'measuring…'}
+          </dd>
+        </div>
+      </dl>
+      <p className="aside">
+        <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
       </p>
     </section>
   )
