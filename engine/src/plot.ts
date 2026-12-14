@@ -12,6 +12,8 @@ const ZERO_AREA_M2 = 1e-3;
  */
 const FRAME_LON = [93, 105] as const;
 const FRAME_LAT = [0, 30] as const;
+/** A corner closer than this to an edge it does not belong to is on that edge. An engine tolerance, not law. */
+const CORNER_ON_EDGE_M = 0.05;
 /** PLAN.md §7: warn under this area. */
 export const TINY_PLOT_M2 = 200;
 /** Warn when the plot's narrowest overall width is under this. */
@@ -94,6 +96,12 @@ function segmentCrossing(a: Vec2, b: Vec2, c: Vec2, d: Vec2): Vec2 | null {
   if (d3 === 0 && within(a, b, c)) return c;
   if (d4 === 0 && within(a, b, d)) return d;
   return null;
+}
+
+function pointToSegment(p: Vec2, a: Vec2, b: Vec2): number {
+  const lengthSq = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+  const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / lengthSq));
+  return dist(p, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
 }
 
 function findSelfIntersection(ring: readonly Vec2[]): Vec2 | null {
@@ -238,6 +246,18 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
     outline = indices.map((i) => kept[i]!);
     const simple = outline.map((k) => k.p);
     warnings.push({ code: 'simplified-outline', message: `The outline has ${kept.length} corners. It was simplified to ${outline.length}, moving the boundary by at most ${tolerance.toFixed(2)} m and the area from ${Math.abs(area).toFixed(1)} to ${Math.abs(signedArea(simple)).toFixed(1)} m². Every result is for the simplified outline.` });
+  }
+  // A corner on another edge makes a spike of no width or an edge that runs back along another:
+  // the outline no longer bounds one area, and a road frontage would be counted twice.
+  const corners = outline.map((k) => k.p);
+  for (let i = 0; i < corners.length; i++) {
+    for (let j = 0; j < corners.length; j++) {
+      // Edge j runs from corner j to corner j + 1; a corner's own two edges are skipped.
+      if (j === i || (j + 1) % corners.length === i) continue;
+      if (pointToSegment(corners[i]!, corners[j]!, corners[(j + 1) % corners.length]!) < CORNER_ON_EDGE_M) {
+        return { ok: false, errors: [{ code: 'self-intersection', message: 'A corner sits on another edge; move it off the edge.', at: frame.toLonLat(corners[i]!) }] };
+      }
+    }
   }
   // A crossing is looked for in the outline the engine will use. Simplifying first keeps a very
   // detailed outline fast: the search compares every pair of edges.

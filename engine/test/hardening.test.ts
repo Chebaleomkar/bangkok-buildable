@@ -155,6 +155,26 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     expect(codes(analyze({ ...base, plot: ring([[0, 0], [10, 0], [20, 0], [40, 0]]) }))).toEqual(['zero-area']);
   });
 
+  it('a corner on another edge is refused: a spike of no width, or an edge running back along another (QA repro)', () => {
+    const refused = (points: [number, number][]) => {
+      const { analysis, designs, costs, checkedSlabs } = all({ ...base, plot: ring(points) });
+      expect([designs, costs, checkedSlabs.status], JSON.stringify(points)).toEqual([[], [], 'invalid']);
+      return analysis.status === 'invalid' ? analysis.errors.map((e) => e.message) : [analysis.status];
+    };
+    const message = ['A corner sits on another edge; move it off the edge.'];
+    // Edge B runs back along edge A: only 26.7 m of the 40 m edge bounds the plot.
+    expect(refused([[0, 0], [40, 0], [26.7, 0], [0, 60]])).toEqual(message);
+    // A spike out and back along the same line.
+    expect(refused([[0, 0], [40, 0], [40, 60], [20, 60], [20, 80], [20, 60], [0, 60]])).toEqual(message);
+    // Two parts joined at one point, and a corner 3 cm from the opposite edge.
+    expect(refused([[0, 0], [20, 0], [20, 20], [40, 20], [40, 40], [20, 40], [20, 20], [0, 20]])).toEqual(message);
+    expect(refused([[0, 0], [40, 0], [40, 60], [20, 0.03], [0, 60]])).toEqual(message);
+    // 6 cm clear of the edge is a plot, if an odd one.
+    expect(analyze({ ...base, plot: ring([[0, 0], [40, 0], [40, 60], [20, 0.06], [0, 60]]) }).status).not.toBe('invalid');
+    const at = analyze({ ...base, plot: ring([[0, 0], [40, 0], [26.7, 0], [0, 60]]) });
+    expect(at.status === 'invalid' && at.errors[0]).toMatchObject({ code: 'self-intersection', at: [expect.any(Number), expect.any(Number)] });
+  });
+
   it('a clockwise ring gives the same result as the counter-clockwise one, edge indices as drawn', () => {
     // Clockwise: (0,0) → (0,60) → (40,60) → (40,0). Its edge 3 is (40,0)→(0,0), the frontage.
     const cw = all({ ...base, plot: ring([[0, 0], [0, 60], [40, 60], [40, 0]]), roads: [{ edgeIndex: 3, rowWidthM: 12 }] });
