@@ -1,0 +1,12 @@
+.dui-demo { display: grid; grid-template-columns: minmax(520px, 600px) 1fr; height: 100%; }
+.dui-demo-panel > * { flex-shrink: 0; }
+.dui-demo-panel { overflow-y: auto; padding: 28px 28px 40px; display: flex; flex-direction: column; gap: 30px; border-right: 1px solid var(--rule); background: var(--paper); }
+.dui-demo-panel h1 { font: 500 26px/1.15 ui-serif, Georgia, serif; }
+.dui-demo-site { margin: 6px 0 0; font-size: 13px; color: var(--muted); max-width: 60ch; }
+.dui-demo-map { position: relative; min-width: 0; }
+.dui-demo-canvas { width: 100%; height: 100%; }
+.dui-demo-sun { position: absolute; left: 16px; bottom: 28px; }
+@media (max-width: 900px) {
+  .dui-demo { grid-template-columns: 1fr; grid-template-rows: auto 70vh; height: auto; }
+  .dui-demo-panel { border-right: 0; }
+}

@@ -10,10 +10,17 @@ import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
 import { Inputs } from './Inputs'
 import { Results } from './Results'
+import { DesignsPane } from './DesignsPane'
+import { toDesignView, WORST_CASE } from './design-ui'
+import type { SunMoment } from './design-ui/sun'
 
-export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'ready'
+export type Tab = 'rules' | 'designs'
+
+export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
 
 export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
+/** Floor heights as the fields hold them: null while a field holds no valid number. */
+export type HeightsDraft = { [K in keyof FloorHeights]: FloorHeights[K] | null }
 
 const NO_SOLIDS: SolidSlab[] = []
 
@@ -30,11 +37,16 @@ export default function App() {
   const [crossing, setCrossing] = useState<Pt | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
   const [enabled, setEnabled] = useState<ReadonlySet<RuleId>>(() => new Set(RULE_IDS))
-  const [heights, setHeights] = useState<FloorHeights | null>(null)
+  const [heights, setHeights] = useState<HeightsDraft | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [costs, setCosts] = useState<Costs | null>(null)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
+  const [tab, setTab] = useState<Tab>('rules')
+  const [pickedDesign, setPickedDesign] = useState<string | null>(null)
+  // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
+  const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
+  const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
   const clients = useRef<{ analyze: ReturnType<typeof createEngineClient<Job & { kind: 'analyze' }>>; costs: ReturnType<typeof createEngineClient<Job & { kind: 'costs' }>> } | null>(null)
@@ -76,7 +88,9 @@ export default function App() {
       ? 'no-road'
       : roads.some(([, r]) => !(r.widthM !== null && r.widthM > 0))
         ? 'no-width'
-        : 'ready'
+        : heights && (heights.groundFloorHeightM === null || heights.typicalFloorHeightM === null)
+          ? 'bad-height'
+          : 'ready'
 
   const input = useMemo<EngineInput | null>(() => {
     if (gate !== 'ready' || !ring) return null
@@ -86,7 +100,7 @@ export default function App() {
       zone: zone.zone,
       buildingType,
       enabledRules: [...enabled],
-      assumptions: heights ?? undefined,
+      assumptions: (heights as FloorHeights | null) ?? undefined,
     }
   }, [gate, ring, roads, zone.zone, buildingType, enabled, heights])
 
@@ -158,8 +172,28 @@ export default function App() {
 
   const result = input ? analysis?.result ?? null : null
 
+  // Switching tabs keeps the tab bar at the top of the panel, so the new content starts in view.
+  const showTab = (next: Tab, button: HTMLElement) => {
+    setTab(next)
+    const bar = button.parentElement
+    const panel = bar?.closest('.panel')
+    if (!bar || !panel) return
+    const gap = bar.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    if (gap > 1) requestAnimationFrame(() => panel.scrollBy({ top: gap }))
+  }
+
+  const designsState = input ? costs?.designs ?? null : null
+  // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
+  const designViews = useMemo(
+    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)) : []),
+    [designsState],
+  )
+  const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
+  const shown = tab === 'designs' ? selected : null
+  const focusedLine = focus && focus.of === designsState ? focus.lineId : null
+
   return (
-    <div className="app">
+    <div className={`app tab-${tab}`}>
       <aside className="panel">
         <header className="masthead">
           <h1>Bangkok Buildable</h1>
@@ -193,6 +227,30 @@ export default function App() {
           onBuildingType={setBuildingType}
           onHeights={setHeights}
         />
+        <div className="tabs" role="tablist" aria-label="Results">
+          <button type="button" role="tab" aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
+            Rules and envelope
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'designs'} onClick={(e) => showTab('designs', e.currentTarget)}>
+            Designs{designViews.length ? ` (${designViews.length})` : ''}
+          </button>
+        </div>
+        {tab === 'designs' ? (
+          <DesignsPane
+            gate={gate}
+            state={designsState}
+            designs={designViews}
+            selected={selected}
+            focusedLineId={focusedLine}
+            moment={moment}
+            onSelect={(id) => {
+              setPickedDesign(id)
+              setFocus(null)
+            }}
+            onFocusLine={(id) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState })}
+            onMoment={setMoment}
+          />
+        ) : (
         <Results
           gate={gate}
           result={result}
@@ -203,6 +261,7 @@ export default function App() {
           greyed={zone.blocked !== null}
           onToggleRule={toggleRule}
         />
+        )}
       </aside>
       <MapView
         mode={mode}
@@ -212,6 +271,9 @@ export default function App() {
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         greyed={zone.blocked !== null}
         crossing={crossing}
+        design={shown}
+        focusedLineId={focusedLine}
+        sun={tab === 'designs' ? moment : null}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}

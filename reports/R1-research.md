@@ -86,4 +86,4 @@ The cost source is Q1 2024, excludes basements (unless stated), external works, 
 - **Parking is shown as a required count per option, using PK1–PK3** — it decides basement depth and cost (Silicon Bricks pitfall 3) — stall and ramp standards are not modelled.
 - **Station condition measured from the platform boundary, nearest point of the plot, with a user toggle** — BMA manual wording, single source (P5) — confirm with BMA.
 - **Market numbers are labelled assumptions, with a source and an editable range** — none of them is law (assumptions.md) — replace with a local QS quote.
-- **Sukhumvit ROW default 30 m, editable** — BMA Public Works figure quoted in the press (RULES §4) — replace with a survey or DOH record.
+- **Sukhumvit ROW default 31 m, editable** — BMA road tables, 2023 and 2022 (RULES §4); the press figure is 30 m. Soi Sukhumvit 17 (the plot's long edge): ROW not found, user input (R4).

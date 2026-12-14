@@ -21,7 +21,8 @@ type Props = {
 const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
   'no-plot': 'Draw a plot to see what can be built on it.',
   'no-road': 'Mark at least one road edge. The envelope depends on which side faces the road and how wide it is.',
-  'no-width': 'Enter the width of every marked road to see the envelope.',
+  'no-width': 'Enter the right-of-way width of every marked road, within the range shown, to see the envelope.',
+  'bad-height': 'Enter both floor heights within the range shown to see the envelope.',
 }
 
 const m2 = (n: number) => `${fmt(n)} m²`
@@ -72,7 +73,6 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
       <Floors r={result} />
       <Eligibility r={result} />
-      <Designs costs={costs} />
     </div>
   )
 })
@@ -338,22 +338,6 @@ function Eligibility({ r }: { r: Analysed }) {
           )
         })}
       </ul>
-    </section>
-  )
-}
-
-function Designs({ costs }: { costs: Costs | null }) {
-  const d = costs?.designs
-  return (
-    <section className="designs">
-      <h2>Concept designs</h2>
-      {!d || d.state === 'coming' ? (
-        <p className="aside">Designs coming. Tower on podium, twin slabs, courtyard block and a floor-area optimiser will sit inside this envelope, each checked rule by rule.</p>
-      ) : d.state === 'failed' ? (
-        <p className="alert">The design generator failed: {d.message}</p>
-      ) : (
-        <p className="aside">{d.names.length} concept designs generated: {d.names.join(', ')}.</p>
-      )}
     </section>
   )
 }

@@ -1,18 +1,22 @@
 # Lanes: who writes what
 
-The orchestrator (gm-builder) owns this file. One writer per path. A worker writes only its own row's paths, in its own worktree, on its own branch.
+The orchestrator (gm-builder) owns this file. One writer per path. Omkar granted full autonomy on 14 Dec, evening IST.
 
-| Brief | Owner | Branch | Writes only | Status |
+| Lane | Owner | Branch | Writes only | Status |
 |---|---|---|---|---|
-| 01 research | gm-researcher | (main) | `PLAN.md`, `RULES.md`, `research/` | DONE: R1–R3 plus primer |
-| 02 skeleton | subagent | `skeleton` | `app/` | DONE, merged, live |
-| 03 engine | subagent | `engine` | `engine/` | DONE, merged (63/63 tests) |
-| 04 designs | subagent (Fable) | `designs` | `engine/` | running |
-| 05 integrate | subagent (Opus) | `integrate` | `app/` except `app/src/design-ui/` | running |
-| 06 eval | subagent (Opus) | `eval` | `eval/` | DONE: 94/97 |
-| 07 design UI | gm-builder-2 | `design-ui` | `app/src/design-ui/` | DONE at 9e5aaf3, waiting for 05 to mount |
+| 01 research (R1–R3, primer) | gm-researcher | main | `PLAN.md`, `RULES.md`, `research/` | DONE. Now: a read-only audit of the rules shown to clients (messages only) |
+| 02 skeleton | subagent | skeleton | `app/` | DONE |
+| 03 engine | subagent | engine | `engine/` | DONE (63 tests) |
+| 04 designs | subagent | designs | `engine/` | DONE (107 tests) |
+| 05 integrate | subagent | integrate | `app/` | DONE |
+| 06 eval | subagent | eval | `eval/` | DONE (94/97) |
+| 07+08 design UI, mounted | gm-builder-2 | design-ui | `app/` (current owner) | MERGED a113868. Next: production checks, app fixes from QA, polish (13) |
+| 09 engine hardening + P0s | subagent (Fable) | hardening | `engine/`, `eval/` | running: designs escaping the plot, B49 on concave plots (segment distance), status notes, break cases, speed |
+| 10 transcripts | subagent | transcripts | `tools/transcripts/` | DONE (local only) |
+| 11 break-it QA | gm-QA-tester | none | nothing (messages only) | running |
+| 12 doc fact sheet | gm-orchestrator | none | `D:\research\gm-doc\` (outside the repo) | running |
 
-Next up (unassigned):
-- 08 mount the design UI plus findings, and the polish pass
-- 09 break-it hardening
-- 10 transcript export for Part 4
+Queued:
+- 13 client-ready polish (gm-builder-2, after the QA fixes)
+- final eval re-run, after 09
+- submission rehearsal on Wed morning

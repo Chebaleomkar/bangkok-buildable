@@ -1,112 +1,169 @@
 {
- "type": "FeatureCollection",
- "features": [
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Polygon",
-    "coordinates": [
-     [
-      [
-       100.5596565,
-       13.738858099999996
-      ],
-      [
-       100.5595642,
-       13.738715199999998
-      ],
-      [
-       100.55950910000001,
-       13.7386299
-      ],
-      [
-       100.5594823,
-       13.738560799999998
-      ],
-      [
-       100.55942590000001,
-       13.7381922
-      ],
-      [
-       100.55943,
-       13.7380984
-      ],
-      [
-       100.5594554,
-       13.7380267
-      ],
-      [
-       100.5594984,
-       13.7379733
-      ],
-      [
-       100.5594939,
-       13.737902099999996
-      ],
-      [
-       100.5592338,
-       13.738081200000002
-      ],
-      [
-       100.559213,
-       13.7381141
-      ],
-      [
-       100.5593133,
-       13.7388997
-      ],
-      [
-       100.5593726,
-       13.738892699999997
-      ],
-      [
-       100.5596565,
-       13.738858099999996
-      ]
-     ]
-    ]
-   },
-   "properties": {
-    "name": "Demo plot: Robinson (Sukhumvit) footprint",
-    "source": "OSM way 25829369 footprint used as an illustrative plot (not a surveyed lot or title boundary)",
-    "osm_way": 25829369,
-    "area_m2": 2492,
-    "vertices": 13,
-    "convexity": 0.72,
-    "zone": "พ.5",
-    "plan": "2013",
-    "block": "พ.5-3",
-    "zone_source": "https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1039.pdf",
-    "nearest_roads": [
-     {
-      "role": "front road (long 87.6 m SW edge, about 15 m from the plot edge)",
-      "name": "Sukhumvit Road",
-      "highway": "primary",
-      "osm_way": 156985385,
-      "lanes_tag": "3 (north carriageway, one-way)",
-      "row_m": null,
-      "row_note": "Not in OSM and not yet sourced; treat as a user input. Sukhumvit is a dual carriageway with BTS viaduct, clearly over 12 m."
-     },
-     {
-      "role": "access lanes touching other edges",
-      "highway": "service",
-      "osm_ways": [
-       758872758,
-       758872761,
-       758872762,
-       1322838488
-      ],
-      "row_m": null,
-      "row_note": "Service lanes, width unknown; the app should not treat them as the front road."
-     }
-    ],
-    "utm_epsg": 32647,
-    "caveats": [
-     "Footprint of one OSM building polygon, so the shape is a mapping artefact on the east side (the mall is split into two OSM ways). It is used because it is a real, concave (13 vertices, convexity 0.72), 2,492 m² outline inside one zone.",
-     "Plot edge is about 15 m from the OSM centreline of the north carriageway of Sukhumvit, with a service lane in between; whether the title boundary reaches the public road is unknown.",
-     "Zone: inside the พ.5-3 block, 230 m from the nearest edge of the red area and 235 m from the nearest other zone (zone edges ±20 m)."
-    ]
-   }
-  }
- ]
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100.5596565,
+              13.738858099999996
+            ],
+            [
+              100.5595642,
+              13.738715199999998
+            ],
+            [
+              100.55950910000001,
+              13.7386299
+            ],
+            [
+              100.5594823,
+              13.738560799999998
+            ],
+            [
+              100.55942590000001,
+              13.7381922
+            ],
+            [
+              100.55943,
+              13.7380984
+            ],
+            [
+              100.5594554,
+              13.7380267
+            ],
+            [
+              100.5594984,
+              13.7379733
+            ],
+            [
+              100.5594939,
+              13.737902099999996
+            ],
+            [
+              100.5592338,
+              13.738081200000002
+            ],
+            [
+              100.559213,
+              13.7381141
+            ],
+            [
+              100.5593133,
+              13.7388997
+            ],
+            [
+              100.5593726,
+              13.738892699999997
+            ],
+            [
+              100.5596565,
+              13.738858099999996
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Demo plot: Robinson (Sukhumvit) footprint",
+        "source": "OSM way 25829369 footprint used as an illustrative plot (not a surveyed lot or title boundary)",
+        "osm_way": 25829369,
+        "area_m2": 2492,
+        "vertices": 13,
+        "convexity": 0.72,
+        "zone": "พ.5",
+        "plan": "2013",
+        "block": "พ.5-3",
+        "zone_source": "https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1039.pdf",
+        "nearest_roads": [
+          {
+            "role": "front road of edge I (34.4 m), faces SW",
+            "name": "Sukhumvit Road",
+            "highway": "primary",
+            "osm_ways": [
+              156985385,
+              301188263
+            ],
+            "lanes_tag": "3 per carriageway, one-way each",
+            "distance_to_edge_m": 14.7,
+            "row_m": 31.0,
+            "row_note": "BMA Planning Department road report 2023: Sukhumvit Road, Chong Nonsi railway to Soi 52, ROW 31.00 m, carriageway 22.10 m, 6 lanes, 4.40 m footpath each side (https://webportal.bangkok.go.th/public/user_files_editor/354/%E0%B8%B7study/67/3.%E0%B8%A3%E0%B8%B2%E0%B8%A2%E0%B8%87%E0%B8%B2%E0%B8%99%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%A8%E0%B8%B6%E0%B8%81%E0%B8%A9%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A2%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%96%E0%B8%99%E0%B8%99%E0%B9%83%E0%B8%99%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%99%E0%B8%84%E0%B8%A3%20.pdf); same 31.00 m in the Khlong Toei district plan 2565 (https://webportal.bangkok.go.th/public/user_files_editor/45/Other/plan2565.pdf). Press quote 30.00 m (Khaosod 4 Aug 2021). Editable input."
+          },
+          {
+            "role": "front road of edge K (87.6 m, the long edge), faces W",
+            "name": "Soi Sukhumvit 17",
+            "highway": "residential",
+            "osm_ways": [
+              156261416
+            ],
+            "distance_to_edge_m": 13.9,
+            "row_m": null,
+            "row_note": "No ROW found. Not in the Watthana district road table (read in full: https://webportal.bangkok.go.th/vadhana/page/sub/4014) and not in the snippets of the 2023 report that I could read (the full PDF could not be downloaded by script). User input required."
+          },
+          {
+            "role": "service lanes between the plot and both roads",
+            "highway": "service",
+            "osm_ways": [
+              758872758,
+              758872761,
+              758872762,
+              1322838488
+            ],
+            "row_m": null,
+            "row_note": "Width unknown; not the front road."
+          }
+        ],
+        "utm_epsg": 32647,
+        "caveats": [
+          "Footprint of one OSM building polygon, so the shape is a mapping artefact on the east side (the mall is split into two OSM ways). It is used because it is a real, concave (13 vertices, convexity 0.72), 2,492 m² outline inside one zone.",
+          "Zone: inside the พ.5-3 block, 230 m from the nearest edge of the red area and 235 m from the nearest other zone (zone edges ±20 m).",
+          "Corrected R4: the long 87.6 m edge (K) faces Soi Sukhumvit 17, not Sukhumvit Road. Sukhumvit Road lies beside the 34.4 m edge (I). The first version of this file said the long edge faced Sukhumvit.",
+          "Neither edge touches a public road in OSM: a service lane (758872758 beside I, 758872761 beside K) lies between the footprint and the road. A footprint is not a land line, so whether the title land reaches the road is unknown."
+        ],
+        "edge_labels": "Edges are lettered A-M in the order of the exterior ring as stored in this file: edge i runs from vertex i to vertex i+1 (A = vertices 0-1). Lengths in UTM 47N metres.",
+        "facing_roads": [
+          {
+            "edge": "I",
+            "length_m": 34.4,
+            "outward_bearing_deg": 215,
+            "faces": "Sukhumvit Road",
+            "osm_ways": [
+              {
+                "way": 156985385,
+                "role": "north carriageway",
+                "distance_m": 15.0
+              },
+              {
+                "way": 301188263,
+                "role": "south carriageway",
+                "distance_m": 27.8
+              }
+            ],
+            "between": "service lane 758872758 about 2.6 m from the edge, before the first carriageway",
+            "row_m": 31.0,
+            "row_status": "SECONDARY (BMA district and planning-department tables: 31.00 m; press: 30.00 m); keep as editable input"
+          },
+          {
+            "edge": "K",
+            "length_m": 87.6,
+            "outward_bearing_deg": 277,
+            "faces": "Soi Sukhumvit 17",
+            "osm_ways": [
+              {
+                "way": 156261416,
+                "role": "Soi Sukhumvit 17",
+                "distance_m": 16.0
+              }
+            ],
+            "between": "service lane 758872761 about 5.9 m from the edge, before the soi",
+            "sukhumvit_road_distance": "Sukhumvit Road is 16.3 m from edge K only at its end vertex next to corner J (shared with edge I); 25 m at 10 m along K, 69 m at 60 m, 111 m on the ray from K's midpoint. No Sukhumvit carriageway faces K.",
+            "row_m": null,
+            "row_status": "NOT FOUND in any BMA table read; no OSM width tag. Treat as a required user input."
+          }
+        ]
+      }
+    }
+  ]
 }
