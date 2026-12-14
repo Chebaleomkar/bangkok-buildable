@@ -1,6 +1,7 @@
 import { useId } from 'react'
-import { fmtArea, fmtAssumption, fmtBahtRange, fmtFarAllowed, fmtInt, fmtPercent, fmtRatio, prose } from './format'
+import { fmtArea, fmtAssumption, fmtBahtRange, fmtFarAllowed, fmtInt, fmtPercent, fmtRatio, POOR_FIT, prose, withoutPoorFit } from './format'
 import type { Assumption, DesignView } from './types'
+import { capital } from '../wording'
 
 const DEFINITIONS = {
   plot: 'Land area inside the plot boundary as drawn.',
@@ -45,9 +46,9 @@ export function AreaStatement({ design }: { design: DesignView }) {
     <section className="dui dui-area" aria-label={`Area statement for ${design.name}`}>
       {design.notes.length > 0 && (
         <div className={design.fits ? 'dui-design-notes' : 'dui-design-notes is-poor-fit'}>
-          {!design.fits && <p className="dui-poorfit-head">Doesn't fit this plot well</p>}
+          {!design.fits && <p className="dui-poorfit-head">{POOR_FIT}</p>}
           <ul>
-            {design.notes.map((n) => <li key={n}>{prose(n)}</li>)}
+            {design.notes.map((n) => <li key={n}>{prose(design.fits ? n : capital(withoutPoorFit(n)))}</li>)}
           </ul>
         </div>
       )}

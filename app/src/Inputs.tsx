@@ -94,10 +94,13 @@ export function Inputs(p: Props) {
           )}
           {(hasPlot || p.mode === 'drawing') && <button className="quiet" onClick={p.onClear}>Clear</button>}
         </div>
-        <p className="hint">
-          {PLOT_HINT[p.mode]}
-          {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
-        </p>
+        {/* In an unmodelled zone no road is needed, so the road-marking hint would contradict "Not needed" below. */}
+        {!(p.mode === 'roads' && p.gate === 'unmodelled-zone') && (
+          <p className="hint">
+            {PLOT_HINT[p.mode]}
+            {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
+          </p>
+        )}
         {p.moveNote && <p className="alert">{MOVE_TEXT[p.moveNote]}</p>}
         {p.isDemo && hasPlot && (
           <p className="aside">

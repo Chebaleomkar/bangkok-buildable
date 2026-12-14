@@ -35,3 +35,8 @@ export const prose = (text: string) => text.replace(/\b\d{5,}\b/g, (n) => int.fo
 
 /** The allowed FAR is null when both FAR rules are switched off. */
 export const fmtFarAllowed = (far: number | null) => (far === null || !Number.isFinite(far) ? 'No cap (FAR rules off)' : two.format(far))
+
+/** The engine starts a poor fit's first note with this phrase. */
+export const POOR_FIT = "Doesn't fit this plot well"
+/** The note without that opening, for places that already say it. */
+export const withoutPoorFit = (note: string) => (note.startsWith(POOR_FIT) ? note.slice(POOR_FIT.length).replace(/^:\s*/, '') : note)
