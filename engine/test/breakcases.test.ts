@@ -143,7 +143,9 @@ describe('P4 and M33-2 eligibility', () => {
 
   it('M33-2 fails a high-rise on a road under 10 m, in the envelope result and in the checker', () => {
     const narrow: EngineInput = { ...RECT_40x60, roads: [{ edgeIndex: 0, rowWidthM: 8 }] };
-    expect(ok(analyze(narrow)).eligibility.find((l) => l.ruleId === 'M33-2')!.pass).toBe(false);
+    // The envelope itself is held to what the road allows, so the eligibility list has nothing to fail.
+    expect(ok(analyze(narrow)).regime).toMatchObject({ kind: 'low-rise-only', reason: 'M33-2' });
+    expect(ok(analyze(narrow)).eligibility.some((l) => l.ruleId === 'M33-2')).toBe(false);
     const result = check({ ...narrow, volumes: [box(6, 6, 34, 26, 0, 23.7)] });
     expect(result.status === 'checked' && result.summary.failedRuleIds).toContain('M33-2');
   });

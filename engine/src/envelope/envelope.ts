@@ -42,12 +42,12 @@ interface HeightBand {
   ceiling: StoppedBy;
 }
 
-function heightBands(plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, buildingClass: BuildingClass, maxStoreys: number): HeightBand[] {
+function heightBands(plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, buildingClass: BuildingClass, maxStoreys: number, belowHighRise: boolean): HeightBand[] {
   const bands: HeightBand[] = [];
   let key = '';
   for (let floors = 1; floors <= maxStoreys; floors++) {
     const topZ = storeyTop(floors, a);
-    if (buildingClass === 'low' && enabled.has('M33-4') && topZ >= RULES['M33-1'].params.highRiseFromM) {
+    if (buildingClass === 'low' && (enabled.has('M33-4') || belowHighRise) && topZ >= RULES['M33-1'].params.highRiseFromM) {
       if (bands.length > 0) bands[bands.length - 1]!.ceiling = 'high-rise-threshold';
       return bands;
     }
@@ -100,11 +100,12 @@ function stack(cutter: FootprintCutter, plot: Plot, enabled: ReadonlySet<RuleId>
  * The envelope of one class of building. The building-wide rules split the class into height
  * bands, each with its own stack. A band counts only if its stack reaches the band's lowest
  * building. The band that holds the most floor area is the envelope; between equals, the lower one.
+ * `belowHighRise` keeps a low building under 23 m even with M33-4 switched off (no access road, M33-2).
  */
-export function computeSlabs(plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, buildingClass: BuildingClass, maxStoreys = a.maxStoreys): LocalEnvelope {
+export function computeSlabs(plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, buildingClass: BuildingClass, maxStoreys = a.maxStoreys, belowHighRise = false): LocalEnvelope {
   const cutter = createFootprintCutter(plot, enabled.has('B51') ? b51Triangles(plot) : []);
   let best: LocalEnvelope = { slabs: [], stoppedBy: 'no-usable-floor' };
-  for (const band of heightBands(plot, enabled, a, buildingClass, maxStoreys)) {
+  for (const band of heightBands(plot, enabled, a, buildingClass, maxStoreys, belowHighRise)) {
     const envelope = stack(cutter, plot, enabled, a, band);
     if (envelope.slabs.length >= band.fromStoreys && totalArea(envelope.slabs) > totalArea(best.slabs)) best = envelope;
   }

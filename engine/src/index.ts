@@ -1,5 +1,5 @@
 export { analyze, ruleCosts } from './analyze';
-export type { AppliedRule, Budgets, EngineInput, EngineResult, FloorRow, OpenSpaceBudget, RuleCost, SizeRegime, Slab } from './analyze';
+export type { AccessRegime, AppliedRule, Budgets, EngineInput, EngineResult, FloorRow, OpenSpaceBudget, RuleCost, SizeRegime, Slab } from './analyze';
 export { check } from './checker';
 export type { CheckInput, CheckLine, CheckResult, CheckSummary, CheckWhere, Volume } from './checker';
 export type { EligibilityLine } from './eligibility';

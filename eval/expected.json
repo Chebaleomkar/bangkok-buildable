@@ -759,5 +759,374 @@
         "why": "every rule above met"
       }
     ]
+  },
+  {
+    "id": "8b",
+    "title": "POST-HOC: case 8 with the volume at 9.6 m, 3 floors",
+    "checks": [
+      {
+        "name": "B50 not failed (exempt under both readings)",
+        "kind": "category",
+        "expected": "not-FAIL",
+        "why": "residential, 3 floors, 9.6 m, 966 m2: B50 exempt"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "title": "Ruling 1: case 8b, B50 exempt and M55-41 binding",
+    "checks": [
+      {
+        "name": "B50 result",
+        "kind": "category",
+        "expected": "INFO",
+        "why": "residential, 3 floors, 9.6 m, 966 m2: B50 exempt, shown as information"
+      },
+      {
+        "name": "M55-41 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "road 8 m < 10 m: 6 m from the centre line = 6 - 4 = 2 m from the plot line; the volume is 1.5 m back"
+      },
+      {
+        "name": "M55-41 required",
+        "kind": "number",
+        "expected": 2,
+        "tol": 0.05,
+        "why": "6 - 8 / 2"
+      },
+      {
+        "name": "M55-41 measured",
+        "kind": "number",
+        "expected": 1.5,
+        "tol": 0.05,
+        "why": "volume front at y = 1.5"
+      },
+      {
+        "name": "M55-41 status",
+        "kind": "category",
+        "expected": "UNVERIFIED",
+        "why": "the bylaw exemption may override the national rule; not settled"
+      },
+      {
+        "name": "overall pass",
+        "kind": "category",
+        "expected": false,
+        "why": "M55-41 fails"
+      }
+    ]
+  },
+  {
+    "id": "9b",
+    "title": "Ruling 1: the same building 2.0 m from the road line",
+    "checks": [
+      {
+        "name": "GFA",
+        "kind": "number",
+        "expected": 966,
+        "tol": 0.5,
+        "why": "14 x 23 x 3"
+      },
+      {
+        "name": "B50 result",
+        "kind": "category",
+        "expected": "INFO",
+        "why": "still exempt"
+      },
+      {
+        "name": "M55-41 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "2 + 4 = 6 m from the centre line"
+      },
+      {
+        "name": "M55-41 status",
+        "kind": "category",
+        "expected": "UNVERIFIED",
+        "why": "the line binds only because B50 exempts; not settled"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "title": "Ruling 2: case 6, side distances from the height of the whole building",
+    "checks": [
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 264,
+        "tol": 0.5,
+        "why": "sides and rear 3 m (building 20.5 m), road 3 m: 6 x 44 = 264"
+      },
+      {
+        "name": "storey 2 footprint",
+        "kind": "number",
+        "expected": 264,
+        "tol": 0.5,
+        "why": "same"
+      },
+      {
+        "name": "side edge demand, storey 1",
+        "kind": "number",
+        "expected": 3,
+        "tol": 0.05,
+        "why": "M55-50 band 9-23 m at the building top"
+      },
+      {
+        "name": "storey 6 footprint",
+        "kind": "number",
+        "expected": 256.5,
+        "tol": 0.5,
+        "why": "unchanged from case 6"
+      },
+      {
+        "name": "storey count",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0,
+        "why": "unchanged from case 6"
+      }
+    ]
+  },
+  {
+    "id": "10b",
+    "title": "Ruling 2, checker: a 2 m podium side is judged at the tower height",
+    "checks": [
+      {
+        "name": "M55-50 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "one building 17.3 m tall: 3 m from the side, the podium is 2 m"
+      },
+      {
+        "name": "M55-50 required",
+        "kind": "number",
+        "expected": 3,
+        "tol": 0.05,
+        "why": "band 9-23 m"
+      },
+      {
+        "name": "M55-50 measured",
+        "kind": "number",
+        "expected": 2,
+        "tol": 0.05,
+        "why": "podium at x = 2"
+      }
+    ]
+  },
+  {
+    "id": "10c",
+    "title": "Ruling 2, checker: the same podium alone",
+    "checks": [
+      {
+        "name": "M55-50 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "7.7 m tall, at most 9 m: 2 m from the side"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "title": "B49 ruling: a volume behind the line through the road edge",
+    "checks": [
+      {
+        "name": "B49 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "nearest point of the road edge is its end (20,20): sqrt(5^2 + 20^2) = 20.616 m; 2 x (20.616 + 12) = 65.23 m >= 65"
+      },
+      {
+        "name": "B49 allowed height",
+        "kind": "number",
+        "expected": 65.2311,
+        "tol": 0.05,
+        "why": "2 x (20.616 + 12)"
+      }
+    ]
+  },
+  {
+    "id": "11b",
+    "title": "B49 ruling: the same volume 1 m taller",
+    "checks": [
+      {
+        "name": "B49 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "66 > 65.23"
+      }
+    ]
+  },
+  {
+    "id": "11c",
+    "title": "B49 ruling, envelope: the L with the road on its inner edge",
+    "checks": [
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 551.7257,
+        "tol": 0.5,
+        "why": "6 m from every edge, round at the reflex corner"
+      },
+      {
+        "name": "storey 10 footprint",
+        "kind": "number",
+        "expected": 551.7257,
+        "tol": 0.5,
+        "why": "top 33.3 m: 33.3 / 2 - 12 = 4.65 m < 6 m, so B49 cuts nothing, on either side of the line"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "title": "B52(6)+B53 by its engine id: case 6d",
+    "checks": [
+      {
+        "name": "B52(6)+B53 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "as case 6d: B53 frontage 6 m <= 1/8 x 86 = 10.75; front space 3 m deep < 12 m"
+      }
+    ]
+  },
+  {
+    "id": "12b",
+    "title": "B52(6)+B53 by its engine id: case 8",
+    "checks": [
+      {
+        "name": "B52(6)+B53 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "as case 8: frontage 14 > 1/8 x 74 = 9.25 and the front line is 1.5 m from the road"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "title": "Access ruling: 26x80, road 6 m on the 26 m edge, ย.10 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "regime",
+        "kind": "category",
+        "expected": "low-rise-only",
+        "why": "widest road 6 m < 10 m (M33-2)"
+      },
+      {
+        "name": "storey count",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0,
+        "why": "storey 7 tops at 23.7 m >= 23 m"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 20.5,
+        "tol": 0.05,
+        "why": "4.5 + 5 x 3.2 = 20.5 m"
+      },
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1480,
+        "tol": 0.5,
+        "why": "building 20.5 m: sides and rear 3 m; road 6 - 3 = 3 m (B50): 20 x 74"
+      },
+      {
+        "name": "storey 6 footprint",
+        "kind": "number",
+        "expected": 1455,
+        "tol": 0.5,
+        "why": "B49: 20.5 / 2 - 6 = 4.25 m from the road: 20 x 72.75"
+      },
+      {
+        "name": "buildable floor area",
+        "kind": "number",
+        "expected": 8855,
+        "tol": 0.5,
+        "why": "five floors of 1,480 and one of 1,455 = 8,855, under FAR 8 x 2,080 = 16,640 and under 10,000"
+      },
+      {
+        "name": "extra-large",
+        "kind": "category",
+        "expected": false,
+        "why": "8,855 < 10,000"
+      },
+      {
+        "name": "M33-2 does not fail",
+        "kind": "category",
+        "expected": "not-fail",
+        "why": "the building shown is neither a high-rise nor extra-large"
+      }
+    ]
+  },
+  {
+    "id": "13b",
+    "title": "Access ruling, checker: a 7-storey volume on the same plot",
+    "checks": [
+      {
+        "name": "high-rise",
+        "kind": "category",
+        "expected": true,
+        "why": "23.7 m >= 23 m"
+      },
+      {
+        "name": "M33-2 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "a high-rise needs a road >= 10 m; the road is 6 m"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "title": "Access ruling: 250x250, road 12 m, พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "regime",
+        "kind": "category",
+        "expected": "gfa-capped",
+        "why": "road 12 m: at least 10 m, under 18 m"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 30000,
+        "tol": 0.5,
+        "why": "M33-2: over 30,000 m2 needs an 18 m road"
+      },
+      {
+        "name": "buildable floor area",
+        "kind": "number",
+        "expected": 30000,
+        "tol": 0.5,
+        "why": "the envelope holds far more"
+      },
+      {
+        "name": "M33-2 does not fail",
+        "kind": "category",
+        "expected": "not-fail",
+        "why": "30,000 m2 on a 12 m road is allowed"
+      }
+    ]
+  },
+  {
+    "id": "14b",
+    "title": "Access ruling: the same plot on a 30 m road",
+    "checks": [
+      {
+        "name": "regime",
+        "kind": "category",
+        "expected": "none",
+        "why": "road 30 m >= 18 m"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 625000,
+        "tol": 0.5,
+        "why": "P1: FAR 10 x 62,500"
+      }
+    ]
   }
 ]

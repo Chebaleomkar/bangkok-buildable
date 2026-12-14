@@ -397,4 +397,169 @@ export const CASES = [
       cat('B50 not failed (exempt under both readings)', 'not-FAIL', chkNotFail('B50'), 'residential, 3 floors, 9.6 m, 966 m2: B50 exempt'),
     ],
   },
+  // ---- Added with brief 09 (orchestrator rulings of 14 Dec). New ids only; nothing above is changed. ----
+  {
+    // Ruling 1: B50 and M55-41 both apply and the stricter wins. M55-41 has B50's distances and no
+    // exemption, so the small residential building of case 8b is held to the distance by M55-41.
+    id: 9, title: 'Ruling 1: case 8b, B50 exempt and M55-41 binding',
+    api: 'check',
+    input: { ring: [[0, 0], [20, 0], [20, 30], [0, 30]], roads: [{ edgeIndex: 0, rowWidthM: 8 }], zone: 'ย.10', buildingType: 'condo',
+      volumes: [{ ring: [[3, 1.5], [17, 1.5], [17, 24.5], [3, 24.5]], baseZ: 0, topZ: 9.6, floors: 3 }] },
+    checks: [
+      cat('B50 result', 'INFO', chk('B50'), 'residential, 3 floors, 9.6 m, 966 m2: B50 exempt, shown as information'),
+      cat('M55-41 result', 'FAIL', chk('M55-41'), 'road 8 m < 10 m: 6 m from the centre line = 6 - 4 = 2 m from the plot line; the volume is 1.5 m back'),
+      num('M55-41 required', 2, (r) => r.lines?.find((l) => l.ruleId === 'M55-41')?.required, '6 - 8 / 2', DIST_TOL),
+      num('M55-41 measured', 1.5, (r) => r.lines?.find((l) => l.ruleId === 'M55-41')?.measured, 'volume front at y = 1.5', DIST_TOL),
+      cat('M55-41 status', 'UNVERIFIED', (r) => r.lines?.find((l) => l.ruleId === 'M55-41')?.status, 'the bylaw exemption may override the national rule; not settled'),
+      cat('overall pass', false, (r) => r.summary?.pass, 'M55-41 fails'),
+    ],
+  },
+  {
+    id: '9b', title: 'Ruling 1: the same building 2.0 m from the road line',
+    api: 'check',
+    input: { ring: [[0, 0], [20, 0], [20, 30], [0, 30]], roads: [{ edgeIndex: 0, rowWidthM: 8 }], zone: 'ย.10', buildingType: 'condo',
+      volumes: [{ ring: [[3, 2], [17, 2], [17, 25], [3, 25]], baseZ: 0, topZ: 9.6, floors: 3 }] },
+    checks: [
+      num('GFA', 966, (r) => r.summary?.gfaM2, '14 x 23 x 3'),
+      cat('B50 result', 'INFO', chk('B50'), 'still exempt'),
+      cat('M55-41 result', 'PASS', chk('M55-41'), '2 + 4 = 6 m from the centre line'),
+      cat('M55-41 status', 'UNVERIFIED', (r) => r.lines?.find((l) => l.ruleId === 'M55-41')?.status, 'the line binds only because B50 exempts; not settled'),
+    ],
+  },
+  {
+    // Ruling 2: M55-50, B54 and B55 read the height of the whole building. Case 6's envelope is
+    // 20.5 m tall (9 to 23 m), so every storey keeps 3 m from the sides and rear, storey 1 included.
+    id: 10, title: 'Ruling 2: case 6, side distances from the height of the whole building',
+    api: 'analyze',
+    input: { ring: [[0, 0], [12, 0], [12, 50], [0, 50]], roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'พ.5', buildingType: 'condo', assumptions: ASSUME_STD },
+    checks: [
+      num('storey 1 footprint', 264, slab(1), 'sides and rear 3 m (building 20.5 m), road 3 m: 6 x 44 = 264'),
+      num('storey 2 footprint', 264, slab(2), 'same'),
+      num('side edge demand, storey 1', 3, roadDemand(1), 'M55-50 band 9-23 m at the building top', DIST_TOL),
+      num('storey 6 footprint', 256.5, slab(6), 'unchanged from case 6'),
+      num('storey count', 6, (r) => r.slabs?.length, 'unchanged from case 6', 0),
+    ],
+  },
+  {
+    id: '10b', title: 'Ruling 2, checker: a 2 m podium side is judged at the tower height',
+    api: 'check',
+    input: { ring: RECT_40x60, roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo',
+      volumes: [
+        { ring: [[2, 10], [30, 10], [30, 40], [2, 40]], baseZ: 0, topZ: zTop(2), floors: 2 },
+        { ring: [[8, 10], [30, 10], [30, 40], [8, 40]], baseZ: zTop(2), topZ: zTop(5), floors: 3 },
+      ] },
+    checks: [
+      cat('M55-50 result', 'FAIL', chk('M55-50'), 'one building 17.3 m tall: 3 m from the side, the podium is 2 m'),
+      num('M55-50 required', 3, (r) => r.lines?.find((l) => l.ruleId === 'M55-50')?.required, 'band 9-23 m', DIST_TOL),
+      num('M55-50 measured', 2, (r) => r.lines?.find((l) => l.ruleId === 'M55-50')?.measured, 'podium at x = 2', DIST_TOL),
+    ],
+  },
+  {
+    id: '10c', title: 'Ruling 2, checker: the same podium alone',
+    api: 'check',
+    input: { ring: RECT_40x60, roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo',
+      volumes: [{ ring: [[2, 10], [30, 10], [30, 40], [2, 40]], baseZ: 0, topZ: zTop(2), floors: 2 }] },
+    checks: [
+      cat('M55-50 result', 'PASS', chk('M55-50'), '7.7 m tall, at most 9 m: 2 m from the side'),
+    ],
+  },
+  {
+    // Ruling 3 (B49): the distance is to the road edge segment, never negative. L-shaped plot, the
+    // road on the inner edge (40,20) -> (20,20). The box stands behind the line through that edge.
+    id: 11, title: 'B49 ruling: a volume behind the line through the road edge',
+    api: 'check',
+    input: { ring: [[0, 0], [40, 0], [40, 20], [20, 20], [20, 60], [0, 60]], roads: [{ edgeIndex: 2, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo',
+      volumes: [{ ring: [[5, 40], [15, 40], [15, 55], [5, 55]], baseZ: 0, topZ: 65, floors: 20 }] },
+    checks: [
+      cat('B49 result', 'PASS', chk('B49'), 'nearest point of the road edge is its end (20,20): sqrt(5^2 + 20^2) = 20.616 m; 2 x (20.616 + 12) = 65.23 m >= 65'),
+      num('B49 allowed height', 2 * (Math.hypot(5, 20) + 12), (r) => r.lines?.find((l) => l.ruleId === 'B49')?.required, '2 x (20.616 + 12)', DIST_TOL),
+    ],
+  },
+  {
+    id: '11b', title: 'B49 ruling: the same volume 1 m taller',
+    api: 'check',
+    input: { ring: [[0, 0], [40, 0], [40, 20], [20, 20], [20, 60], [0, 60]], roads: [{ edgeIndex: 2, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo',
+      volumes: [{ ring: [[5, 40], [15, 40], [15, 55], [5, 55]], baseZ: 0, topZ: 66, floors: 20 }] },
+    checks: [
+      cat('B49 result', 'FAIL', chk('B49'), '66 > 65.23'),
+    ],
+  },
+  {
+    id: '11c', title: 'B49 ruling, envelope: the L with the road on its inner edge',
+    api: 'analyze',
+    input: { ring: [[0, 0], [40, 0], [40, 20], [20, 20], [20, 60], [0, 60]], roads: [{ edgeIndex: 2, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo', assumptions: ASSUME_XL },
+    checks: [
+      // 6 m from every edge (M33-4): the base 28 x 8 = 224, the arm 8 x 40 = 320 above it, and at the
+      // reflex corner (20,20) the 6 m quarter disc takes pi x 36 / 4 from the 6 x 6 square: + 36 - 9 pi.
+      num('storey 1 footprint', 224 + 320 + 36 - 9 * Math.PI, slab(1), '6 m from every edge, round at the reflex corner'),
+      num('storey 10 footprint', 224 + 320 + 36 - 9 * Math.PI, slab(10), 'top 33.3 m: 33.3 / 2 - 12 = 4.65 m < 6 m, so B49 cuts nothing, on either side of the line'),
+    ],
+  },
+  {
+    // The rule id is 'B52(6)+B53' in the engine. Cases 6d and 8 look it up with spaces and read "absent".
+    id: 12, title: 'B52(6)+B53 by its engine id: case 6d',
+    api: 'check',
+    input: { ring: [[0, 0], [12, 0], [12, 50], [0, 50]], roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'พ.5', buildingType: 'condo',
+      volumes: [{ ring: [[3, 3], [9, 3], [9, 40], [3, 40]], baseZ: 0, topZ: zTop(5), floors: 5 }] },
+    checks: [
+      cat('B52(6)+B53 result', 'FAIL', chk('B52(6)+B53'), 'as case 6d: B53 frontage 6 m <= 1/8 x 86 = 10.75; front space 3 m deep < 12 m'),
+    ],
+  },
+  {
+    id: '12b', title: 'B52(6)+B53 by its engine id: case 8',
+    api: 'check',
+    input: { ring: [[0, 0], [20, 0], [20, 30], [0, 30]], roads: [{ edgeIndex: 0, rowWidthM: 8 }], zone: 'ย.10', buildingType: 'condo',
+      volumes: [{ ring: [[3, 1.5], [17, 1.5], [17, 24.5], [3, 24.5]], baseZ: 0, topZ: zTop(3), floors: 3 }] },
+    checks: [
+      cat('B52(6)+B53 result', 'PASS', chk('B52(6)+B53'), 'as case 8: frontage 14 > 1/8 x 74 = 9.25 and the front line is 1.5 m from the road'),
+    ],
+  },
+  {
+    // Ruling (access caps the class): no road of 10 m or more, so M33-2 fails for any high-rise or
+    // extra-large building and the plot is analysed as the largest building under 23 m and 10,000 m².
+    id: 13, title: 'Access ruling: 26x80, road 6 m on the 26 m edge, ย.10 (2013 plan), condo',
+    api: 'analyze',
+    input: { ring: [[0, 0], [26, 0], [26, 80], [0, 80]], roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'ย.10', buildingType: 'condo' },
+    checks: [
+      cat('regime', 'low-rise-only', (r) => r.regime?.kind ?? 'none', 'widest road 6 m < 10 m (M33-2)'),
+      num('storey count', 6, (r) => r.slabs?.length, 'storey 7 tops at 23.7 m >= 23 m', 0),
+      num('envelope height', zTop(6), (r) => r.envelopeHeightM, '4.5 + 5 x 3.2 = 20.5 m', DIST_TOL),
+      num('storey 1 footprint', 20 * 74, slab(1), 'building 20.5 m: sides and rear 3 m; road 6 - 3 = 3 m (B50): 20 x 74'),
+      num('storey 6 footprint', 20 * (77 - 4.25), slab(6), 'B49: 20.5 / 2 - 6 = 4.25 m from the road: 20 x 72.75'),
+      num('buildable floor area', 5 * 1480 + 1455, (r) => r.budgets?.achievableGfaM2, 'five floors of 1,480 and one of 1,455 = 8,855, under FAR 8 x 2,080 = 16,640 and under 10,000'),
+      cat('extra-large', false, (r) => r.sizeRegime?.extraLarge, '8,855 < 10,000'),
+      cat('M33-2 does not fail', 'not-fail', notFail('M33-2'), 'the building shown is neither a high-rise nor extra-large'),
+    ],
+  },
+  {
+    id: '13b', title: 'Access ruling, checker: a 7-storey volume on the same plot',
+    api: 'check',
+    input: { ring: [[0, 0], [26, 0], [26, 80], [0, 80]], roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'ย.10', buildingType: 'condo',
+      volumes: [{ ring: [[6, 6], [20, 6], [20, 74], [6, 74]], baseZ: 0, topZ: zTop(7), floors: 7 }] },
+    checks: [
+      cat('high-rise', true, (r) => r.summary?.highRise, '23.7 m >= 23 m'),
+      cat('M33-2 result', 'FAIL', chk('M33-2'), 'a high-rise needs a road >= 10 m; the road is 6 m'),
+    ],
+  },
+  {
+    // Access ruling, second tier: over 30,000 m2 needs a road of 18 m (M33-2). FAR 10 x 62,500 = 625,000.
+    id: 14, title: 'Access ruling: 250x250, road 12 m, พ.5 (2013 plan), condo',
+    api: 'analyze',
+    input: { ring: [[0, 0], [250, 0], [250, 250], [0, 250]], roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' },
+    checks: [
+      cat('regime', 'gfa-capped', (r) => r.regime?.kind ?? 'none', 'road 12 m: at least 10 m, under 18 m'),
+      num('max GFA', 30000, (r) => r.budgets?.maxGfaM2, 'M33-2: over 30,000 m2 needs an 18 m road'),
+      num('buildable floor area', 30000, (r) => r.budgets?.achievableGfaM2, 'the envelope holds far more'),
+      cat('M33-2 does not fail', 'not-fail', notFail('M33-2'), '30,000 m2 on a 12 m road is allowed'),
+    ],
+  },
+  {
+    id: '14b', title: 'Access ruling: the same plot on a 30 m road',
+    api: 'analyze',
+    input: { ring: [[0, 0], [250, 0], [250, 250], [0, 250]], roads: [{ edgeIndex: 0, rowWidthM: 30 }], zone: 'พ.5', buildingType: 'condo' },
+    checks: [
+      cat('regime', 'none', (r) => r.regime?.kind ?? 'none', 'road 30 m >= 18 m'),
+      num('max GFA', 625000, (r) => r.budgets?.maxGfaM2, 'P1: FAR 10 x 62,500'),
+    ],
+  },
 ];

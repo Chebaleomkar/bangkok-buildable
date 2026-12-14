@@ -14,8 +14,31 @@ const FRAME_LON = [93, 105] as const;
 const FRAME_LAT = [0, 30] as const;
 /** PLAN.md §7: warn under this area. */
 export const TINY_PLOT_M2 = 200;
-/** Warn when the mean width (2 × area ÷ perimeter) is under this. */
-export const SLIVER_MEAN_WIDTH_M = 6;
+/** Warn when the plot's narrowest overall width is under this. */
+export const SLIVER_WIDTH_M = 6;
+
+/**
+ * The narrowest strip that holds the whole plot: the smallest extent of its corners across any
+ * direction. That direction always runs along a line through two corners, so every pair is tried.
+ */
+function narrowestWidth(ring: readonly Vec2[]): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    for (let j = i + 1; j < ring.length; j++) {
+      const length = dist(ring[i]!, ring[j]!);
+      if (length < SAME_POINT_M) continue;
+      let lo = 0;
+      let hi = 0;
+      for (const p of ring) {
+        const across = cross(ring[i]!, ring[j]!, p) / length;
+        lo = Math.min(lo, across);
+        hi = Math.max(hi, across);
+      }
+      best = Math.min(best, hi - lo);
+    }
+  }
+  return best;
+}
 
 export interface PlotEdge {
   /** Index in the input ring, the one RoadEdge.edgeIndex refers to. */
@@ -246,8 +269,10 @@ export function parsePlot(input: readonly LonLat[], roadInput: readonly RoadEdge
   if (areaM2 < TINY_PLOT_M2) {
     warnings.push({ code: 'tiny-plot', message: `The plot is ${areaM2.toFixed(0)} m², under ${TINY_PLOT_M2} m². Results are indicative only.` });
   }
-  if ((2 * areaM2) / perimeterM < SLIVER_MEAN_WIDTH_M) {
-    warnings.push({ code: 'sliver-plot', message: `The plot is very thin: about ${((2 * areaM2) / perimeterM).toFixed(1)} m wide on average.` });
+  // Compared as shown, to 0.1 m, so a plot drawn 6.0 m wide is not caught by the projection's last millimetre.
+  const widthM = Math.round(narrowestWidth(edges.map((e) => e.a)) * 10) / 10;
+  if (widthM < SLIVER_WIDTH_M) {
+    warnings.push({ code: 'sliver-plot', message: `The plot is very thin: about ${widthM.toFixed(1)} m across at its narrowest.` });
   }
   return { ok: true, plot: { frame, ring: edges.map((e) => e.a), edges, areaM2, perimeterM }, warnings };
 }

@@ -233,7 +233,10 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     const { analysis, designs } = all({ ...base, plot: ring(rectangle(0, 0, 400, 500)) });
     const r = okOf(analysis);
     expect(r.plot.areaM2).toBeCloseTo(200000, 2);
-    expect(r.budgets.maxGfaM2).toBeCloseTo(2000000, 1);
+    // FAR 10 gives 2,000,000 m², but over 30,000 m² needs an 18 m road (M33-2) and this one is 12 m.
+    expect(r.budgets.farCapM2).toBeCloseTo(2000000, 1);
+    expect(r.budgets.maxGfaM2).toBe(30000);
+    expect(r.regime?.kind).toBe('gfa-capped');
     expect(r.sizeRegime.extraLarge).toBe(true);
     expect(r.slabs[0]!.areaM2).toBeCloseTo(388 * 488, 1);
     // B49 on a 12 m road: storey k tops at 4.5 + 3.2(k − 1) and keeps top ÷ 2 − 12 m from the road line.
@@ -241,7 +244,7 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
     expect(r.stoppedBy).toBe('max-storeys');
     expect(designs).toHaveLength(4);
     expect(designs[3]!.check.summary.pass).toBe(true);
-    for (const d of designs) expect(d.check.summary.gfaM2).toBeLessThanOrEqual(2000000 + 1e-6);
+    for (const d of designs) expect(d.check.summary.gfaM2).toBeLessThanOrEqual(30000 + 1e-6);
   });
 
   it('a road on every edge: no side rules apply, and B49 closes in from all four sides', () => {
@@ -428,5 +431,172 @@ describe('B49 measures to the road edge, never to the line through it (ruling)',
     const top = r.slabs[r.slabs.length - 1]!;
     const raised = check({ ...L, volumes: [...slabVolumes(r.slabs), ...slabVolumes([{ ...top, baseZ: top.topZ, topZ: top.topZ + 3.2 }])] });
     expect(raised.status === 'checked' && raised.lines.find((l) => l.ruleId === 'B49')!.result).toBe('FAIL');
+  });
+});
+
+describe('access caps the class of building (ruling): M33-2 failing means low-rise only', () => {
+  const QA = { zone: 'ย.10', buildingType: 'condo' } as const;
+  const rect = (w: number, d: number) => ring(rectangle(0, 0, w, d));
+  const okOf = (r: ReturnType<typeof analyze>) => {
+    if (r.status !== 'ok') throw new Error(r.status);
+    return r;
+  };
+  const cases: Record<string, EngineInput> = {
+    '26 × 80 m, 6 m road': { ...QA, plot: rect(26, 80), roads: [{ edgeIndex: 0, rowWidthM: 6 }] },
+    '20 × 30 m, 8 m road': { ...QA, plot: rect(20, 30), roads: [{ edgeIndex: 0, rowWidthM: 8 }] },
+    '15 × 25 m, 5 m road': { ...QA, plot: rect(15, 25), roads: [{ edgeIndex: 0, rowWidthM: 5 }] },
+    '30 × 30 m corner, two 6 m roads': { ...QA, plot: rect(30, 30), roads: [{ edgeIndex: 0, rowWidthM: 6 }, { edgeIndex: 3, rowWidthM: 6 }] },
+    '40 × 60 m, 12 m road': { ...RECT_40x60 },
+    '40 × 60 m, 30 m road, พ.5': { ...RECT_40x60, zone: 'พ.5', roads: [{ edgeIndex: 0, rowWidthM: 30 }] },
+    '250 × 250 m, 12 m road, พ.5': { plot: rect(250, 250), roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'พ.5', buildingType: 'condo' },
+    'L, 12 m road': { ...QA, plot: ring([[0, 0], [60, 0], [60, 30], [30, 30], [30, 60], [0, 60]]), roads: [{ edgeIndex: 0, rowWidthM: 12 }] },
+    '12 × 50 m, 6 m road': { ...QA, plot: rect(12, 50), roads: [{ edgeIndex: 0, rowWidthM: 6 }] },
+    '40 × 60 m, 9 m frontage on 12 m and the rest on 8 m': { ...QA, plot: ring([[0, 0], [9, 0], [40, 0], [40, 60], [0, 60]]), roads: [{ edgeIndex: 0, rowWidthM: 12 }, { edgeIndex: 1, rowWidthM: 8 }] },
+  };
+
+  it('QA repro: 26 × 80 m on a 6 m road is 6 storeys and 20.5 m, not 47 storeys and 16,640 m²', () => {
+    const input = cases['26 × 80 m, 6 m road']!;
+    const r = okOf(analyze(input));
+    expect(r.regime).toMatchObject({ kind: 'low-rise-only', reason: 'M33-2' });
+    expect(r.regime!.note).toBe('A high-rise or extra-large building needs a plot side at least 12 m long on a road at least 10 m wide. The widest road here is 6 m, so this shows the largest building under 23 m and 10,000 m².');
+    expect(r.envelopeHeightM).toBeCloseTo(20.5, 6);
+    expect(r.slabs).toHaveLength(6);
+    expect(r.sizeRegime).toMatchObject({ extraLarge: false, highRise: false, m334BuildingWide: false });
+    // Sides and rear 3 m, road 3 m (6 m from the centre line): 20 × 74 = 1,480 m² a floor; B49 trims the top storeys.
+    expect(r.slabs[0]!.areaM2).toBeCloseTo(20 * 74, 3);
+    expect(r.budgets.achievableGfaM2).toBeGreaterThan(6839);
+    expect(r.budgets.achievableGfaM2).toBeLessThan(10000);
+    expect(r.budgets.achievableGfaM2).toBeLessThanOrEqual(r.budgets.envelopeAreaM2);
+    expect(r.appliedRules.find((a) => a.rule.id === 'M33-4')!.applies).toBe(false);
+    // With the road at 10 m the plot would hold a high-rise.
+    expect(r.regime!.highRiseIfAccess).toMatchObject({ roadWidthM: 10 });
+    expect(r.regime!.highRiseIfAccess!.achievableGfaM2!).toBeGreaterThan(r.budgets.achievableGfaM2);
+    // Every design stays inside the same limits and none fails M33-2.
+    for (const d of generateDesigns(input, r)) {
+      expect(d.check.summary.heightM, d.id).toBeLessThan(23);
+      expect(d.check.summary.gfaM2, d.id).toBeLessThan(10000);
+      expect(d.check.summary.failedRuleIds, d.id).not.toContain('M33-2');
+    }
+  });
+
+  it('every plot with no 12 m side on a 10 m road is held under 23 m and 10,000 m², with M33-4 on or off, whatever regime the user asks for', () => {
+    for (const [name, input] of Object.entries(cases)) {
+      const access = name.includes('12 m road') || name.includes('30 m road');
+      for (const off of [[], ['M33-4'], ['B49'], ['B49', 'M33-4']] as const) {
+        for (const sizeRegime of ['auto', 'extra-large', 'standard'] as const) {
+          const enabledRules = engine.RULE_IDS.filter((id) => !(off as readonly string[]).includes(id));
+          const r = analyze({ ...input, enabledRules, assumptions: { sizeRegime } });
+          if (r.status === 'invalid') throw new Error('invalid');
+          const label = `${name}, off: ${off.join(' ') || 'none'}, ${sizeRegime}`;
+          expect(r.regime?.kind === 'low-rise-only', label).toBe(!access);
+          if (access) continue;
+          expect(r.envelopeHeightM, label).toBeLessThan(23);
+          expect(r.budgets.achievableGfaM2, label).toBeLessThan(10000);
+          expect(r.budgets.maxGfaM2, label).toBeLessThanOrEqual(10000);
+          expect(r.sizeRegime, label).toMatchObject({ extraLarge: false, highRise: false });
+        }
+      }
+    }
+    // A 12 m road with only 9 m of frontage on it: the note names the frontage, and a wider road elsewhere would help.
+    const short = okOf(analyze(cases['40 × 60 m, 9 m frontage on 12 m and the rest on 8 m']!));
+    expect(short.regime!.note).toContain('The longest such side here is 9.0 m');
+    // Switching M33-2 off lifts the cap.
+    const lifted = okOf(analyze({ ...cases['26 × 80 m, 6 m road']!, enabledRules: engine.RULE_IDS.filter((id) => id !== 'M33-2') }));
+    expect(lifted.regime).toBeUndefined();
+    expect(lifted.envelopeHeightM).toBeGreaterThan(23);
+  });
+
+  it('second tier: a 12 m road caps floor area at 30,000 m²; an 18 m road does not (QA repro, 250 × 250 m, พ.5)', () => {
+    const big = (rowWidthM: number): EngineInput => ({ plot: rect(250, 250), roads: [{ edgeIndex: 0, rowWidthM }], zone: 'พ.5', buildingType: 'condo' });
+    const r12 = okOf(analyze(big(12)));
+    expect(r12.regime).toMatchObject({ kind: 'gfa-capped', reason: 'M33-2', highRiseIfAccess: { roadWidthM: 18 } });
+    expect(r12.regime!.note).toBe('A building over 30,000 m² needs a plot side at least 12 m long on a road at least 18 m wide. The widest road here is 12 m, so floor area is capped at 30,000 m².');
+    expect(r12.budgets).toMatchObject({ maxGfaM2: 30000, gfaBindingRuleIds: ['M33-2'] });
+    expect(r12.budgets.farCapM2).toBeCloseTo(625000, 2);
+    expect(r12.budgets.achievableGfaM2).toBeCloseTo(30000, 6);
+    expect(r12.sizeRegime.extraLarge).toBe(true);
+    expect(r12.eligibility.find((l) => l.ruleId === 'M33-2')).toMatchObject({ result: 'PASS' });
+    expect(r12.regime!.highRiseIfAccess!.achievableGfaM2!).toBeGreaterThan(30000);
+    // FAR 10 × 62,500 m² = 625,000 m², and nothing holds it back on a 30 m road.
+    const r30 = okOf(analyze(big(30)));
+    expect(r30.regime).toBeUndefined();
+    expect(r30.budgets.maxGfaM2).toBeCloseTo(625000, 3);
+    expect(okOf(analyze(big(18))).regime).toBeUndefined();
+    expect(okOf(analyze(big(17.9))).regime?.kind).toBe('gfa-capped');
+    // A plot whose own cap is under 30,000 m² is not told about a limit that takes nothing away.
+    expect(okOf(analyze({ ...RECT_40x60, zone: 'พ.5' })).regime).toBeUndefined();
+    // Designs stay within the tier, and the checker fails one that does not.
+    for (const d of generateDesigns(big(12), r12)) {
+      expect(d.check.summary.gfaM2, d.id).toBeLessThanOrEqual(30000 + 1e-6);
+      expect(d.check.summary.failedRuleIds, d.id).not.toContain('M33-2');
+    }
+    const over = check({ ...big(12), volumes: [{ ...box(20, 30, 230, 230, 0, 14.1), floors: 4 }] });
+    if (over.status !== 'checked') throw new Error('invalid');
+    // 210 × 200 × 4 = 168,000 m² on a 12 m road.
+    expect(over.summary.failedRuleIds).toContain('M33-2');
+  });
+
+  it('the thin-plot warning reads the narrowest width, not area over perimeter', () => {
+    const warns = (plot: EngineInput['plot']) => {
+      const r = analyze({ ...RECT_40x60, plot });
+      if (r.status === 'invalid') throw new Error('invalid');
+      return r.warnings.filter((w) => w.code === 'sliver-plot').map((w) => w.message);
+    };
+    // A 6 × 6 m square is small, not thin. Area ÷ half the perimeter gave 3.0 m.
+    expect(warns(rect(6, 6))).toEqual([]);
+    expect(warns(rect(5, 80))).toEqual(['The plot is very thin: about 5.0 m across at its narrowest.']);
+    expect(warns(rect(40, 60))).toEqual([]);
+    // A 4 m strip lying at 45°.
+    expect(warns(ring([[0, 0], [50, 50], [50 - 4 * Math.SQRT1_2, 50 + 4 * Math.SQRT1_2], [-4 * Math.SQRT1_2, 4 * Math.SQRT1_2]]))).toEqual(['The plot is very thin: about 4.0 m across at its narrowest.']);
+  });
+
+  it('the checker fails a design of 23 m or more, or 10,000 m² or more, on such a plot', () => {
+    const input = cases['26 × 80 m, 6 m road']!;
+    const m332 = (volumes: Parameters<typeof check>[0]['volumes']) => {
+      const c = check({ ...input, volumes });
+      if (c.status !== 'checked') throw new Error('invalid');
+      return c.summary.failedRuleIds.includes('M33-2');
+    };
+    expect(m332([{ ...box(3, 3, 23, 77, 0, 20.5), floors: 6 }])).toBe(false);
+    expect(m332([{ ...box(6, 6, 20, 74, 0, 23.7), floors: 7 }])).toBe(true);
+    // 20 × 74 × 7 floors = 10,360 m² under 23 m.
+    expect(m332([{ ...box(3, 3, 23, 77, 0, 22.9), floors: 7 }])).toBe(true);
+  });
+
+  it('a rule cost is the full analysis with the rule off minus the analysis as it is (ruling)', () => {
+    let worstMs = 0;
+    for (const [name, input] of Object.entries(cases)) {
+      const base = analyze(input);
+      if (base.status === 'invalid') throw new Error('invalid');
+      const t0 = performance.now();
+      const costs = ruleCosts(input);
+      worstMs = Math.max(worstMs, performance.now() - t0);
+      expect(costs.map((c) => c.ruleId), name).toEqual(engine.GEOMETRIC_RULE_IDS);
+      for (const cost of costs) {
+        const off = analyze({ ...input, enabledRules: engine.RULE_IDS.filter((id) => id !== cost.ruleId) });
+        if (off.status === 'invalid') throw new Error('invalid');
+        const label = `${name}, ${cost.ruleId} off`;
+        expect(Math.abs(off.budgets.envelopeAreaM2 - base.budgets.envelopeAreaM2 - cost.floorAreaDeltaM2), label).toBeLessThan(1);
+        expect(Math.abs(off.budgets.achievableGfaM2 - base.budgets.achievableGfaM2 - cost.buildableDeltaM2), label).toBeLessThan(1);
+        expect(Math.abs(off.envelopeHeightM - base.envelopeHeightM - cost.heightDeltaM), label).toBeLessThan(1e-6);
+        expect(Math.abs((off.slabs[0]?.areaM2 ?? 0) - (base.slabs[0]?.areaM2 ?? 0) - cost.footprintDeltaM2), label).toBeLessThan(1);
+      }
+    }
+    console.log(`ruleCosts, worst of ${Object.keys(cases).length} plots: ${worstMs.toFixed(0)} ms`);
+  });
+
+  it('QA repros: with B49 off the plot stays low-rise only, so B49 costs what it says', () => {
+    // Before: "B49 costs 4 m²", and switching it off gave 100 storeys and 14,400 m².
+    for (const name of ['20 × 30 m, 8 m road', '15 × 25 m, 5 m road', '30 × 30 m corner, two 6 m roads']) {
+      const input = cases[name]!;
+      const base = okOf(analyze(input));
+      const off = okOf(analyze({ ...input, enabledRules: engine.RULE_IDS.filter((id) => id !== 'B49') }));
+      const stated = ruleCosts(input).find((c) => c.ruleId === 'B49')!;
+      expect(off.regime?.kind, name).toBe('low-rise-only');
+      expect(off.slabs, name).toHaveLength(6);
+      expect(off.budgets.achievableGfaM2 - base.budgets.achievableGfaM2, name).toBeCloseTo(stated.buildableDeltaM2, 3);
+      expect(stated.buildableDeltaM2, name).toBeLessThan(100);
+      expect(stated.unbounded, name).toBe(false);
+    }
   });
 });

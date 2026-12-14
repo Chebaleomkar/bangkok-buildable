@@ -32,3 +32,8 @@
 
 ## Report
 `reports/15-client-text.md`: the before and after strings for each item, test counts, SHA.
+
+## Added from QA P2 batch 1
+- Engine notes and check lines must name edges by LETTER (A, B, … as the app shows, index 0 → A) and volumes by name ("tower", "podium", "slab 1"), never "edge 10" or "volume 0". Add this to the client-string test.
+- Unmodelled zone: when the plot's zone has no rows in rules.json (e.g. ส), analyze() returns a refusal {kind:'zone-not-modelled', zone, note}. No FAR, no envelope, no designs. The app shows the note.
+- **With both FAR rules switched off, areaStatement.farAllowed is null (shown as 'No cap'), never the zone value** — consistency with maxGfaM2 = Infinity — n/a.
