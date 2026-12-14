@@ -1,0 +1,873 @@
+{
+ "site": {
+  "plot": [
+   [
+    100.5603,
+    13.736999999999998
+   ],
+   [
+    100.56066984706955,
+    13.736997661063764
+   ],
+   [
+    100.56067343646268,
+    13.737539990061688
+   ],
+   [
+    100.56030358854335,
+    13.737542329093769
+   ]
+  ],
+  "roads": [
+   {
+    "edgeIndex": 0,
+    "rowWidthM": 12
+   }
+  ],
+  "zoneLabel": "พ.5 (2013 plan)"
+ },
+ "designs": [
+  {
+   "id": "tower-podium",
+   "name": "Tower on podium",
+   "typology": "tower-podium",
+   "volumes": [
+    {
+     "polygon": [
+      [
+       100.56035583592492,
+       13.737053882103924
+      ],
+      [
+       100.56061472893309,
+       13.737052244841848
+      ],
+      [
+       100.56061580570112,
+       13.737214943547391
+      ],
+      [
+       100.56035691251451,
+       13.737216580829593
+      ]
+     ],
+     "baseZ": 0,
+     "topZ": 10.9,
+     "floors": 3
+    },
+    {
+     "polygon": [
+      [
+       100.56037540488612,
+       13.737216463889862
+      ],
+      [
+       100.56059731333177,
+       13.73721506050512
+      ],
+      [
+       100.56059910795501,
+       13.737486225011816
+      ],
+      [
+       100.5603771992544,
+       13.737487628425312
+      ]
+     ],
+     "baseZ": 0,
+     "topZ": 65.30000000000001,
+     "floors": 20
+    }
+   ],
+   "check": {
+    "status": "checked",
+    "lines": [
+     {
+      "ruleId": "PLOT",
+      "label": "Every volume lies inside the plot",
+      "required": 0,
+      "measured": 0,
+      "unit": "m",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "ENGINE",
+      "sourceUrl": null,
+      "note": ""
+     },
+     {
+      "ruleId": "M33-1",
+      "label": "High-rise threshold: high-rise",
+      "required": 23,
+      "measured": 65.30000000000001,
+      "unit": "m",
+      "comparison": "none",
+      "result": "INFO",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "High-rise from 23 m. Height is taken to the top of the highest volume."
+     },
+     {
+      "ruleId": "M33-1",
+      "label": "Extra-large threshold: extra-large",
+      "required": 10000,
+      "measured": 15911.99999923131,
+      "unit": "m²",
+      "comparison": "none",
+      "result": "INFO",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "Extra-large from 10000 m² in total or on any one floor."
+     },
+     {
+      "ruleId": "B50",
+      "label": "Setback from the road, by road width",
+      "required": 1.2000000000000002,
+      "measured": 5.999999999965075,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 0 (top 10.9 m) to edge 0, road 12 m wide."
+     },
+     {
+      "ruleId": "M55-50",
+      "label": "Distance from the plot boundary for walls with openings",
+      "required": 3,
+      "measured": 5.9999999998603,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+      "note": "Tightest case: volume 1 (top 65.3 m) to edge 2."
+     },
+     {
+      "ruleId": "B54",
+      "label": "Openings facing a private boundary",
+      "required": 3,
+      "measured": 5.9999999998603,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1 (top 65.3 m) to edge 2."
+     },
+     {
+      "ruleId": "B55",
+      "label": "Clear space round the building",
+      "required": 2,
+      "measured": 5.9999999998603,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1 (top 65.3 m) to edge 2."
+     },
+     {
+      "ruleId": "M33-4",
+      "label": "Every part of the building 6 m from other land and from the public road",
+      "required": 6,
+      "measured": 5.9999999998603,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "Tightest case: volume 1 (top 65.3 m) to edge 2."
+     },
+     {
+      "ruleId": "B49",
+      "label": "Height at any point ≤ 2 × distance to the far side of the road",
+      "required": 72.00000000009314,
+      "measured": 65.30000000000001,
+      "unit": "m",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1 against the road on edge 0 (12 m wide)."
+     },
+     {
+      "ruleId": "B51",
+      "label": "Corner cut-off where two roads 3–8 m wide meet",
+      "required": 0,
+      "measured": 0,
+      "unit": "m",
+      "comparison": "<=",
+      "result": "N/A",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "No corner between two roads 3 to 8 m wide."
+     },
+     {
+      "ruleId": "M33-3",
+      "label": "Uncovered fire road 6 m wide all round the building (gap between buildings)",
+      "required": null,
+      "measured": null,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "N/A",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "No pair of separate buildings with a high-rise or extra-large one."
+     },
+     {
+      "ruleId": "M55-48",
+      "label": "Spacing between buildings under 23 m on one plot",
+      "required": null,
+      "measured": null,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "N/A",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+      "note": "No pair of separate buildings under 23 m."
+     },
+     {
+      "ruleId": "P1",
+      "label": "Floor area ratio (FAR) by zone: พ.5 (2013 plan)",
+      "required": 10,
+      "measured": 6.629999999666849,
+      "unit": "ratio",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+      "note": "15912.0 m² of floor area on 2400.0 m² of land. Every floor counts, parking included (P3b UNVERIFIED)."
+     },
+     {
+      "ruleId": "M33-5",
+      "label": "Floor area ratio of the whole plot ≤ 10 : 1",
+      "required": 10,
+      "measured": 6.629999999666849,
+      "unit": "ratio",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": ""
+     },
+     {
+      "ruleId": "P2",
+      "label": "Open space ratio (OSR), percent of total floor area",
+      "required": 477.35999997693926,
+      "measured": 1176.0000000740401,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+      "note": "3% of total floor area, พ.5 (2013 plan)."
+     },
+     {
+      "ruleId": "B52(1)/(2)",
+      "label": "Open space as a share of the land area",
+      "required": 720.000000001397,
+      "measured": 1176.0000000740401,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "30% of the land area. This is the largest of the open-space requirements."
+     },
+     {
+      "ruleId": "M33-6",
+      "label": "Vacant land as a share of the plot area",
+      "required": 720.000000001397,
+      "measured": 1176.0000000740401,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "30% of the plot area. This is the largest of the open-space requirements."
+     },
+     {
+      "ruleId": "M55-33",
+      "label": "Open space as a share of the largest single floor",
+      "required": 367.19999997918495,
+      "measured": 1176.0000000740401,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+      "note": "30% of the largest floor, 1224.0 m²."
+     },
+     {
+      "ruleId": "M33-2",
+      "label": "Access road width (up to 30000 m²)",
+      "required": 10,
+      "measured": 12,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": ""
+     },
+     {
+      "ruleId": "M33-2",
+      "label": "Plot frontage on a road ≥ 10 m wide",
+      "required": 12,
+      "measured": 40.00000000023283,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": ""
+     },
+     {
+      "ruleId": "B52(6) + B53",
+      "label": "Front open space and frontage as a share of the building perimeter",
+      "required": 17.999999999611948,
+      "measured": 24.00000000046566,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1, 24.0 m from the road on edge 0, perimeter 108.0 m, tested on B52(6) (1/6 of perimeter). Frontage is the width of the ground footprint along the road. The 6 m internal road of B52(6) is not modelled."
+     },
+     {
+      "ruleId": "P4",
+      "label": "Permitted use, with road-width or station condition",
+      "required": null,
+      "measured": null,
+      "unit": "",
+      "comparison": "none",
+      "result": "INFO",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+      "note": "UNVERIFIED: no sourced use-table row for condo of this size in พ.5 (2013 plan) yet. Treated as allowed."
+     }
+    ],
+    "summary": {
+     "pass": true,
+     "failedRuleIds": [],
+     "heightM": 65.30000000000001,
+     "floors": 20,
+     "gfaM2": 15911.99999923131,
+     "far": 6.629999999666849,
+     "highRise": true,
+     "extraLarge": true,
+     "buildingCount": 1,
+     "groundCoverageM2": 1223.9999999306165,
+     "openSpaceM2": 1176.0000000740401,
+     "requiredOpenSpaceM2": 720.000000001397,
+     "openSpaceBindingRuleIds": [
+      "B52(1)/(2)",
+      "M33-6"
+     ]
+    }
+   },
+   "bindingRuleIds": [],
+   "area": {
+    "plotAreaM2": 2400.0000000046566,
+    "farAllowed": 10,
+    "farUsed": 6.629999999666849,
+    "maxGfaM2": 24000.000000046566,
+    "footprintM2": 1223.9999999306165,
+    "coverage": 0.5099999999701007,
+    "builtUpM2": 15911.99999923131,
+    "gfaM2": 15911.99999923131,
+    "saleableM2": 11933.999999423482,
+    "unitYield": {
+     "count": 340,
+     "label": "units"
+    },
+    "parkingSpaces": 133,
+    "basementParking": false,
+    "costLowThb": 509183999.9754019,
+    "costHighThb": 668303999.967715,
+    "assumptions": [
+     {
+      "key": "efficiency",
+      "label": "Saleable efficiency",
+      "value": 0.75,
+      "unit": "of GFA",
+      "source": "PENDING research"
+     },
+     {
+      "key": "unitSize",
+      "label": "Average unit size",
+      "value": 35,
+      "unit": "m²",
+      "source": "PENDING research"
+     },
+     {
+      "key": "parkingRatio",
+      "label": "Floor area per parking space",
+      "value": 120,
+      "unit": "m²",
+      "source": "PENDING research"
+     },
+     {
+      "key": "costLow",
+      "label": "Construction cost, low",
+      "value": 32000,
+      "unit": "THB/m²",
+      "source": "PENDING research"
+     },
+     {
+      "key": "costHigh",
+      "label": "Construction cost, high",
+      "value": 42000,
+      "unit": "THB/m²",
+      "source": "PENDING research"
+     }
+    ]
+   }
+  },
+  {
+   "id": "twin-slabs",
+   "name": "Twin slabs",
+   "typology": "twin-slabs",
+   "volumes": [
+    {
+     "polygon": [
+      [
+       100.56033734356589,
+       13.737053999040832
+      ],
+      [
+       100.56063322128952,
+       13.737052127884173
+      ],
+      [
+       100.56063405878447,
+       13.737178671320892
+      ],
+      [
+       100.56033818090224,
+       13.737180542495441
+      ]
+     ],
+     "baseZ": 0,
+     "topZ": 52.5,
+     "floors": 16
+    },
+    {
+     "polygon": [
+      [
+       100.56033842014274,
+       13.73721669776794
+      ],
+      [
+       100.56063429807031,
+       13.737214826588277
+      ],
+      [
+       100.56063513557613,
+       13.737341370023268
+      ],
+      [
+       100.56033925748996,
+       13.737343241220819
+      ]
+     ],
+     "baseZ": 0,
+     "topZ": 78.10000000000001,
+     "floors": 24
+    }
+   ],
+   "check": {
+    "status": "checked",
+    "lines": [
+     {
+      "ruleId": "PLOT",
+      "label": "Every volume lies inside the plot",
+      "required": 0,
+      "measured": 0,
+      "unit": "m",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "ENGINE",
+      "sourceUrl": null,
+      "note": ""
+     },
+     {
+      "ruleId": "M33-1",
+      "label": "High-rise threshold: high-rise",
+      "required": 23,
+      "measured": 78.10000000000001,
+      "unit": "m",
+      "comparison": "none",
+      "result": "INFO",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "High-rise from 23 m. Height is taken to the top of the highest volume."
+     },
+     {
+      "ruleId": "M33-1",
+      "label": "Extra-large threshold: extra-large",
+      "required": 10000,
+      "measured": 17919.999999842606,
+      "unit": "m²",
+      "comparison": "none",
+      "result": "INFO",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "Extra-large from 10000 m² in total or on any one floor."
+     },
+     {
+      "ruleId": "B50",
+      "label": "Setback from the road, by road width",
+      "required": 1.2000000000000002,
+      "measured": 6.000000000209548,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 0 (top 52.5 m) to edge 0, road 12 m wide."
+     },
+     {
+      "ruleId": "M55-50",
+      "label": "Distance from the plot boundary for walls with openings",
+      "required": 3,
+      "measured": 3.9999999987660004,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+      "note": "Tightest case: volume 1 (top 78.1 m) to edge 1."
+     },
+     {
+      "ruleId": "B54",
+      "label": "Openings facing a private boundary",
+      "required": 3,
+      "measured": 3.9999999987660004,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1 (top 78.1 m) to edge 1."
+     },
+     {
+      "ruleId": "B55",
+      "label": "Clear space round the building",
+      "required": 2,
+      "measured": 3.9999999987660004,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1 (top 78.1 m) to edge 1."
+     },
+     {
+      "ruleId": "M33-4",
+      "label": "Every part of the building 6 m from other land and from the public road",
+      "required": 6,
+      "measured": 3.9999999987660004,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "FAIL",
+      "pass": false,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "Tightest case: volume 1 (top 78.1 m) to edge 1."
+     },
+     {
+      "ruleId": "B49",
+      "label": "Height at any point ≤ 2 × distance to the far side of the road",
+      "required": 36.00000000041909,
+      "measured": 52.5,
+      "unit": "m",
+      "comparison": "<=",
+      "result": "FAIL",
+      "pass": false,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 0 against the road on edge 0 (12 m wide)."
+     },
+     {
+      "ruleId": "B51",
+      "label": "Corner cut-off where two roads 3–8 m wide meet",
+      "required": 0,
+      "measured": 0,
+      "unit": "m",
+      "comparison": "<=",
+      "result": "N/A",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "No corner between two roads 3 to 8 m wide."
+     },
+     {
+      "ruleId": "M33-3",
+      "label": "Uncovered fire road 6 m wide all round the building (gap between buildings)",
+      "required": 6,
+      "measured": 4.000000000232831,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "FAIL",
+      "pass": false,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "Tightest case: buildings holding volumes 0 and 1."
+     },
+     {
+      "ruleId": "M55-48",
+      "label": "Spacing between buildings under 23 m on one plot",
+      "required": null,
+      "measured": null,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "N/A",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+      "note": "No pair of separate buildings under 23 m."
+     },
+     {
+      "ruleId": "P1",
+      "label": "Floor area ratio (FAR) by zone: พ.5 (2013 plan)",
+      "required": 10,
+      "measured": 7.466666666586598,
+      "unit": "ratio",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+      "note": "17920.0 m² of floor area on 2400.0 m² of land. Every floor counts, parking included (P3b UNVERIFIED)."
+     },
+     {
+      "ruleId": "M33-5",
+      "label": "Floor area ratio of the whole plot ≤ 10 : 1",
+      "required": 10,
+      "measured": 7.466666666586598,
+      "unit": "ratio",
+      "comparison": "<=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": ""
+     },
+     {
+      "ruleId": "P2",
+      "label": "Open space ratio (OSR), percent of total floor area",
+      "required": 537.5999999952782,
+      "measured": 1504.000000037282,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+      "note": "3% of total floor area, พ.5 (2013 plan)."
+     },
+     {
+      "ruleId": "B52(1)/(2)",
+      "label": "Open space as a share of the land area",
+      "required": 720.000000001397,
+      "measured": 1504.000000037282,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "30% of the land area. This is the largest of the open-space requirements."
+     },
+     {
+      "ruleId": "M33-6",
+      "label": "Vacant land as a share of the plot area",
+      "required": 720.000000001397,
+      "measured": 1504.000000037282,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": "30% of the plot area. This is the largest of the open-space requirements."
+     },
+     {
+      "ruleId": "M55-33",
+      "label": "Open space as a share of the largest single floor",
+      "required": 268.79999999021237,
+      "measured": 1504.000000037282,
+      "unit": "m²",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf",
+      "note": "30% of the largest floor, 896.0 m²."
+     },
+     {
+      "ruleId": "M33-2",
+      "label": "Access road width (up to 30000 m²)",
+      "required": 10,
+      "measured": 12,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": ""
+     },
+     {
+      "ruleId": "M33-2",
+      "label": "Plot frontage on a road ≥ 10 m wide",
+      "required": 12,
+      "measured": 40.00000000023283,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf",
+      "note": ""
+     },
+     {
+      "ruleId": "B52(6) + B53",
+      "label": "Front open space and frontage as a share of the building perimeter",
+      "required": 15.333333333352735,
+      "measured": 32.00000000108266,
+      "unit": "m",
+      "comparison": ">=",
+      "result": "PASS",
+      "pass": true,
+      "status": "CONFIRMED",
+      "sourceUrl": "https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf",
+      "note": "Tightest case: volume 1, 24.0 m from the road on edge 0, perimeter 92.0 m, tested on B52(6) (1/6 of perimeter). Frontage is the width of the ground footprint along the road. The 6 m internal road of B52(6) is not modelled."
+     },
+     {
+      "ruleId": "P4",
+      "label": "Permitted use, with road-width or station condition",
+      "required": null,
+      "measured": null,
+      "unit": "",
+      "comparison": "none",
+      "result": "INFO",
+      "pass": true,
+      "status": "UNVERIFIED",
+      "sourceUrl": "https://www.feasyonline.com/assets/documents/landuse/1001.pdf",
+      "note": "UNVERIFIED: no sourced use-table row for condo of this size in พ.5 (2013 plan) yet. Treated as allowed."
+     }
+    ],
+    "summary": {
+     "pass": false,
+     "failedRuleIds": [
+      "M33-4",
+      "B49",
+      "M33-3"
+     ],
+     "heightM": 78.10000000000001,
+     "floors": 24,
+     "gfaM2": 17919.999999842606,
+     "far": 7.466666666586598,
+     "highRise": true,
+     "extraLarge": true,
+     "buildingCount": 2,
+     "groundCoverageM2": 895.9999999673746,
+     "openSpaceM2": 1504.000000037282,
+     "requiredOpenSpaceM2": 720.000000001397,
+     "openSpaceBindingRuleIds": [
+      "B52(1)/(2)",
+      "M33-6"
+     ]
+    }
+   },
+   "bindingRuleIds": [],
+   "area": {
+    "plotAreaM2": 2400.0000000046566,
+    "farAllowed": 10,
+    "farUsed": 7.466666666586598,
+    "maxGfaM2": 24000.000000046566,
+    "footprintM2": 895.9999999673746,
+    "coverage": 0.3733333333190151,
+    "builtUpM2": 17919.999999842606,
+    "gfaM2": 17919.999999842606,
+    "saleableM2": 13439.999999881955,
+    "unitYield": {
+     "count": 383,
+     "label": "units"
+    },
+    "parkingSpaces": 150,
+    "basementParking": false,
+    "costLowThb": 573439999.9949634,
+    "costHighThb": 752639999.9933895,
+    "assumptions": [
+     {
+      "key": "efficiency",
+      "label": "Saleable efficiency",
+      "value": 0.75,
+      "unit": "of GFA",
+      "source": "PENDING research"
+     },
+     {
+      "key": "unitSize",
+      "label": "Average unit size",
+      "value": 35,
+      "unit": "m²",
+      "source": "PENDING research"
+     },
+     {
+      "key": "parkingRatio",
+      "label": "Floor area per parking space",
+      "value": 120,
+      "unit": "m²",
+      "source": "PENDING research"
+     },
+     {
+      "key": "costLow",
+      "label": "Construction cost, low",
+      "value": 32000,
+      "unit": "THB/m²",
+      "source": "PENDING research"
+     },
+     {
+      "key": "costHigh",
+      "label": "Construction cost, high",
+      "value": 42000,
+      "unit": "THB/m²",
+      "source": "PENDING research"
+     }
+    ]
+   }
+  }
+ ]
+}
