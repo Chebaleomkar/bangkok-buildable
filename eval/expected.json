@@ -1,0 +1,763 @@
+[
+  {
+    "id": 1,
+    "title": "Rect 40x60, road 12 m on the 40 m edge, พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "plot area",
+        "kind": "number",
+        "expected": 2400,
+        "tol": 0.5,
+        "why": "40 x 60"
+      },
+      {
+        "name": "status",
+        "kind": "category",
+        "expected": "ok",
+        "why": "valid rectangle with a road"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 24000,
+        "tol": 0.5,
+        "why": "P1 10 x 2400 = 24,000; M33-5 10 x 2400 = 24,000"
+      },
+      {
+        "name": "FAR cap (P1)",
+        "kind": "number",
+        "expected": 24000,
+        "tol": 0.5,
+        "why": "P1 พ.5 FAR 10"
+      },
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1344,
+        "tol": 0.5,
+        "why": "M33-4 6 m all edges (XL): 28 x 48 = 1,344"
+      },
+      {
+        "name": "storey 20 footprint",
+        "kind": "number",
+        "expected": 933.8,
+        "tol": 0.5,
+        "why": "B49 y >= z/2 - 12, z20 = 65.3: 28 x (54 - 20.65)"
+      },
+      {
+        "name": "storey 38 footprint",
+        "kind": "number",
+        "expected": 127.4,
+        "tol": 0.5,
+        "why": "z38 = 122.9: 28 x 4.55"
+      },
+      {
+        "name": "B49 first cutting storey",
+        "kind": "number",
+        "expected": 11,
+        "tol": 0,
+        "why": "z/2 - 12 > 6 -> z > 36 -> k = 11 (z 36.5)"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 122.9,
+        "tol": 0.05,
+        "why": "depth 66 - z/2 >= 3 -> z <= 126 -> k = 38, z = 122.9"
+      },
+      {
+        "name": "storey count",
+        "kind": "number",
+        "expected": 38,
+        "tol": 0,
+        "why": "38 storeys"
+      },
+      {
+        "name": "envelope floor area (sum of slabs)",
+        "kind": "number",
+        "expected": 33941.6,
+        "tol": 0.5,
+        "why": "10 x 1344 + sum k=11..38 of 28 x (66 - z_k/2)"
+      },
+      {
+        "name": "achievable GFA",
+        "kind": "number",
+        "expected": 24000,
+        "tol": 0.5,
+        "why": "min(envelope, 24,000)"
+      },
+      {
+        "name": "storey reaching cap",
+        "kind": "number",
+        "expected": 20,
+        "tol": 0,
+        "why": "running sum of slabs >= 24,000"
+      },
+      {
+        "name": "open space P2",
+        "kind": "number",
+        "expected": 720,
+        "tol": 0.5,
+        "why": "P2 3 % x 24,000 GFA"
+      },
+      {
+        "name": "open space B52(1)/(2)",
+        "kind": "number",
+        "expected": 720,
+        "tol": 0.5,
+        "why": "B52(1) 30 % x 2,400 land"
+      },
+      {
+        "name": "open space M55-33",
+        "kind": "number",
+        "expected": 403.2,
+        "tol": 0.5,
+        "why": "M55-33 30 % x largest floor 1,344"
+      },
+      {
+        "name": "required open space",
+        "kind": "number",
+        "expected": 720,
+        "tol": 0.5,
+        "why": "C1 max(720, 720, 403.2); P2 and B52 tie"
+      },
+      {
+        "name": "max ground coverage",
+        "kind": "number",
+        "expected": 1680,
+        "tol": 0.5,
+        "why": "2,400 - 720"
+      },
+      {
+        "name": "road edge demand, storey 1",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0.05,
+        "why": "C3: max(B50 1.2, M33-4 6) = 6"
+      },
+      {
+        "name": "extra-large regime",
+        "kind": "category",
+        "expected": true,
+        "why": "pinned; 24,000 >= 10,000 (M33-1)"
+      }
+    ]
+  },
+  {
+    "id": "1b",
+    "title": "Case 1 with M33-4 switched off: B50 on the road edge",
+    "checks": [
+      {
+        "name": "road edge demand, storey 1",
+        "kind": "number",
+        "expected": 1.2,
+        "tol": 0.05,
+        "why": "B50 road 10-20 m: 12 / 10 = 1.2 m from the road boundary"
+      },
+      {
+        "name": "road edge demand names B50",
+        "kind": "category",
+        "expected": "yes",
+        "why": "B50 sets it"
+      }
+    ]
+  },
+  {
+    "id": "1c",
+    "title": "Case 1 with sizeRegime auto",
+    "checks": [
+      {
+        "name": "auto resolves to extra-large",
+        "kind": "category",
+        "expected": true,
+        "why": "a max-floor-area project is 24,000 m2 >= 10,000 (M33-1)"
+      },
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1344,
+        "tol": 0.5,
+        "why": "same as case 1"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "title": "Rect 40x60, road 30 m, พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1344,
+        "tol": 0.5,
+        "why": "M33-4 6 m still governs the road side (B50 2 m < 6)"
+      },
+      {
+        "name": "B49 first cutting storey",
+        "kind": "number",
+        "expected": 23,
+        "tol": 0,
+        "why": "z/2 - 30 > 6 -> z > 72 -> k = 23 (z 74.9)"
+      },
+      {
+        "name": "storey 30 footprint",
+        "kind": "number",
+        "expected": 989.8,
+        "tol": 0.5,
+        "why": "z30 = 97.3: 28 x (54 - (z/2 - 30))"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 161.3,
+        "tol": 0.05,
+        "why": "84 - z/2 >= 3 -> z <= 162 -> k = 50, z = 161.3"
+      },
+      {
+        "name": "envelope floor area (sum of slabs)",
+        "kind": "number",
+        "expected": 49128.8,
+        "tol": 0.5,
+        "why": "22 x 1344 + sum k=23..50 of 28 x (84 - z_k/2)"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 24000,
+        "tol": 0.5,
+        "why": "P1 unchanged by road width"
+      },
+      {
+        "name": "storey reaching cap",
+        "kind": "number",
+        "expected": 18,
+        "tol": 0,
+        "why": "1344 k >= 24,000 -> k = 18"
+      },
+      {
+        "name": "road edge demand, storey 1",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0.05,
+        "why": "C3 6 m"
+      }
+    ]
+  },
+  {
+    "id": "2b",
+    "title": "Case 2 with M33-4 switched off: B50 band > 20 m",
+    "checks": [
+      {
+        "name": "road edge demand, storey 1",
+        "kind": "number",
+        "expected": 2,
+        "tol": 0.05,
+        "why": "B50 road > 20 m: 2 m from the road boundary"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "title": "Rect 40x60, road 12 m, ย.10 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 19200,
+        "tol": 0.5,
+        "why": "P1 ย.10 FAR 8 x 2,400; M33-5 24,000 is looser (C4)"
+      },
+      {
+        "name": "GFA binding rule is P1 only",
+        "kind": "category",
+        "expected": "P1",
+        "why": "19,200 < 24,000"
+      },
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1344,
+        "tol": 0.5,
+        "why": "geometry identical to case 1"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 122.9,
+        "tol": 0.05,
+        "why": "same as case 1"
+      },
+      {
+        "name": "storey reaching cap",
+        "kind": "number",
+        "expected": 15,
+        "tol": 0,
+        "why": "running sum >= 19,200"
+      },
+      {
+        "name": "open space P2",
+        "kind": "number",
+        "expected": 768,
+        "tol": 0.5,
+        "why": "P2 4 % x 19,200"
+      },
+      {
+        "name": "required open space",
+        "kind": "number",
+        "expected": 768,
+        "tol": 0.5,
+        "why": "C1 max(768, 720, 403.2)"
+      },
+      {
+        "name": "open space binding",
+        "kind": "category",
+        "expected": "P2",
+        "why": "P2 alone, 768 > 720"
+      },
+      {
+        "name": "max ground coverage",
+        "kind": "number",
+        "expected": 1632,
+        "tol": 0.5,
+        "why": "2,400 - 768"
+      },
+      {
+        "name": "P4 condo",
+        "kind": "category",
+        "expected": "pass",
+        "why": "P4 ย.10 condo: allowed, no condition"
+      }
+    ]
+  },
+  {
+    "id": "3b",
+    "title": "ย.10 (2013 plan), road 12 m, commercial (GFA > 10,000)",
+    "checks": [
+      {
+        "name": "P4 commercial > 10,000 m2",
+        "kind": "category",
+        "expected": "fail",
+        "why": "P4 ย.10 commercial > 10,000 needs cond. 2: ROW >= 16 m or station; road is 12 m"
+      }
+    ]
+  },
+  {
+    "id": "3c",
+    "title": "ย.10 (2013 plan), road 12 m, hotel 100 rooms",
+    "checks": [
+      {
+        "name": "P4 hotel > 80 rooms",
+        "kind": "category",
+        "expected": "pass",
+        "why": "P4 ย.10 hotel > 80 rooms: cond. 1, ROW >= 12 m met"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "title": "Corner 40x60, roads 12 m (edge 0) and 24 m (edge 3), พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1344,
+        "tol": 0.5,
+        "why": "M33-4 6 m all edges: 1,344"
+      },
+      {
+        "name": "B49 first cutting storey",
+        "kind": "number",
+        "expected": 11,
+        "tol": 0,
+        "why": "narrow road cuts first: z > 36 -> k = 11"
+      },
+      {
+        "name": "storey 15 footprint",
+        "kind": "number",
+        "expected": 1157.8,
+        "tol": 0.5,
+        "why": "z15 = 49.3: only the 12 m road cuts; 28 x (66 - z/2)"
+      },
+      {
+        "name": "storey 25 footprint",
+        "kind": "number",
+        "expected": 439.8225,
+        "tol": 0.5,
+        "why": "z25 = 81.3: both planes cut; (58 - z/2) x (66 - z/2)"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 106.9,
+        "tol": 0.05,
+        "why": "width 58 - z/2 >= 3 -> z <= 110 -> k = 33, z = 106.9 (C5 minimum over roads)"
+      },
+      {
+        "name": "envelope floor area (sum of slabs)",
+        "kind": "number",
+        "expected": 29209.3375,
+        "tol": 0.5,
+        "why": "sum over k of the two-plane rectangle"
+      },
+      {
+        "name": "road edge 3 demand, storey 1",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0.05,
+        "why": "C3 6 m (B50 24 m road: 2 m)"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "title": "L-shape 60x60 less a 30x30 notch, road 12 m on edge 0, พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "plot area",
+        "kind": "number",
+        "expected": 2700,
+        "tol": 0.5,
+        "why": "3600 - 900"
+      },
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 27000,
+        "tol": 0.5,
+        "why": "P1 10 x 2,700"
+      },
+      {
+        "name": "storey 1 footprint (reflex arc)",
+        "kind": "number",
+        "expected": 1411.7257,
+        "tol": 0.5,
+        "why": "576 - 9 pi + 432 + 432 = 1,411.73 (mitred 1,404 + 7.73 corner)"
+      },
+      {
+        "name": "storey 11 footprint",
+        "kind": "number",
+        "expected": 1399.7257,
+        "tol": 0.5,
+        "why": "B49 ym = 6.25: 1,411.73 - 48 x 0.25"
+      },
+      {
+        "name": "storey 23 footprint (B49 inside the arc band)",
+        "kind": "number",
+        "expected": 516.8085,
+        "tol": 0.5,
+        "why": "ym = 25.45: 24 h - ∫0^h sqrt(36 - t^2) dt + 432, h = 30 - ym"
+      },
+      {
+        "name": "storey 30 footprint",
+        "kind": "number",
+        "expected": 312.3,
+        "tol": 0.5,
+        "why": "ym = 36.65: left wing only, 18 x (54 - ym)"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 122.9,
+        "tol": 0.05,
+        "why": "left wing depth 54 - ym >= 3 -> k = 38, z = 122.9"
+      },
+      {
+        "name": "envelope floor area (sum of slabs)",
+        "kind": "number",
+        "expected": 30615.2835,
+        "tol": 0.5,
+        "why": "sum of lArea over 38 storeys"
+      },
+      {
+        "name": "required open space",
+        "kind": "number",
+        "expected": 810,
+        "tol": 0.5,
+        "why": "P2 3 % x 27,000 = 810 = B52 30 % x 2,700"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "title": "Narrow 12x50, road 6 m on the 12 m edge, พ.5 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "max GFA",
+        "kind": "number",
+        "expected": 6000,
+        "tol": 0.5,
+        "why": "P1 10 x 600"
+      },
+      {
+        "name": "road edge demand, storey 1",
+        "kind": "number",
+        "expected": 3,
+        "tol": 0.05,
+        "why": "B50 road < 10 m: 6 m from the centre line = 6 - 3 = 3 m from the plot line"
+      },
+      {
+        "name": "road edge demand names B50",
+        "kind": "category",
+        "expected": "yes",
+        "why": "B50 sets it"
+      },
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 360,
+        "tol": 0.5,
+        "why": "sides and rear 2 m (<= 9 m), road 3 m: 8 x 45 = 360"
+      },
+      {
+        "name": "storey 3 footprint",
+        "kind": "number",
+        "expected": 264,
+        "tol": 0.5,
+        "why": "sides and rear 3 m (9-23 m): 6 x 44 = 264"
+      },
+      {
+        "name": "storey 6 footprint",
+        "kind": "number",
+        "expected": 256.5,
+        "tol": 0.5,
+        "why": "B49 y >= 20.5/2 - 6 = 4.25: 6 x (47 - 4.25) = 256.5"
+      },
+      {
+        "name": "storey count",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0,
+        "why": "storey 7 (23.7 m) needs 6 m from both sides of a 12 m plot: width 0"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 20.5,
+        "tol": 0.05,
+        "why": "top of storey 6 = 20.5 m, below the 23 m high-rise line"
+      },
+      {
+        "name": "M33-2 does not fail the envelope",
+        "kind": "category",
+        "expected": "not-fail",
+        "why": "envelope is 20.5 m and 6,000 m2: not high-rise, not extra-large, so M33-2 does not apply"
+      }
+    ]
+  },
+  {
+    "id": "6b",
+    "title": "Narrow plot, checker: 8-storey high-rise volume on the 6 m road",
+    "checks": [
+      {
+        "name": "high-rise",
+        "kind": "category",
+        "expected": true,
+        "why": "26.9 m >= 23 m (M33-1)"
+      },
+      {
+        "name": "M33-2 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "M33-2 needs a 12 m frontage on a road >= 10 m; the road is 6 m"
+      },
+      {
+        "name": "M33-4 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "sides 3 m < 6 m"
+      }
+    ]
+  },
+  {
+    "id": "6c",
+    "title": "Narrow plot, checker: 5-storey volume 2.5 m from the road line",
+    "checks": [
+      {
+        "name": "B50 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "B50: 2.5 + 3 = 5.5 m from the centre line < 6 m"
+      }
+    ]
+  },
+  {
+    "id": "6d",
+    "title": "Narrow plot, checker: 5-storey volume 3.0 m from the road line",
+    "checks": [
+      {
+        "name": "B50 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "B50: 3 + 3 = 6 m from the centre line"
+      },
+      {
+        "name": "M55-50 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "17.3 m is 9-23 m: 3 m sides, measured 3"
+      },
+      {
+        "name": "B52(6) + B53 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "B53 frontage 6 m <= 1/8 x 86 = 10.75; B52(6) front space only 3 m deep < 12 m"
+      },
+      {
+        "name": "GFA",
+        "kind": "number",
+        "expected": 1110,
+        "tol": 0.5,
+        "why": "6 x 37 x 5 floors"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "title": "Self-intersecting bowtie",
+    "checks": [
+      {
+        "name": "status",
+        "kind": "category",
+        "expected": "invalid",
+        "why": "PLAN §7: reject self-intersection"
+      },
+      {
+        "name": "error code",
+        "kind": "category",
+        "expected": "self-intersection",
+        "why": "PLAN §7"
+      }
+    ]
+  },
+  {
+    "id": "7b",
+    "title": "Sliver 100 x 2 m, road 12 m on the long edge",
+    "checks": [
+      {
+        "name": "status",
+        "kind": "category",
+        "expected": "no-buildable-area",
+        "why": "B50 1.2 m + M55-50 2 m > 2 m depth; PLAN §7 \"no buildable area\""
+      }
+    ]
+  },
+  {
+    "id": "7c",
+    "title": "Two points only",
+    "checks": [
+      {
+        "name": "status",
+        "kind": "category",
+        "expected": "invalid",
+        "why": "PLAN §7: fewer than 3 points"
+      },
+      {
+        "name": "error code",
+        "kind": "category",
+        "expected": "too-few-points",
+        "why": "PLAN §7"
+      }
+    ]
+  },
+  {
+    "id": "7d",
+    "title": "No road edge",
+    "checks": [
+      {
+        "name": "status",
+        "kind": "category",
+        "expected": "invalid",
+        "why": "PLAN §7: block the result, do not guess a road"
+      },
+      {
+        "name": "error code",
+        "kind": "category",
+        "expected": "no-road-edge",
+        "why": "PLAN §7"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "title": "Small 20x30 plot, road 8 m, ย.10 (2013 plan), checker: 3-floor 966 m2 condo",
+    "checks": [
+      {
+        "name": "GFA",
+        "kind": "number",
+        "expected": 966,
+        "tol": 0.5,
+        "why": "14 x 23 x 3"
+      },
+      {
+        "name": "FAR",
+        "kind": "number",
+        "expected": 1.61,
+        "tol": 0.001,
+        "why": "966 / 600"
+      },
+      {
+        "name": "height",
+        "kind": "number",
+        "expected": 10.9,
+        "tol": 0.05,
+        "why": "4.5 + 3.2 + 3.2"
+      },
+      {
+        "name": "high-rise",
+        "kind": "category",
+        "expected": false,
+        "why": "10.9 < 23"
+      },
+      {
+        "name": "open space provided",
+        "kind": "number",
+        "expected": 278,
+        "tol": 0.5,
+        "why": "600 - 322"
+      },
+      {
+        "name": "open space required",
+        "kind": "number",
+        "expected": 180,
+        "tol": 0.5,
+        "why": "C1 max(P2 4 % x 966 = 38.64, B52 30 % x 600 = 180, M55-33 30 % x 322 = 96.6)"
+      },
+      {
+        "name": "open space binding includes B52(1)/(2)",
+        "kind": "category",
+        "expected": "yes",
+        "why": "180 is the largest"
+      },
+      {
+        "name": "B50 not failed (small-building exemption)",
+        "kind": "category",
+        "expected": "not-FAIL",
+        "why": "residential, 3 floors, 966 <= 1,000 m2: B50 exempt; without it 8 m road needs 2 m > 1.5 m"
+      },
+      {
+        "name": "M55-50 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "10.9 m is 9-23 m: 3 m sides, measured 3; rear 5.5"
+      },
+      {
+        "name": "B52(6) + B53 result",
+        "kind": "category",
+        "expected": "PASS",
+        "why": "B53: frontage 14 > 1/8 x 74 = 9.25 and front line 1.5 m <= 20 m from the road"
+      },
+      {
+        "name": "M33-2 not failed",
+        "kind": "category",
+        "expected": "not-FAIL",
+        "why": "not high-rise, not extra-large"
+      },
+      {
+        "name": "overall pass",
+        "kind": "category",
+        "expected": true,
+        "why": "every rule above met"
+      }
+    ]
+  }
+]
