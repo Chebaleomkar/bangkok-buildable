@@ -42,3 +42,7 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **The app imports the engine as source through a path alias; one install covers both** — one codebase, no publishing step — a proper workspace setup.
 - **The accuracy eval is written by a separate agent on a different model, from RULES.md alone, with its expected values committed before it reads any engine code** — an eval written by the engine's author would share its blind spots — more cases from real Bangkok permit drawings.
 - **Parallel work is split by directory: each lane has one writer, one branch and one worktree, tracked in briefs/LANES.md** — more sessions finish faster only if they never edit the same files — a CI merge queue.
+- **The demo plot is OSM way 25829369 near Asok (2,492 m², 13 vertices, concave, 87.6 m frontage on Sukhumvit), labelled "illustrative, not a surveyed lot"** — it's real, irregular, and 230 m inside the พ.5-3 block, well beyond the ±20 m trace error — a surveyed land parcel from the Department of Lands.
+- **The demo plot loads from a button, not on page load** — a shape drawn on load confused Omkar, so the user should start the action — n/a.
+- **Sukhumvit Road's ROW has no default; the user types it** — OSM has no width for it, and we haven't found a cited number — use the BMA road register.
+- **Existing buildings on the drawn plot are hidden from the 3D context** — otherwise they cut through the envelope and confuse the picture — show them as a ghost outline that can be switched on.
