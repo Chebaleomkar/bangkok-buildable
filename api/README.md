@@ -59,7 +59,7 @@ The rate limits are kept in memory. Each function instance has its own counts, a
 
 The server forwards the `source` text the client sends. A caller who passes the origin check and the rate limits could send other text to rephrase. Each call is still limited to 2,000 output tokens (8,000 for `anthropic`) and to the prompt's instructions.
 
-Groq's free tier also limits tokens per minute. One call is about 5,600 tokens in total, and the free tier answered `429` to a second call within the same minute in testing. The app shows a failed call as "AI wording unavailable" next to the plain text.
+Groq's free tier also limits tokens per minute. One call is about 4,300 input and 1,100 to 1,500 output tokens. In testing on 14 Dec, `openai/gpt-oss-120b` answered `429` to calls made seconds apart and accepted calls 65 seconds apart. `qwen/qwen3.8-27b` has a free-tier limit of 1,000 output tokens per minute, which is less than one rewrite, so it answered `429` to about half of the calls even 65 to 90 seconds apart. On the free tier, expect about one explanation per minute across all users. The app shows a failed call as "AI wording unavailable" next to the plain text.
 
 ## Test it locally
 
