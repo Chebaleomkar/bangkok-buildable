@@ -21,7 +21,11 @@ export function DesignsPane(p: Props) {
   if (p.gate !== 'ready') {
     return (
       <section className="designs">
-        <p className="prompt">Concept designs need a plot, a road edge and its width. Finish steps 1 and 2 above.</p>
+        <p className="prompt">
+          {p.gate === 'unmodelled-zone'
+            ? 'No concept designs for land outside the zones the tool models. See the note at the top of this panel.'
+            : 'Concept designs need a plot, a road edge and its width. Finish steps 1 and 2 above.'}
+        </p>
       </section>
     )
   }

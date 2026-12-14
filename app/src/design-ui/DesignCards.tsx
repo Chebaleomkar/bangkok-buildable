@@ -1,4 +1,4 @@
-import { fmtArea, fmtBahtRange, fmtInt, fmtRatio } from './format'
+import { fmtArea, fmtBahtRange, fmtFarAllowed, fmtInt, fmtRatio, prose } from './format'
 import type { DesignView } from './types'
 
 type Props = {
@@ -29,71 +29,67 @@ function Elevation({ design, scale }: { design: DesignView; scale: number }) {
   )
 }
 
+/** Parts the checker did not measure (an INFO or NOT_CHECKED line with no measured value): a pass never covers them.
+ * INFO lines with a value, such as the high-rise threshold, are classifications, not gaps. */
+const unmeasuredOf = (d: DesignView) =>
+  d.lines.filter((l) => l.result !== 'PASS' && l.result !== 'FAIL' && l.result !== 'N/A' && l.measured === null).map((l) => l.label)
+
+/** One card per option, stacked, so all options fit the side panel without scrolling sideways. */
 export function DesignCards({ designs, selectedId, onSelect }: Props) {
   const tallest = Math.max(1, ...designs.map((d) => d.elevation.heightM))
   const widest = Math.max(1, ...designs.map((d) => d.elevation.frontageM))
   const scale = Math.min((ELEV_H - 12) / tallest, (ELEV_W - 8) / widest)
-  const rows: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
+  const figures: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
     { label: 'Gross floor area', cell: (d) => fmtArea(d.area.gfaM2) },
-    { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtRatio(d.area.farAllowed)}</span></> },
-    { label: 'Height', cell: (d) => `${d.area.heightM.toFixed(1)} m, ${d.area.floors} fl` },
+    { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtFarAllowed(d.area.farAllowed)}</span></> },
+    { label: 'Height', cell: (d) => `${d.area.heightM.toFixed(1)} m, ${d.area.floors} floors` },
     { label: 'Saleable area', cell: (d) => orNone(d.area.saleableM2, fmtArea) },
-    { label: 'Yield', cell: (d) => orNone(d.area.yield.value, fmtInt) },
+    { label: 'Yield (units)', cell: (d) => orNone(d.area.yield.value, fmtInt) },
     { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parking.spaces) },
     { label: 'First cost', cell: (d) => (d.area.costThb.low === null || d.area.costThb.high === null ? <span className="dui-pending">No sourced figure</span> : fmtBahtRange(d.area.costThb.low, d.area.costThb.high)) },
   ]
+  // Unmeasured parts every option shares are said once, below the cards.
+  const lists = designs.map(unmeasuredOf)
+  const shared = lists[0]?.filter((l) => lists.every((x) => x.includes(l))) ?? []
   return (
-    <div className="dui dui-sheet-wrap">
-      <table className="dui-sheet">
-        <thead>
-          <tr>
-            <th scope="col" className="dui-sheet-corner">
-              <span className="dui-caption">{designs.length} options on one scale</span>
-            </th>
-            {designs.map((d) => {
-              const selected = d.id === selectedId
-              const failing = d.testedCount - d.passCount
-              // Parts the checker did not measure (an INFO or NOT_CHECKED line with no measured value): a pass never
-              // covers them. INFO lines with a value, such as the high-rise threshold, are classifications, not gaps.
-              const unmeasured = d.lines.filter((l) => l.result !== 'PASS' && l.result !== 'FAIL' && l.result !== 'N/A' && l.measured === null)
-              const cls = ['dui-option', selected ? 'is-selected' : '', d.fits ? '' : 'is-poor-fit'].filter(Boolean).join(' ')
-              return (
-                <th key={d.id} scope="col" className={cls}>
-                  <button type="button" className="dui-option-btn" onClick={() => onSelect(d.id)} aria-pressed={selected} title={d.summary}>
-                    <Elevation design={d} scale={scale} />
-                    <span className="dui-option-name">{d.name}</span>
-                    <span className={d.pass ? 'dui-passcount' : 'dui-passcount has-fail'}>
-                      {d.pass ? (d.fits ? 'Passes every measured check' : 'Passes its measured checks') : `Fails ${failing} of ${d.testedCount} measured checks`}
+    <div className="dui">
+      <p className="dui-caption">{designs.length} options, elevations on one scale. Pick one to see it on the map.</p>
+      <ul className="dui-cards">
+        {designs.map((d, i) => {
+          const selected = d.id === selectedId
+          const failing = d.testedCount - d.passCount
+          const placed = d.volumes.length > 0
+          const own = lists[i].filter((l) => !shared.includes(l))
+          const cls = ['dui-card', selected ? 'is-selected' : '', d.fits ? '' : 'is-poor-fit'].filter(Boolean).join(' ')
+          return (
+            <li key={d.id} className={cls}>
+              <button type="button" className="dui-option-btn" onClick={() => onSelect(d.id)} aria-pressed={selected} title={d.summary}>
+                <Elevation design={d} scale={scale} />
+                <span className="dui-card-body">
+                  <span className="dui-option-name">{d.name}</span>
+                  <span className={d.pass || !placed ? 'dui-passcount' : 'dui-passcount has-fail'}>
+                    {!placed ? 'Not placed on this plot' : d.pass ? (d.fits ? 'Passes every measured check' : 'Passes its measured checks') : `Fails ${failing} of ${d.testedCount} measured checks`}
+                  </span>
+                  {!d.fits && d.notes[0] && <span className="dui-poorfit">{placed ? `Doesn't fit this plot well: ${prose(d.notes[0])}` : prose(d.notes[0])}</span>}
+                  {placed && (
+                    <span className="dui-figs">
+                      {figures.map((f) => (
+                        <span key={f.label} className="dui-fig">
+                          <span className="dui-fig-label">{f.label}</span>
+                          <span className="dui-fig-value">{f.cell(d)}</span>
+                        </span>
+                      ))}
                     </span>
-                    {unmeasured.length > 0 && (
-                      <span className="dui-unmeasured" title={unmeasured.map((l) => `${l.label} (${l.ruleId})`).join('\n')}>
-                        Not measured: {unmeasured.map((l) => l.label).join('; ')}
-                      </span>
-                    )}
-                    {!d.fits && (
-                      <span className="dui-poorfit">
-                        Doesn't fit this plot well{d.notes[0] ? `: ${d.notes[0]}` : ''}
-                      </span>
-                    )}
-                  </button>
-                </th>
-              )
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label}>
-              <th scope="row">{r.label}</th>
-              {designs.map((d) => (
-                // A design with no volumes has nothing to measure: a dash, not zeros.
-                <td key={d.id} className={d.id === selectedId ? 'is-selected' : undefined}>{d.volumes.length === 0 ? <span className="dui-pending">—</span> : r.cell(d)}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="dui-footnote">Saleable, yield, parking and cost rest on market assumptions. See the area statement.</p>
+                  )}
+                  {own.length > 0 && <span className="dui-unmeasured">Not measured: {own.join('; ')}</span>}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {shared.length > 0 && <p className="dui-footnote">Not measured in any option: {shared.join('; ')}.</p>}
+      <p className="dui-footnote">Saleable area, yield, parking and cost rest on market assumptions. See the area statement.</p>
     </div>
   )
 }

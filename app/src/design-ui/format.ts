@@ -29,3 +29,9 @@ export function fmtAssumption(a: { value: number | null; unit: string }): string
   if (a.unit === 'ratio') return fmtPercent(a.value)
   return `${int.format(a.value)} ${a.unit}`
 }
+
+/** Engine prose carries raw numbers ("10000 m²"): group any run of five or more digits. */
+export const prose = (text: string) => text.replace(/\b\d{5,}\b/g, (n) => int.format(Number(n)))
+
+/** The allowed FAR is null when both FAR rules are switched off. */
+export const fmtFarAllowed = (far: number | null) => (far === null || !Number.isFinite(far) ? 'No cap (FAR rules off)' : two.format(far))

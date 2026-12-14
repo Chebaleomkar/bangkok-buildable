@@ -21,16 +21,10 @@
 .dui :focus-visible { outline: 2px solid var(--dui-accent); outline-offset: 1px; }
 
 /* Comparison sheet */
-.dui-sheet-wrap, .dui-scroll { overflow-x: auto; flex-shrink: 0; }
-.dui-sheet { min-width: 100%; }
-.dui-sheet thead th { padding: 0; border-bottom: 1px solid var(--dui-ink); vertical-align: bottom; }
-.dui-sheet-corner { padding: 0 12px 8px 0 !important; width: 9.5em; }
 .dui-caption { display: block; color: var(--dui-muted); font-size: 11.5px; line-height: 1.3; }
-.dui-option { min-width: 150px; border-top: 3px solid transparent; }
-.dui-option.is-selected { border-top-color: var(--dui-accent); background: var(--dui-tint); }
 .dui-option-btn {
-  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  width: 100%; padding: 8px 10px 9px; cursor: pointer;
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start;
+  width: 100%; padding: 10px 10px 11px; cursor: pointer;
 }
 .dui-option-btn:hover .dui-option-name { text-decoration: underline; text-decoration-color: var(--dui-rule); text-underline-offset: 3px; }
 .dui-option-btn:focus-visible { outline: 2px solid var(--dui-accent); outline-offset: -2px; }
@@ -42,10 +36,6 @@
 .dui-elev-tick { stroke: var(--dui-muted); stroke-width: 0.75; }
 .dui-elev-bar { fill: var(--dui-paper); fill-opacity: 0.6; stroke: var(--dui-ink); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
 .is-selected .dui-elev-bar { fill: color-mix(in srgb, var(--dui-accent) 22%, var(--dui-paper)); stroke: var(--dui-accent); }
-.dui-sheet tbody th { color: var(--dui-muted); padding: 7px 12px 7px 0; white-space: nowrap; }
-.dui-sheet tbody td { padding: 7px 10px; text-align: right; white-space: nowrap; }
-.dui-sheet tbody tr { border-bottom: 1px solid var(--dui-rule); }
-.dui-sheet tbody td.is-selected { background: var(--dui-tint); }
 .dui-of { color: var(--dui-muted); }
 .dui-footnote { margin: 8px 0 0; font-size: 11.5px; color: var(--dui-muted); }
 
@@ -124,12 +114,24 @@
 
 @media (prefers-reduced-motion: reduce) { .dui-def { transition: none; } }
 
-.dui-option.is-poor-fit .dui-option-btn { opacity: 0.62; }
-.dui-option.is-poor-fit.is-selected .dui-option-btn { opacity: 1; }
-.dui-poorfit { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); font-style: italic; white-space: normal; max-width: 20ch; }
+.dui-poorfit { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); font-style: italic; white-space: normal; }
 .dui-design-notes { margin: 0 0 14px; font-size: 12px; color: var(--dui-muted); }
 .dui-design-notes ul { margin: 0; padding-left: 16px; }
 .dui-design-notes.is-poor-fit { border-left: 3px solid var(--dui-muted); padding-left: 10px; }
 .dui-poorfit-head { margin: 0 0 4px; font-weight: 600; color: var(--dui-ink); }
 
-.dui-unmeasured { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); white-space: normal; max-width: 22ch; }
+.dui-unmeasured { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); white-space: normal; }
+
+.dui-scroll { overflow-x: auto; flex-shrink: 0; }
+.dui-cards { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--dui-ink); }
+.dui-card { border-bottom: 1px solid var(--dui-rule); border-left: 3px solid transparent; }
+.dui-card.is-selected { border-left-color: var(--dui-accent); background: var(--dui-tint); }
+.dui-card.is-poor-fit .dui-option-btn { opacity: 0.62; }
+.dui-card.is-poor-fit.is-selected .dui-option-btn { opacity: 1; }
+.dui-card .dui-elev { width: 96px; }
+.dui-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dui-card .dui-option-name { margin-top: 0; }
+.dui-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px 12px; margin-top: 8px; }
+.dui-fig { display: flex; flex-direction: column; }
+.dui-fig-label { font-size: 11px; color: var(--dui-muted); }
+.dui-fig-value { font-size: 13px; font-variant-numeric: tabular-nums; }

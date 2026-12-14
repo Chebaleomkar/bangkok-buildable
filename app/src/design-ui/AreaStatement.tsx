@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { fmtArea, fmtAssumption, fmtBahtRange, fmtInt, fmtPercent, fmtRatio } from './format'
+import { fmtArea, fmtAssumption, fmtBahtRange, fmtFarAllowed, fmtInt, fmtPercent, fmtRatio, prose } from './format'
 import type { Assumption, DesignView } from './types'
 
 const DEFINITIONS = {
@@ -47,7 +47,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
         <div className={design.fits ? 'dui-design-notes' : 'dui-design-notes is-poor-fit'}>
           {!design.fits && <p className="dui-poorfit-head">Doesn't fit this plot well</p>}
           <ul>
-            {design.notes.map((n) => <li key={n}>{n}</li>)}
+            {design.notes.map((n) => <li key={n}>{prose(n)}</li>)}
           </ul>
         </div>
       )}
@@ -72,7 +72,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
             </tr>
             <tr>
               <th scope="row"><Term name="Floor area ratio" def={DEFINITIONS.far} /></th>
-              <td className="num">{fmtRatio(a.farAllowed)}</td>
+              <td className="num">{fmtFarAllowed(a.farAllowed)}</td>
               <td className="num">{fmtRatio(a.farUsed)}</td>
             </tr>
             <tr>
@@ -167,7 +167,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
         </table>
         {a.notes.length > 0 && (
           <ul className="dui-notes">
-            {a.notes.map((n) => <li key={n}>{n}</li>)}
+            {a.notes.map((n) => <li key={n}>{prose(n)}</li>)}
           </ul>
         )}
       </details>

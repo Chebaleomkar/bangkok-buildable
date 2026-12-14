@@ -1,5 +1,5 @@
 import { STATUS_WORDS } from '../wording'
-import { fmtComparison, fmtValue } from './format'
+import { fmtComparison, fmtValue, prose } from './format'
 import type { DesignView, FindingLine } from './types'
 
 type Props = {
@@ -79,7 +79,7 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
                         <span className="dui-pending">Source pending</span>
                       ) : null}
                     </span>
-                    {l.note && <span className="dui-note">{l.note}</span>}
+                    {l.note && <span className="dui-note">{prose(l.note)}</span>}
                     {(l.clause || l.thaiQuote) && (
                       <details className="dui-clause" onClick={(e) => e.stopPropagation()}>
                         <summary>{l.clause ?? 'Original text'}</summary>

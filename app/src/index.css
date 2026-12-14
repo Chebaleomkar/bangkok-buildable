@@ -20,7 +20,7 @@ a { color: inherit; text-decoration-color: var(--faint); text-underline-offset: 
 a:hover { color: var(--accent); text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.app { display: grid; grid-template-columns: 430px 1fr; height: 100%; }
+.app { display: grid; grid-template-columns: clamp(440px, 40vw, 600px) 1fr; height: 100%; }
 .panel {
   background: var(--paper);
   border-right: 1px solid var(--ink);
@@ -95,7 +95,6 @@ input[type='number']:placeholder-shown { border-color: var(--accent); border-sty
 .assumptions label { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
 .results { position: relative; }
-.results.greyed { opacity: 0.45; filter: grayscale(1); }
 .empty { margin: 0; padding: 28px; color: var(--muted); font-size: 15px; }
 .outcome .figures { margin-top: 0; }
 
@@ -166,7 +165,6 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .designs { border-bottom: 0; padding-bottom: 40px; }
 
 /* The Designs tab needs room for the comparison table; at 1366 px the map keeps about 56%. */
-.app.tab-designs { grid-template-columns: clamp(430px, 44vw, 720px) 1fr; }
 .tabs {
   position: sticky; top: 0; z-index: 2;
   display: flex; gap: 2px; padding: 10px 28px 0;
@@ -189,14 +187,14 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 760px) {
-  .app, .app.tab-designs { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; }
+  .app { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; }
   .panel { order: 2; border-right: 0; border-top: 1px solid var(--ink); }
 }
 .station { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .station .prompt, .station .aside { margin: 6px 0 0; }
 button.link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 
-.headline { padding-top: 22px; }
+.headline { padding-top: 22px; background: var(--wash); border-bottom: 1px solid var(--ink); }
 .headline p { margin: 0; }
 .headline-figures { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 22px; margin: 0 0 10px; }
 .headline-figures dt { font-size: 12px; color: var(--muted); }
@@ -239,3 +237,7 @@ dialog.glossary::backdrop { background: rgba(35, 38, 43, 0.35); }
 
 .headline-nocap { font-size: 16px !important; white-space: normal !important; }
 .headline-nocap small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+
+.station .edge-pick { grid-template-columns: 18px 1fr; align-items: start; }
+button.link.edges-more { margin-top: 6px; font-size: 12.5px; }
+.headline-blocked h2 { margin: 0 0 6px; color: var(--accent); }

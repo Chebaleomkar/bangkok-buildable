@@ -3,7 +3,7 @@ import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type En
 import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
-import { fmt } from './format'
+import { fmt, prose } from './format'
 import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
@@ -16,7 +16,6 @@ type Props = {
   defaults: { edge: number; widthM: number; origin: 'estimate' | 'sourced' }[]
   costs: Costs | null
   enabled: ReadonlySet<RuleId>
-  greyed: boolean
   onToggleRule(id: RuleId): void
 }
 
@@ -25,17 +24,18 @@ const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
   'no-road': 'Mark at least one road edge. The envelope depends on which side faces the road and how wide it is.',
   'no-width': 'Enter the right-of-way width of every marked road, within the range shown, to see the envelope.',
   'bad-height': 'Enter both floor heights within the range shown to see the envelope.',
+  'unmodelled-zone': 'This plot is outside the zones the tool models. See the note at the top of this panel.',
 }
 
 const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unchecked: 'Not checked' } as const
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
-export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, greyed, onToggleRule }: Props) {
+export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, onToggleRule }: Props) {
   if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') {
     return (
       <div className="results">
-        <FirstRun gate={gate} />
+        <p className="empty">The rules, the envelope and the floor-by-floor table appear here once the plot and its road are set. The steps are at the top of this panel.</p>
       </div>
     )
   }
@@ -69,7 +69,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
     )
   }
   return (
-    <div className={`results${greyed ? ' greyed' : ''}`} aria-disabled={greyed}>
+    <div className="results">
       {defaults.length > 0 && (
         <section className="outcome-note">
           {defaults.map((d) => (
@@ -79,7 +79,6 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
           ))}
         </section>
       )}
-      {result.status === 'ok' && <Headline r={result} costs={costs} />}
       <Outcome r={result} onToggleRule={onToggleRule} />
       <Budget r={result} />
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
@@ -87,6 +86,24 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
       <Eligibility r={result} />
     </div>
   )
+})
+
+/**
+ * The top of the side panel, above the inputs: the three first-run steps until the inputs are complete,
+ * then the headline answer. On both tabs, so the answer is never below the fold.
+ */
+export const Summary = memo(function Summary({ gate, result, costs, blocked }: { gate: Gate; result: EngineResult | null; costs: Costs | null; blocked: string | null }) {
+  if (gate === 'unmodelled-zone') {
+    return (
+      <section className="headline headline-blocked" role="alert">
+        <h2>Zone not modelled</h2>
+        <p>{blocked}</p>
+      </section>
+    )
+  }
+  if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') return <FirstRun gate={gate} />
+  if (gate !== 'ready' || !result || result.status !== 'ok') return null
+  return <Headline r={result} costs={costs} />
 })
 
 const STEPS = [
@@ -123,14 +140,14 @@ function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
  * Typed optional here so the headline is ready before the field lands; the fields read are the ones announced.
  */
 type AccessCap = {
-  kind: 'low-rise-only'
+  kind: 'low-rise-only' | 'gfa-capped'
   reason: string
   note: string
   highRiseIfAccess?: { roadWidthM?: number; achievableGfaM2?: number; envelopeHeightM?: number }
 }
 const accessCap = (r: Analysed): AccessCap | null => {
   const regime = (r as { regime?: Partial<AccessCap> }).regime
-  return regime?.kind === 'low-rise-only' ? (regime as AccessCap) : null
+  return regime?.kind === 'low-rise-only' || regime?.kind === 'gfa-capped' ? (regime as AccessCap) : null
 }
 
 /** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
@@ -152,7 +169,7 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
     <section className="headline" aria-live="polite">
       {cap && (
         <div className="headline-cap" role="note">
-          <p><strong>Low-rise only:</strong> {cap.note || cap.reason}</p>
+          <p><strong>{cap.kind === 'low-rise-only' ? 'Low-rise only' : 'Capped by road access'}:</strong> {prose(cap.note || cap.reason)}</p>
           {alt && alt.roadWidthM !== undefined && (alt.achievableGfaM2 !== undefined || alt.envelopeHeightM !== undefined) && (
             <p className="aside">
               With a {fmt(alt.roadWidthM, 1)} m road:
@@ -216,7 +233,7 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
         <p className="alert">No switched-on rule limits the height, so the envelope stops at the {r.assumptions.maxStoreys}-storey model limit.</p>
       )}
       {r.warnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
-      <p className="aside">{r.sizeRegime.explanation}</p>
+      <p className="aside">{prose(r.sizeRegime.explanation)}</p>
     </section>
   )
 }
@@ -225,23 +242,14 @@ function Budget({ r }: { r: Analysed }) {
   const b = r.budgets
   const uncapped = !Number.isFinite(b.maxGfaM2)
   const scale = Math.max(uncapped ? 0 : b.maxGfaM2, b.envelopeAreaM2, 1)
-  const capBinds = !uncapped && b.envelopeAreaM2 > b.maxGfaM2
   const os = b.openSpace
   return (
     <section>
       <h2>Floor area</h2>
       <div className="bars">
-        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label.toLowerCase()})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
+        {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
-      <p className="verdict">
-        <strong>{m2(b.achievableGfaM2)}</strong> buildable.{' '}
-        {uncapped
-          ? 'Both floor-area rules are switched off, so there is no cap: the envelope alone limits the floor area.'
-          : capBinds
-          ? `The floor-area cap binds: the envelope holds more than the plan allows${b.storeyReachingCap ? `, and the cap is reached at storey ${b.storeyReachingCap}` : ''}.`
-          : 'The envelope binds: setbacks and the height plane leave less than the floor-area cap.'}
-      </p>
       <p className="aside">{FLOOR_AREA_BASIS_NOTE} {FAR_BONUS_NOTE}</p>
       <dl className="ledger">
         <div><dt>Plot area</dt><dd>{m2(b.plotAreaM2)}</dd></div>
@@ -407,7 +415,7 @@ function Floors({ r }: { r: Analysed }) {
       <div className="floors-scroll">
         <table className="floors">
           <thead>
-            <tr><th>Storey</th><th>Top</th><th>Floor plate</th><th>Running total</th></tr>
+            <tr><th>Storey</th><th>Top (m)</th><th>Floor plate (m²)</th><th>Running total (m²)</th></tr>
           </thead>
           <tbody>
             {rows.map((row) => (
@@ -431,7 +439,7 @@ function FloorRow({ row, capHere, capM2 }: { row: Analysed['floorTable'][number]
       )}
       <tr className={row.withinGfaCap ? undefined : 'over'}>
         <td>{row.storey}</td>
-        <td>{fmt(row.topZ, 1)} m</td>
+        <td>{fmt(row.topZ, 1)}</td>
         <td>{fmt(row.areaM2)}</td>
         <td>{fmt(row.cumulativeAreaM2)}</td>
       </tr>

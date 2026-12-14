@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { DEFAULT_ASSUMPTIONS, RULES, type Assumptions, type BuildingType } from '@engine'
 import type { DrawMode } from './MapView'
 import type { RoadMark } from './plotModel'
-import type { SiteStatus } from './sites'
+import { CONTEXT_RADIUS_M, type SiteStatus } from './sites'
 import type { ZoneReading } from './zone'
 import type { Gate, HeightsDraft } from './App'
 import { toUtm, type Pt } from './geo'
@@ -27,7 +28,8 @@ type Props = {
   defaults: Assumptions | null
   hiddenCount: number
   siteStatus: SiteStatus
-  buildingCount: number
+  /** Mapped buildings near the plot; null before a plot is drawn. */
+  buildingCount: number | null
   onDraw(): void
   onDemo(): void
   onClear(): void
@@ -64,6 +66,9 @@ function edgeLength(ring: Pt[], i: number) {
 }
 
 export function Inputs(p: Props) {
+  // Once a road is marked, only road edges are listed; the rest are a click away (or on the map).
+  const [showAllEdges, setShowAllEdges] = useState(false)
+  const collapsed = !showAllEdges && p.roads.size > 0
   const base = p.defaults ?? DEFAULT_ASSUMPTIONS
   const heights = p.heights ?? { groundFloorHeightM: base.groundFloorHeightM, typicalFloorHeightM: base.typicalFloorHeightM }
   const hasPlot = p.ring !== null
@@ -87,7 +92,7 @@ export function Inputs(p: Props) {
           {PLOT_HINT[p.mode]}
           {p.mode === 'drawing' && p.drawCorners !== null && <strong className="corner-count"> {p.drawCorners} {p.drawCorners === 1 ? 'corner' : 'corners'} placed.</strong>}
         </p>
-        {p.crossing && <p className="alert">Edges may not cross. That move was rejected; the crossing is marked on the map.</p>}
+        {p.crossing && <p className="alert">Edges may not cross or touch. That move was rejected and the plot put back as it was; the problem point is marked on the map.</p>}
         {p.isDemo && hasPlot && (
           <p className="aside">
             Illustrative plot (OSM footprint), not a surveyed lot. Edge I faces Sukhumvit Road and edge K faces Soi Sukhumvit 17, both behind service lanes: which edge is the legal frontage depends on land lines we don't have.
@@ -113,6 +118,7 @@ export function Inputs(p: Props) {
             <ul className="edges">
               {p.ring.map((_, i) => {
                 const road = p.roads.get(i)
+                if (collapsed && !road) return null
                 return (
                   <li key={i} className={road ? 'is-road' : undefined}>
                     <label className="edge-pick">
@@ -141,6 +147,11 @@ export function Inputs(p: Props) {
                 )
               })}
             </ul>
+            {p.roads.size > 0 && (
+              <button type="button" className="link edges-more" onClick={() => setShowAllEdges(!showAllEdges)}>
+                {collapsed ? `Show all ${p.ring.length} edges` : 'Show only the road edges'}
+              </button>
+            )}
             <StationToggle near={p.nearStation} station={p.station} overridden={p.stationOverride !== null} onChange={p.onNearStation} />
           </>
         )}
@@ -185,7 +196,11 @@ export function Inputs(p: Props) {
           </p>
         )}
         <p className="aside">
-          Context: {fmt(p.buildingCount)} OpenStreetMap buildings
+          {p.buildingCount === null
+            ? 'Context: OpenStreetMap buildings around Asok'
+            : p.buildingCount === 0
+              ? `No mapped buildings within ${CONTEXT_RADIUS_M} m of this plot`
+              : `Context: ${fmt(p.buildingCount)} OpenStreetMap buildings within ${CONTEXT_RADIUS_M} m of the plot`}
           {p.siteStatus.state === 'loading' ? ', loading more…' : p.siteStatus.state === 'error' ? `; live update failed (${p.siteStatus.message})` : ''}.
           {p.hiddenCount > 0 && ` Existing buildings on the plot are hidden (${p.hiddenCount}).`}
         </p>

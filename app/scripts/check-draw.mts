@@ -50,5 +50,36 @@ cases.forEach(([name, got], i) => {
   if (!ok) failed++
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${got}${ok ? '' : ` (expected ${expect[i]})`}`)
 })
+
+// The live corner counter, read the way MapView reads it: polygon mode's count, one microtask after 'change'.
+async function cornersShown(clicks: number) {
+  let cb: any
+  const adapter: any = {
+    project, unproject, setCursor() {}, getLngLatFromEvent() { return null }, setDoubleClickToZoom() {},
+    getMapEventElement() { return {} }, register(c: any) { cb = c; c.onReady?.() }, unregister() {}, render() {}, clear() {},
+    getCoordinatePrecision() { return 9 },
+  }
+  const mode = new TerraDrawPolygonMode({ pointerDistance: DRAW_POINTER_DISTANCE_PX })
+  const draw = new TerraDraw({ adapter, modes: [mode] })
+  draw.start(); draw.setMode('polygon')
+  let shown: number | null = null
+  draw.on('change', () => queueMicrotask(() => { shown = (mode as any).currentCoordinate }))
+  const square: [number, number][] = [[0, 0], [30, 0], [30, 30], [0, 30]]
+  for (const [x, y] of square.slice(0, clicks)) {
+    const { lng, lat } = unproject(x / M_PER_PX, -y / M_PER_PX)
+    const e = { lng, lat, containerX: x / M_PER_PX, containerY: -y / M_PER_PX, button: 'left', heldKeys: [], isContextMenu: false }
+    cb.onMouseMove(e); cb.onClick(e) // no move after the click: the cursor sits on the new corner
+    await Promise.resolve()
+  }
+  await Promise.resolve()
+  return shown
+}
+for (const n of [1, 2, 3, 4]) {
+  const got = await cornersShown(n)
+  const ok = got === n
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} counter after ${n} click${n > 1 ? 's' : ''}: ${got}`)
+}
+
 console.log(`Terra Draw default 40 px on the QA repro: ${run(undefined, qa, 'first')} (the bug)`)
 process.exit(failed ? 1 : 0)

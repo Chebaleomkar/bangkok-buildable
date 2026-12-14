@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { analyze, RULE_IDS, RULES, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
-import { areaM2, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
+import { areaM2, bboxOf, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
 import { createEngineClient } from './workerClient'
-import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
+import { CONTEXT_RADIUS_M, createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
 import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
 import { Inputs } from './Inputs'
-import { Results } from './Results'
+import { Results, Summary } from './Results'
 import { DesignsPane } from './DesignsPane'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
@@ -18,7 +18,7 @@ import type { SunMoment } from './design-ui/sun'
 
 export type Tab = 'rules' | 'designs'
 
-export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
+export type Gate = 'no-plot' | 'unmodelled-zone' | 'no-road' | 'no-width' | 'bad-height' | 'ready'
 
 export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
 /** Floor heights as the fields hold them: null while a field holds no valid number. */
@@ -105,7 +105,9 @@ export default function App() {
   const roads = useMemo(() => [...plot.roads].sort((a, b) => a[0] - b[0]), [plot.roads])
   const gate: Gate = !ring
     ? 'no-plot'
-    : roads.length === 0
+    : zone.blocked !== null
+      ? 'unmodelled-zone'
+      : roads.length === 0
       ? 'no-road'
       : roads.some(([, r]) => !(r.widthM !== null && r.widthM > 0))
         ? 'no-width'
@@ -158,6 +160,12 @@ export default function App() {
     const hidden = new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])
     return site.buildings.filter((b) => !hidden.has(b.id))
   }, [site.buildings, hiddenKey])
+  /** Mapped buildings near the plot (a corner within CONTEXT_RADIUS_M of its bounding box), for the context line. */
+  const nearbyCount = useMemo(() => {
+    if (!ring) return null
+    const box = bboxOf(ring, CONTEXT_RADIUS_M)
+    return visibleBuildings.filter((b) => b.ring.some(([x, y]) => x >= box.west && x <= box.east && y >= box.south && y <= box.north)).length
+  }, [ring, visibleBuildings])
 
   const onReject = (candidate: Pt[] | null) => {
     if (!candidate) return
@@ -166,6 +174,12 @@ export default function App() {
     const hit = res.status === 'invalid' ? res.errors.find((e) => e.code === 'self-intersection') : undefined
     if (!hit || hit.code !== 'self-intersection') return
     setCrossing([hit.at[0], hit.at[1]])
+    clearTimeout(crossingTimer.current)
+    crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
+  }
+
+  const onRevert = (at: Pt) => {
+    setCrossing(at)
     clearTimeout(crossingTimer.current)
     crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
   }
@@ -228,6 +242,7 @@ export default function App() {
           </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
+        <Summary gate={gate} result={result} costs={input ? costs : null} blocked={zone.blocked} />
         <Inputs
           mode={mode}
           mapReady={mapReady}
@@ -244,7 +259,7 @@ export default function App() {
           defaults={result && result.status !== 'invalid' ? result.assumptions : null}
           hiddenCount={hiddenCount}
           siteStatus={siteStatus}
-          buildingCount={visibleBuildings.length}
+          buildingCount={nearbyCount}
           onDraw={() => {
             setIsDemo(false)
             handle.current?.startDrawing()
@@ -293,7 +308,6 @@ export default function App() {
           defaults={roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' }))}
           costs={input ? costs : null}
           enabled={enabled}
-          greyed={zone.blocked !== null}
           onToggleRule={toggleRule}
         />
         )}
@@ -304,7 +318,6 @@ export default function App() {
         roads={plot.roads}
         buildings={visibleBuildings}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
-        greyed={zone.blocked !== null}
         crossing={crossing}
         design={shown}
         focusedLineId={focusedLine}
@@ -313,6 +326,7 @@ export default function App() {
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}
+        onRevert={onRevert}
         onEdgeClick={toggleRoad}
         onReady={() => setMapReady(true)}
         onDrawCorners={setDrawCorners}
