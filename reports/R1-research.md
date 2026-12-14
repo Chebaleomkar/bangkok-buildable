@@ -8,7 +8,7 @@ From: gm-researcher. Research only; no app code. Every claim has a link in the f
 2. **Open space needs three numbers, plus a fourth.** Plan OSR 3% × FAR 10 = 30% of land, which ties with bylaw art. 52 (30% of land, residential). **New: at least 50% of the required open space must be permeable planting** (P2b).
 3. **The plan has FAR bonuses (up to +20%)** that I earlier said it did not. Not modelled; the UI must say so (P6).
 4. **Parking is read** (PK1–PK3): condo 1 car per unit of 60 m² or more; every tower is a "large building" (> 2,000 m²), so 1 car per 120 m² or the sum by use, whichever is greater. Office 1 per 60 m²; hotel 10 + 1 per 5 rooms, then 1 per 10 beyond 100 rooms.
-5. **500 m from a station is measured from the platform boundary** (BMA manual; single source).
+5. **500 m from a station is measured from the platform boundary** (gazette ข้อ ๓๗, CONFIRMED). **Update R3:** the road condition behind codes 1/2/3 also needs frontage, joining roads and a depth limit (P7, ข้อ ๓๖).
 6. **Sukhumvit Road ROW at Asok is 30 m**, from BMA's Public Works director as quoted in a newspaper; keep it an editable input.
 
 ## 2. R1 items
@@ -18,8 +18,8 @@ From: gm-researcher. Research only; no app code. Every claim has a link in the f
 | 1 | Zone boundary, ย.10 vs พ.5, demo plot | พ.5 confirmed from the official BMA 1:15,000 sheets, traced and georeferenced on the printed UTM grid. Error about ±20 m at zone edges. Demo plot: the Robinson footprint on Sukhumvit, 2,492 m², 13 vertices, 230 m from the nearest zone edge. | `research/zone.geojson`, `research/demo-plot.geojson` |
 | 2 | OSM site data, ±700 m | 1,588 buildings (125 with `height`, 769 with `building:levels`), 1,123 roads (91 with `lanes`, 1 with `width`). Ways only; OSM relations excluded. | `research/site/buildings.geojson`, `research/site/roads.geojson` |
 | 3 | Close gaps | See §4. Still open: MR 33 Thai text; which stations count for the 500 m; floors that count toward FAR. | `RULES.md` |
-| 4 | `rules.json` | 31 rules. IDs match `RULES.md` rule IDs (the L1–L3 status facts and C1–C5 conflicts are text only). | `research/rules.json` |
-| 5 | `corrections.md` | 16 entries: research answers, map-method mistakes, process. | `research/corrections.md` |
+| 4 | `rules.json` | 33 rules. IDs match `RULES.md` rule IDs (the L1–L3 status facts and C1–C5 conflicts are text only). | `research/rules.json` |
+| 5 | `corrections.md` | 21 entries: research answers, map-method mistakes, process. | `research/corrections.md` |
 
 **Georeference method (item 1).** The sheets are vector PDFs with a printed UTM grid. I fitted the grid labels linearly to WGS84 UTM 47N (fit residual ≤ 1 m). Datum test: BTS Nana and Asok landed within about 100 m of the real stations under WGS84 and about 600 m off under Indian 1975. Zone colours came from a 200 dpi raster (the PDF's vector fills did not line up with the rendered sheet), cleaned and vectorised. Zone edges follow OSM roads to a median of about 17 m. Sheets: https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1039.pdf (Watthana) and `.../1033.pdf` (Khlong Toei); read through Wayback copies because BMA hosts reset connections from here.
 
@@ -34,9 +34,9 @@ The ±700 m box also contains ย.10 (brown) to the east of the Asok–Din Daeng
 | Gap | Outcome | Where |
 |---|---|---|
 | Bylaw art. 52–55 clean text | Closed earlier; art. 54 is 9 m (OCR said 8) | RULES B52–B55 |
-| Station 500 m: how measured | From the platform boundary; SINGLE-SOURCE (BMA manual) | RULES P5 |
+| Station 500 m: how measured | From the platform boundary; CONFIRMED (gazette ข้อ ๓๗ and BMA manual) | RULES P5 |
 | What counts toward FAR | Plan lists no exemptions; only the art. 54 bonus parking is exempt; nothing found that exempts parking or basements | RULES P3b |
-| MR 33 Thai text | Not found. One Thai paraphrase of art. 2 as amended (the > 30,000 m² access tier) from BMA's Public Works director, SINGLE-SOURCE; it confirms "passage area" is ROW | RULES M33-2 |
+| MR 33 Thai text | **Found (R3)**, amended through MR 69 (2021). M33-1 to M33-7 now CONFIRMED; new M33-8 | RULES §3 |
 | Plan extension basis (L3) | Still UNVERIFIED | RULES L3 |
 | "Road width" in B49/B50 = ROW or carriageway | Still UNVERIFIED; v1 treats the input as ROW | RULES §2 |
 
@@ -64,8 +64,7 @@ The cost source is Q1 2024, excludes basements (unless stated), external works, 
 ## 6. Still open (not hidden in the UI)
 
 - Which floors count toward plan FAR (parking, basements, cores) and toward the parking-area base (P3b, PK3).
-- Which stations count for the 500 m rule; whether the measure uses the nearest point of the plot.
-- MR 33 in Thai, and any amendment after 2008.
+- Which stations count for the 500 m rule in general (moot at Asok); whether the measure uses the nearest point of the plot.
 - Whether OSR is recomputed on bonus floor area (P6).
 - Which of the demo uses are "public buildings" for P6 art. 53–54.
 - Basis for the 2013 plan still being in force (L3); no number depends on it.
