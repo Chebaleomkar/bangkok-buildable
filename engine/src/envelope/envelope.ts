@@ -69,6 +69,8 @@ function heightBands(plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, b
 function stack(cutter: FootprintCutter, plot: Plot, enabled: ReadonlySet<RuleId>, a: Assumptions, band: HeightBand): LocalEnvelope {
   const roadEdges = enabled.has('B49') ? plot.edges.filter((e) => e.kind === 'road') : [];
   const halfWidth = Math.max(0, a.minUsableWidthM / 2 - FIT_SLACK_M);
+  const base = band.demands.map((d) => d.distanceM);
+  const coreBase = base.map((d) => d + halfWidth);
   const slabs: LocalSlab[] = [];
 
   for (let index = 1; index <= band.toStoreys; index++) {
@@ -85,10 +87,10 @@ function stack(cutter: FootprintCutter, plot: Plot, enabled: ReadonlySet<RuleId>
       }
     }
     const distances = demands.map((d) => d.distanceM);
-    const region = cutter.setback(distances);
+    const region = cutter.setbackFrom(base, distances);
     if (region.areaM2 < a.minUsableAreaM2) return { slabs, stoppedBy: 'no-usable-floor' };
     // A circle of the minimum width fits exactly when the same setbacks, pushed in by its radius, leave something.
-    if (cutter.setback(distances.map((d) => d + halfWidth)).areaM2 <= 0) return { slabs, stoppedBy: 'no-usable-floor' };
+    if (cutter.setbackFrom(coreBase, distances.map((d) => d + halfWidth)).areaM2 <= 0) return { slabs, stoppedBy: 'no-usable-floor' };
     slabs.push({ storey: index, baseZ: index === 1 ? 0 : storeyTop(index - 1, a), topZ, heightClass: heightClass(topZ), region, demands });
   }
   return { slabs, stoppedBy: band.ceiling };

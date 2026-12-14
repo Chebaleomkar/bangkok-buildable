@@ -60,6 +60,12 @@ export function clipRegion(region: Region, polygon: readonly Vec2[]): Region {
 export interface FootprintCutter {
   /** Plot minus the buffer of every edge at its distance, minus any fixed shapes. */
   setback(distances: readonly number[]): Region;
+  /**
+   * The same region as `setback(distances)`, cut from `setback(base)`. No distance may be smaller
+   * than its base. A buffer holds every smaller buffer of the same edge, so only the edges that
+   * grew are cut again: one clip of a few shapes in place of one of every edge.
+   */
+  setbackFrom(base: readonly number[], distances: readonly number[]): Region;
 }
 
 export function createFootprintCutter(plot: Plot, fixedShapes: readonly Vec2[][]): FootprintCutter {
@@ -72,17 +78,27 @@ export function createFootprintCutter(plot: Plot, fixedShapes: readonly Vec2[][]
     return turn < 0 ? CAP_SEGMENTS_REFLEX : CAP_SEGMENTS_CONVEX;
   });
   const cache = new Map<string, Region>();
+  // capSegments[i] is the vertex at this edge's end, so its start is the previous entry.
+  const buffer = (i: number, d: number) => toPath(segmentBuffer(plot.edges[i]!, d, capSegments[(i + plot.edges.length - 1) % plot.edges.length]!, capSegments[i]!));
 
   return {
+    setbackFrom(base, distances) {
+      const grown: Paths64 = [];
+      distances.forEach((d, i) => {
+        if (d > base[i]!) grown.push(buffer(i, d));
+      });
+      const from = this.setback(base);
+      if (grown.length === 0 || from.rings.length === 0) return from;
+      return toRegion(difference(from.rings.map(toPath), grown, FillRule.NonZero));
+    },
     setback(distances) {
       const key = distances.join('|');
       let region = cache.get(key);
       if (!region) {
         const clips = fixed.slice();
-        plot.edges.forEach((edge, i) => {
+        plot.edges.forEach((_, i) => {
           const d = distances[i]!;
-          // capSegments[i] is the vertex at this edge's end, so its start is the previous entry.
-          if (d > 0) clips.push(toPath(segmentBuffer(edge, d, capSegments[(i + plot.edges.length - 1) % plot.edges.length]!, capSegments[i]!)));
+          if (d > 0) clips.push(buffer(i, d));
         });
         region = clips.length === 0 ? { rings: [plot.ring], areaM2: plot.areaM2 } : toRegion(difference(plotPaths, clips, FillRule.NonZero));
         cache.set(key, region);
