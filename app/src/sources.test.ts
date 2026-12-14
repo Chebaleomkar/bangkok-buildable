@@ -6,7 +6,7 @@ test('the official link and its archived copy come from rules.json; text copies 
   const p1 = ruleLinks('P1')
   expect(p1.official).toMatch(/^https:/)
   expect(p1.archive?.url).toMatch(/^https:\/\/web\.archive\.org\//)
-  expect(sourceLine('P1')).toBe('Bangkok Comprehensive Plan 2013, clause 22, last paragraph (zone P.5: maximum floor area ratio)')
+  expect(sourceLine('P1')).toBe('Bangkok Comprehensive Plan 2013, clauses 12–22, last paragraph of each zone (maximum floor area ratio)')
 })
 
 test('an id that is not a rule has no links', () => {

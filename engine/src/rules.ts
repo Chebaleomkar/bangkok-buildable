@@ -30,7 +30,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
     status: 'CONFIRMED',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๒๒ ย่อหน้าสุดท้าย (๒) (พ.๕); ข้อ ๑๒–๒๒ สำหรับโซนอื่น', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ ย่อหน้าสุดท้าย (๒) ของแต่ละโซน (พ.๕ คือ ข้อ ๒๒)', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
   },
   P2b: {
     id: 'P2b',
@@ -75,11 +75,11 @@ export const RULES = {
     id: 'P4',
     label: 'Permitted use, with road-width or station condition',
     kind: 'eligibility',
-    params: { cond1RowM: 12, cond2RowM: 16, cond3RowM: 30, stationRadiusM: 500, sizeBandM2: 10000, hotelRoomBand: 80 },
+    params: { cond1RowM: 12, cond2RowM: 16, cond3RowM: 30, stationRadiusM: 500 },
     appliesTo: 'By building type and size band',
     status: 'CONFIRMED',
-    statusNote: 'The use rows are confirmed in the plan text; the clause for residential zone Y.10 has not been re-read against them (UNVERIFIED). The 500 m is measured from the boundary of the station platform (clause 37, confirmed); which stations count is not defined. For office and commercial the size band is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors, so a project with a large basement could fall in the larger band.',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๗ (ย.๑๐), ข้อ ๒๒ (๘) (๙) (๑๐) (พ.๕); เงื่อนไข ๑–๓ ตามข้อ ๓๖–๓๗', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
+    statusNote: 'The use rows and their size bands are confirmed in the plan text (clauses 15 to 17 and 22). The 500 m is measured from the boundary of the station platform (clause 37, confirmed); which stations count is not defined. For office and commercial the size band is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors, so a project with a large basement could fall in the larger band.',
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๕–๑๗ (ย.๘–ย.๑๐), ข้อ ๒๒ (๘) (๙) (๑๐) (พ.๕); เงื่อนไข ๑–๓ ตามข้อ ๓๖–๓๗', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
   },
   B49: {
     id: 'B49',
@@ -373,19 +373,74 @@ export const ZONES: Readonly<Record<ZoneId, Zone>> = {
 
 /** Outcome of a P4 table cell. 1, 2, 3 are the road-or-station conditions of the legend. */
 export type P4Cell = 'allowed' | 1 | 2 | 3 | 'not-allowed';
-export type P4Band = 'condo' | 'hotel-small' | 'hotel-large' | 'commercial-small' | 'commercial-large' | 'office-small' | 'office-large';
+/**
+ * One size band of a use: `cell` applies above the previous band's `upTo` and up to and including
+ * this one. Sizes are hotel rooms, or floor area in m² for office and commercial. The last band of
+ * every use runs to Infinity.
+ */
+export interface P4SizeBand {
+  readonly upTo: number;
+  readonly cell: P4Cell;
+}
+type P4Bands = readonly P4SizeBand[];
+
+const ANY_SIZE = (cell: P4Cell): P4Bands => [{ upTo: Infinity, cell }];
 
 /**
- * RULES.md P4, the rows and zones it lists and nothing else. A missing entry means RULES.md has
- * no row for that zone and band, and the engine reports "not in the rule table" instead of guessing.
+ * RULES.md P4, the zones it lists and nothing else. A zone missing here has no sourced use table,
+ * and the engine reports it as not in the rule table instead of guessing.
  */
-export const P4_TABLE: Readonly<Partial<Record<ZoneId, Readonly<Partial<Record<P4Band, P4Cell>>>>>> = {
-  'ย.10': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 1, 'commercial-large': 2, 'office-large': 1 },
-  'ย.9': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 1, 'commercial-large': 2, 'office-large': 2 },
+export const P4_TABLE: Readonly<Partial<Record<ZoneId, Readonly<Record<BuildingType, P4Bands>>>>> = {
+  // Gazette ข้อ ๑๗.
+  'ย.10': {
+    condo: ANY_SIZE('allowed'),
+    hotel: [{ upTo: 80, cell: 'allowed' }, { upTo: Infinity, cell: 1 }],
+    commercial: [{ upTo: 5000, cell: 'allowed' }, { upTo: 10000, cell: 1 }, { upTo: Infinity, cell: 2 }],
+    office: [{ upTo: 10000, cell: 'allowed' }, { upTo: Infinity, cell: 1 }],
+  },
+  // Gazette ข้อ ๑๖.
+  'ย.9': {
+    condo: ANY_SIZE('allowed'),
+    hotel: [{ upTo: 80, cell: 'allowed' }, { upTo: Infinity, cell: 1 }],
+    commercial: [{ upTo: 5000, cell: 'allowed' }, { upTo: 10000, cell: 1 }, { upTo: Infinity, cell: 2 }],
+    office: [{ upTo: 10000, cell: 'allowed' }, { upTo: Infinity, cell: 2 }],
+  },
+  // Gazette ข้อ ๑๕.
+  'ย.8': {
+    condo: ANY_SIZE('allowed'),
+    hotel: [{ upTo: 50, cell: 'allowed' }, { upTo: Infinity, cell: 2 }],
+    commercial: [{ upTo: 5000, cell: 'allowed' }, { upTo: 10000, cell: 2 }, { upTo: Infinity, cell: 3 }],
+    office: [{ upTo: 1000, cell: 'allowed' }, { upTo: 2000, cell: 1 }, { upTo: 5000, cell: 2 }, { upTo: 10000, cell: 3 }, { upTo: Infinity, cell: 'not-allowed' }],
+  },
   // RULES.md P5, gazette ข้อ ๒๒ (๘) (๙) (๑๐).
-  'พ.5': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 'allowed', 'commercial-large': 2, 'office-small': 'allowed', 'office-large': 1 },
-  'ย.8': { condo: 'allowed', 'hotel-small': 2, 'hotel-large': 2, 'commercial-small': 2, 'commercial-large': 3, 'office-large': 'not-allowed' },
+  'พ.5': {
+    condo: ANY_SIZE('allowed'),
+    hotel: [{ upTo: 80, cell: 'allowed' }, { upTo: Infinity, cell: 1 }],
+    commercial: [{ upTo: 10000, cell: 'allowed' }, { upTo: Infinity, cell: 2 }],
+    office: [{ upTo: 10000, cell: 'allowed' }, { upTo: Infinity, cell: 1 }],
+  },
 };
+
+/** The P4 cell for a use of this size, with the bounds of the band it fell in. Undefined when the zone has no table. */
+export function p4Lookup(zone: ZoneId, buildingType: BuildingType, gfaM2: number, hotelRooms: number | undefined): { cell: P4Cell; over: number; upTo: number } | undefined {
+  const bands = P4_TABLE[zone]?.[buildingType];
+  if (!bands) return undefined;
+  // Without a room count the largest band, the strictest, applies.
+  const size = buildingType === 'hotel' ? hotelRooms ?? Infinity : gfaM2;
+  const i = bands.findIndex((b) => size <= b.upTo);
+  return { cell: bands[i]!.cell, over: i === 0 ? 0 : bands[i - 1]!.upTo, upTo: bands[i]!.upTo };
+}
+
+/**
+ * The law sizes office and commercial by operating area. The engine has the floor area above ground
+ * only, so the P4 lines say which band that put the use in. Empty for other uses.
+ */
+export function p4SizeBasis(buildingType: BuildingType, band: { over: number; upTo: number }): string {
+  if (buildingType !== 'office' && buildingType !== 'commercial') return '';
+  const m2 = (n: number) => n.toLocaleString('en-US');
+  const range = band.over === 0 ? `up to ${m2(band.upTo)} m²` : band.upTo === Infinity ? `over ${m2(band.over)} m²` : `over ${m2(band.over)} and up to ${m2(band.upTo)} m²`;
+  return `The size band (${range}) is taken on the floor area above ground. The law says operating area, which also counts space used below ground and outdoors`;
+}
 
 /** B52, M33-6 and M55-33 split residential from other uses. Only the condo is residential here. */
 export const IS_RESIDENTIAL: Readonly<Record<BuildingType, boolean>> = {
