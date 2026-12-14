@@ -66,16 +66,22 @@ Blank = allowed with no condition. The conditions are:
 | 2 | ROW ≥ 16 m, or within 500 m of a station | |
 | 3 | ROW ≥ 30 m, or within 500 m of a station | |
 
-Reading of the ย.10 column (CONFIRMED against the table, UNVERIFIED against the annex text):
+Reading of the use lists in the gazette clauses ข้อ ๑๕ (ย.๘), ข้อ ๑๖ (ย.๙) and ข้อ ๑๗ (ย.๑๐), re-read in the Thai text on 14 Dec (gazette pages 30–37). CONFIRMED. The earlier version of this table came from the summary table and was too strict in the small bands (marked **changed**):
 
 | Building type and size | ย.10 | ย.9 | ย.8 |
 |---|---|---|---|
-| Condo / multi-unit residential (อาคารอยู่อาศัยรวม), any size up to and over 10,000 m² | allowed, no condition | allowed | allowed |
-| Hotel ≤ 80 rooms | allowed | allowed | cond. 2 |
-| Hotel > 80 rooms | **cond. 1** | cond. 1 | cond. 2 |
-| Commercial ≤ 10,000 m² | **cond. 1** | cond. 1 | cond. 2 |
-| Commercial > 10,000 m² | **cond. 2** | cond. 2 | cond. 3 |
-| Office > 10,000 m² | **cond. 1** | cond. 2 | not allowed |
+| Condo / multi-unit residential, any size | allowed | allowed | allowed |
+| Hotel ≤ 50 rooms | allowed | allowed | **allowed (changed)** |
+| Hotel 51–80 rooms | allowed | allowed | cond. 2 |
+| Hotel > 80 rooms | cond. 1 | cond. 1 | cond. 2 |
+| Commercial ≤ 5,000 m² (operating area) | **allowed (changed)** | **allowed (changed)** | **allowed (changed)** |
+| Commercial 5,000–10,000 m² | cond. 1 | cond. 1 | cond. 2 |
+| Commercial > 10,000 m² | cond. 2 | cond. 2 | cond. 3 |
+| Office ≤ 10,000 m² | allowed | allowed | banded: ≤ 1,000 allowed; 1,000–2,000 cond. 1; 2,000–5,000 cond. 2; 5,000–10,000 cond. 3 |
+| Office > 10,000 m² | cond. 1 | **cond. 2** | not allowed |
+| Convention / exhibition centre | cond. 2 | cond. 2 | cond. 3 |
+
+Sources: ข้อ ๑๗ (๘) (๙) (๑๐) (๑๓) on gazette pages 36–37; ข้อ ๑๖ (๘) (๙) (๑๐) (๑๓); ข้อ ๑๕ (๘) (๑๑) (๑๒) (๑๕). Many other uses in these clauses (markets, bus stations, universities, amusement parks, warehouses) are not modelled.
 
 Open points (UNVERIFIED): which stations count (open or also planned), and whether "road" means the road the plot touches or any road within some distance. **How the 500 m is measured: answered, see "Station measure" under P5.** v1: the user sets "ROW of the road the plot faces" and a "within 500 m of a station" toggle.
 
