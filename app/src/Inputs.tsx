@@ -119,6 +119,9 @@ export function PlotStep(p: Props) {
           </div>
         )}
         {p.zone.warning && <p className="alert">{p.zone.warning}</p>}
+        {p.siteStatus.state === 'baked-error' ? (
+          <p className="alert">The OpenStreetMap buildings around Asok did not load ({p.siteStatus.message}), so the map shows no neighbours. The rules and the envelope do not use them.</p>
+        ) : (
         <p className="aside">
           {p.buildingCount === null
             ? 'Context: OpenStreetMap buildings around Asok'
@@ -128,6 +131,7 @@ export function PlotStep(p: Props) {
           {p.siteStatus.state === 'loading' ? ', loading more…' : p.siteStatus.state === 'error' ? `. The live update failed (${p.siteStatus.message})` : ''}.
           {p.hiddenCount > 0 && ` Existing buildings on the plot are hidden (${p.hiddenCount}).`}
         </p>
+        )}
       </section>
     </>
   )

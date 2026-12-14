@@ -122,7 +122,14 @@ export function MapView(props: Props) {
         const d = Math.hypot(p.x - e.point.x, p.y - e.point.y)
         if (d < best) [best, dragged] = [d, i]
       })
-      if (dragged !== null || pointInRing([e.lngLat.lng, e.lngLat.lat], ring)) cb.current.onDragging(true)
+      // A midpoint handle sits on the boundary, where pointInRing may say no: count it as a drag too, so
+      // the slow panel work waits for the release there as well.
+      const onMidpoint = ring.some((c, i) => {
+        const n = ring[(i + 1) % ring.length]
+        const p = map.project([(c[0] + n[0]) / 2, (c[1] + n[1]) / 2])
+        return Math.hypot(p.x - e.point.x, p.y - e.point.y) < 14
+      })
+      if (dragged !== null || onMidpoint || pointInRing([e.lngLat.lng, e.lngLat.lat], ring)) cb.current.onDragging(true)
     })
     // On the window, so a release outside the map still ends the drag.
     const release = () => {

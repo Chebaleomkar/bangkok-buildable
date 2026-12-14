@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { STATUS_WORDS } from '../wording'
+import { ruleLinks } from '../sources'
 import { fmtComparison, fmtValue, prose } from '../format'
 import type { DesignView, FindingLine } from './types'
 
@@ -72,9 +73,7 @@ export const Checklist = memo(function Checklist({ design, focusedLineId, onFocu
                     <span className="dui-meta">
                       <span className={`dui-status dui-status-${l.status.toLowerCase()}`}>{STATUS_WORDS[l.status]}</span>
                       {l.sourceUrl ? (
-                        <a href={l.sourceUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                          Source
-                        </a>
+                        <SourceLinks ruleId={l.ruleId} fallback={l.sourceUrl} />
                       ) : l.status !== 'ENGINE' ? (
                         <span className="dui-pending">Source pending</span>
                       ) : null}
@@ -102,3 +101,20 @@ export const Checklist = memo(function Checklist({ design, focusedLineId, onFocu
     </section>
   )
 })
+
+/** The official source, and an archived copy when the rule has one. Clicks don't toggle the row. */
+function SourceLinks({ ruleId, fallback }: { ruleId: string; fallback: string }) {
+  const { official, archive } = ruleLinks(ruleId)
+  return (
+    <>
+      <a href={official ?? fallback} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+        Source
+      </a>
+      {archive && (
+        <a href={archive.url} target="_blank" rel="noreferrer" title={archive.label} onClick={(e) => e.stopPropagation()}>
+          archived copy
+        </a>
+      )}
+    </>
+  )
+}

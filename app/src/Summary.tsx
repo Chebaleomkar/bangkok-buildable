@@ -1,13 +1,13 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { RULES, type EngineResult, type RuleId } from '@engine'
+import { RULES, type RuleId } from '@engine'
 import type { DesignView } from './design-ui'
-import type { Costs } from './engineBridge'
+import type { Costs, ShownResult } from './engineBridge'
 import { summaryText } from './summaryText'
 import { fmt, prose } from './format'
 import { capital, shortName, splitFarPair } from './wording'
 import { Term } from './Glossary'
 
-type Analysed = Extract<EngineResult, { status: 'ok' }>
+type Analysed = Extract<ShownResult, { status: 'ok' }>
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
@@ -15,7 +15,7 @@ const m2 = (n: number) => `${fmt(n)} m²`
  * The answer card at the top of the answer step: what can be built, then Allowed against Fits, the rule that
  * limits it, and a link to the explanation. Every figure is the engine's.
  */
-export const Summary = memo(function Summary({ result, costs, zoneLabel, design, onWhy }: { result: EngineResult | null; costs: Costs | null; zoneLabel: string; design: DesignView | null; onWhy(): void }) {
+export const Summary = memo(function Summary({ result, costs, zoneLabel, design, onWhy }: { result: ShownResult | null; costs: Costs | null; zoneLabel: string; design: DesignView | null; onWhy(): void }) {
   if (!result || result.status !== 'ok') return null
   return <Headline r={result} costs={costs} zoneLabel={zoneLabel} design={design} onWhy={onWhy} />
 })

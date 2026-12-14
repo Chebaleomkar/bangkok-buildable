@@ -18,7 +18,15 @@ export type SolidSlab = {
   polygon: [number, number, number][][]
 }
 
-export type Analysis = { result: EngineResult; solids: SolidSlab[] }
+/**
+ * The engine's answer as the worker sends it: each slab without its polygons, which `solids` already carries
+ * (about 167 KB of a 260 KB answer on the demo plot). The app reads only the slab count, the first and last
+ * slab and their setbacks.
+ */
+type WithoutPolygons<R> = R extends { slabs: (infer S)[] } ? Omit<R, 'slabs'> & { slabs: Omit<S, 'polygons'>[] } : R
+export type ShownResult = WithoutPolygons<EngineResult>
+
+export type Analysis = { result: ShownResult; solids: SolidSlab[] }
 
 /** Cost of every geometric rule. For a rule that is off, the cost it would have if switched back on. */
 export type Costs = { byRule: Partial<Record<RuleId, RuleCost>>; designs: DesignsState }
@@ -40,7 +48,12 @@ export function runAnalyze(input: EngineInput): Analysis {
       polygon: polygon.map((ring) => ring.map(([lon, lat]): [number, number, number] => [lon, lat, slab.baseZ])),
     })),
   )
-  return { result, solids }
+  const slabs = result.slabs.map((s) => {
+    const slab: Partial<typeof s> = { ...s }
+    delete slab.polygons
+    return slab as Omit<typeof s, 'polygons'>
+  })
+  return { result: { ...result, slabs }, solids }
 }
 
 export function runCosts(input: EngineInput): Costs {

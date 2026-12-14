@@ -1,17 +1,18 @@
 import { memo } from 'react'
-import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type EngineResult, type RuleCost, type RuleId } from '@engine'
-import type { Costs } from './engineBridge'
+import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type RuleCost, type RuleId } from '@engine'
+import type { Costs, ShownResult } from './engineBridge'
 import { edgeName } from './theme'
+import { ruleLinks } from './sources'
 import { fmt, prose } from './format'
 import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
-type Analysed = Exclude<EngineResult, { status: 'invalid' }>
+type Analysed = Exclude<ShownResult, { status: 'invalid' }>
 
 type Props = {
   /** The answer tab (outcome, budget, floors) or the rules tab (switches, costs, eligibility). */
   part: 'answer' | 'rules'
-  result: EngineResult | null
+  result: ShownResult | null
   error: string | null
   defaults: { edge: number; widthM: number; origin: 'estimate' | 'sourced' }[]
   costs: Costs | null
@@ -211,6 +212,7 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
   const { rule } = a
   const geometric = rule.kind === 'footprint-offset' || rule.kind === 'height-plane'
   const value = ruleValue(rule.id, r)
+  const links = ruleLinks(rule.id)
   return (
     <li className={`rule${on ? '' : ' off'}`}>
       <div className="rule-head">
@@ -228,7 +230,8 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
       {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
       <p className="source">
-        <a href={rule.source.url} target="_blank" rel="noreferrer" title={rule.source.thai ?? undefined}>{rule.source.document}, {rule.source.clause}</a>
+        <a href={links.official ?? rule.source.url} target="_blank" rel="noreferrer" title={rule.source.thai ?? undefined}>{rule.source.document}, {rule.source.clause}</a>
+        {links.archive && <a className="archive" href={links.archive.url} target="_blank" rel="noreferrer" title={links.archive.label}>archived copy</a>}
         <span className="rid-small">{rule.id}</span>
       </p>
     </li>

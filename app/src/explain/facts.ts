@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId, type RuleStatus } from '@engine'
+import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type BuildingType, type EngineInput, type RuleId, type RuleStatus } from '@engine'
 import gapsRaw from '../../../research/gaps.md?raw'
-import type { Costs } from '../engineBridge'
+import type { Costs, ShownResult } from '../engineBridge'
 import { fmt, prose } from '../format'
 import { edgeName } from '../theme'
 
@@ -81,7 +81,7 @@ export interface DesignFact {
 
 export interface ExplainSource {
   input: EngineInput | null
-  result: EngineResult | null
+  result: ShownResult | null
   costs: Costs | null
 }
 

@@ -5,7 +5,7 @@ import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
 import { createEngineClient, type EngineClient } from './workerClient'
 import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
-import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
+import type { Analysis, Costs, Job, ShownResult, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
@@ -125,7 +125,7 @@ export default function App() {
    * hidden neighbours and the site load use the outline from the start of the drag, the panel keeps the
    * answer from then, and rule costs and designs wait for the release. Null when not dragging.
    */
-  const [drag, setDrag] = useState<{ ring: Pt[] | null; result: EngineResult | null; input: EngineInput | null } | null>(null)
+  const [drag, setDrag] = useState<{ ring: Pt[] | null; result: ShownResult | null; input: EngineInput | null } | null>(null)
   const slowRing = drag ? drag.ring : ring
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
