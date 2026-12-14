@@ -13,7 +13,7 @@ const YEAR = 2026
 /** Below this the shadows run off the map and say nothing useful. */
 const MIN_ALTITUDE_DEG = 2
 /** Opaque shade colour: the blend takes the darker of this and the ground. */
-const SHADE: [number, number, number, number] = [214, 212, 207, 255]
+const SHADE: [number, number, number, number] = [196, 195, 190, 255]
 
 /** Epoch ms for a Bangkok wall-clock time, independent of the machine's time zone. */
 export const bangkokTimestamp = (m: SunMoment) =>
@@ -85,6 +85,8 @@ export function sunShadowLayer(casters: readonly ViewVolume[], moment: SunMoment
     data: pieces,
     getPolygon: (r) => r,
     getFillColor: SHADE,
+    // The min blend needs full opacity: deck's default 0.8 left the shade invisible over the basemap.
+    opacity: 1,
     updateTriggers: { getPolygon: [moment.month, moment.day, moment.hour] },
     parameters: { depthWriteEnabled: false, blend: true, blendColorOperation: 'min', blendAlphaOperation: 'max' },
   })

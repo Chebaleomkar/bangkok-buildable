@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
-import type { PickingInfo } from '@deck.gl/core'
+import type { Layer, PickingInfo } from '@deck.gl/core'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -14,6 +14,8 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
 import { openRing, type Pt } from './geo'
 import type { SolidSlab } from './engineBridge'
+import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
+import type { SunMoment } from './design-ui/sun'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
 import { ACCENT_RGB, ESTIMATED_RGB, GREY_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
@@ -39,6 +41,11 @@ type Props = {
   solids: SolidSlab[]
   greyed: boolean
   crossing: Pt | null
+  /** The selected concept design: drawn in 3D, and the envelope dims behind it. */
+  design: DesignView | null
+  focusedLineId: string | null
+  /** Sun moment for shadows, or null for none. */
+  sun: SunMoment | null
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
@@ -68,7 +75,8 @@ function tooltip({ object, layer }: PickingInfo) {
 }
 
 export function MapView(props: Props) {
-  const { mode, plot, roads, buildings, solids, greyed, crossing, handleRef } = props
+  const { mode, plot, roads, buildings, solids, greyed, crossing, design, focusedLineId, sun, handleRef } = props
+  const dim = design !== null
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
   const [beforeId, setBeforeId] = useState<string>()
@@ -314,17 +322,28 @@ export function MapView(props: Props) {
         getElevation: (s) => s.topZ - s.baseZ,
         extruded: true,
         wireframe: true,
-        pickable: true,
+        pickable: !dim,
         autoHighlight: true,
         highlightColor: [...ACCENT_RGB, 150],
-        getFillColor: (s) => (greyed ? [...GREY_RGB, 50] : s.withinCap ? [...ACCENT_RGB, 26] : [...ACCENT_RGB, 9]),
-        getLineColor: (s) => (greyed ? [...GREY_RGB, 160] : s.withinCap ? [...ACCENT_RGB, 150] : [...ACCENT_RGB, 60]),
+        getFillColor: (s) => (greyed ? [...GREY_RGB, 50] : dim ? [...ACCENT_RGB, 6] : s.withinCap ? [...ACCENT_RGB, 26] : [...ACCENT_RGB, 9]),
+        getLineColor: (s) => (greyed ? [...GREY_RGB, 160] : dim ? [...ACCENT_RGB, 40] : s.withinCap ? [...ACCENT_RGB, 150] : [...ACCENT_RGB, 60]),
         lineWidthMinPixels: 1,
-        updateTriggers: { getFillColor: greyed, getLineColor: greyed },
+        updateTriggers: { getFillColor: [greyed, dim], getLineColor: [greyed, dim] },
         parameters: { depthWriteEnabled: false },
       }),
-    [solids, greyed, at],
+    [solids, greyed, dim, at],
   )
+
+  const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
+
+  // Casters: the context buildings near the plot and the selected design. Rebuilt only when one of them or the moment changes.
+  const shadowLayer = useMemo(() => {
+    if (!sun || !plot) return null
+    const [lon0, lat0] = plot[0]
+    const near = buildings.filter((b) => Math.abs(b.ring[0][0] - lon0) < 0.002 && Math.abs(b.ring[0][1] - lat0) < 0.002)
+    const casters = [...near.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), ...(design?.volumes ?? [])]
+    return sunShadowLayer(casters, sun, at)
+  }, [sun, plot, buildings, design, at])
 
   const edgeLayers = useMemo(() => {
     const picking = mode === 'roads'
@@ -407,8 +426,8 @@ export function MapView(props: Props) {
   }, [buildings, beforeId])
 
   useEffect(() => {
-    overlay.current?.setProps({ layers: [buildingLayer, envelopeLayer, ...edgeLayers, ...crossingLayers] })
-  }, [buildingLayer, envelopeLayer, edgeLayers, crossingLayers])
+    overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayers, ...crossingLayers] })
+  }, [shadowLayer, buildingLayer, designLayerList, envelopeLayer, edgeLayers, crossingLayers])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

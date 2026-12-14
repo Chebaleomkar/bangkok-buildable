@@ -10,6 +10,11 @@ import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
 import { Inputs } from './Inputs'
 import { Results } from './Results'
+import { DesignsPane } from './DesignsPane'
+import { toDesignView, WORST_CASE } from './design-ui'
+import type { SunMoment } from './design-ui/sun'
+
+export type Tab = 'rules' | 'designs'
 
 export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'ready'
 
@@ -35,6 +40,10 @@ export default function App() {
   const [costs, setCosts] = useState<Costs | null>(null)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
+  const [tab, setTab] = useState<Tab>('rules')
+  const [pickedDesign, setPickedDesign] = useState<string | null>(null)
+  const [focusedLine, setFocusedLine] = useState<string | null>(null)
+  const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
   const clients = useRef<{ analyze: ReturnType<typeof createEngineClient<Job & { kind: 'analyze' }>>; costs: ReturnType<typeof createEngineClient<Job & { kind: 'costs' }>> } | null>(null)
@@ -158,8 +167,25 @@ export default function App() {
 
   const result = input ? analysis?.result ?? null : null
 
+  // Switching tabs keeps the tab bar at the top of the panel, so the new content starts in view.
+  const showTab = (next: Tab, button: HTMLElement) => {
+    setTab(next)
+    const bar = button.parentElement
+    const panel = bar?.closest('.panel')
+    if (bar && panel && panel.scrollTop > bar.offsetTop) return
+    requestAnimationFrame(() => bar?.scrollIntoView({ block: 'start' }))
+  }
+
+  const designsState = input ? costs?.designs ?? null : null
+  const designViews = useMemo(() => {
+    if (!input || designsState?.state !== 'ready') return []
+    return designsState.designs.map((d) => toDesignView(d, { plot: input.plot, roads: input.roads ?? [] }))
+  }, [designsState, input])
+  const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
+  const shown = tab === 'designs' ? selected : null
+
   return (
-    <div className="app">
+    <div className={`app tab-${tab}`}>
       <aside className="panel">
         <header className="masthead">
           <h1>Bangkok Buildable</h1>
@@ -193,6 +219,30 @@ export default function App() {
           onBuildingType={setBuildingType}
           onHeights={setHeights}
         />
+        <div className="tabs" role="tablist" aria-label="Results">
+          <button type="button" role="tab" aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
+            Rules and envelope
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'designs'} onClick={(e) => showTab('designs', e.currentTarget)}>
+            Designs{designViews.length ? ` (${designViews.length})` : ''}
+          </button>
+        </div>
+        {tab === 'designs' ? (
+          <DesignsPane
+            gate={gate}
+            state={designsState}
+            designs={designViews}
+            selected={selected}
+            focusedLineId={focusedLine}
+            moment={moment}
+            onSelect={(id) => {
+              setPickedDesign(id)
+              setFocusedLine(null)
+            }}
+            onFocusLine={(id) => setFocusedLine((cur) => (cur === id ? null : id))}
+            onMoment={setMoment}
+          />
+        ) : (
         <Results
           gate={gate}
           result={result}
@@ -203,6 +253,7 @@ export default function App() {
           greyed={zone.blocked !== null}
           onToggleRule={toggleRule}
         />
+        )}
       </aside>
       <MapView
         mode={mode}
@@ -212,6 +263,9 @@ export default function App() {
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         greyed={zone.blocked !== null}
         crossing={crossing}
+        design={shown}
+        focusedLineId={focusedLine}
+        sun={tab === 'designs' ? moment : null}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}

@@ -72,7 +72,6 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
       <Floors r={result} />
       <Eligibility r={result} />
-      <Designs costs={costs} />
     </div>
   )
 })
@@ -338,22 +337,6 @@ function Eligibility({ r }: { r: Analysed }) {
           )
         })}
       </ul>
-    </section>
-  )
-}
-
-function Designs({ costs }: { costs: Costs | null }) {
-  const d = costs?.designs
-  return (
-    <section className="designs">
-      <h2>Concept designs</h2>
-      {!d || d.state === 'coming' ? (
-        <p className="aside">Designs coming. Tower on podium, twin slabs, courtyard block and a floor-area optimiser will sit inside this envelope, each checked rule by rule.</p>
-      ) : d.state === 'failed' ? (
-        <p className="alert">The design generator failed: {d.message}</p>
-      ) : (
-        <p className="aside">{d.names.length} concept designs generated: {d.names.join(', ')}.</p>
-      )}
     </section>
   )
 }
