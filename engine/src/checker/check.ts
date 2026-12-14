@@ -420,9 +420,9 @@ export function check(input: CheckInput): CheckResult {
   lines.push(makeLine('M33-2', `Access road width (${gfaM2 > m332.largeProjectAboveM2 ? 'over' : 'up to'} ${m332.largeProjectAboveM2} m²)`, { required: needRow, measured: widestRow, unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
   lines.push(makeLine('M33-2', `Plot frontage on a road ≥ ${needRow} m wide`, { required: m332.minFrontageM, measured: longestFrontage(plot, needRow), unit: 'm', comparison: '>=', applicable: special, note: special ? '' : 'Not a high-rise or extra-large building.' }));
 
-  // B52(6) + B53, arithmetic only. A building passes on B53 (frontage over 1/8 of its perimeter,
+  // B52(6)+B53, arithmetic only. A building passes on B53 (frontage over 1/8 of its perimeter,
   // within 20 m of the road) or on B52(6) (front space wide enough, along 1/6 of its perimeter).
-  const f = RULES['B52(6) + B53'].params;
+  const f = RULES['B52(6)+B53'].params;
   const frontApplies = floors > f.appliesAboveFloors || heightM > f.appliesAboveHeightM;
   const front = new Worst();
   for (const b of buildings) {
@@ -439,7 +439,7 @@ export function check(input: CheckInput): CheckResult {
     const slack = onB53 || frontDistance >= frontSpace - LENGTH_TOL_M ? frontage - need : -Infinity;
     front.offer(slack, { required: need, measured: frontage, where: `volume ${ground.index}, ${frontDistance.toFixed(1)} m from the road on edge ${road.index}, perimeter ${perimeter.toFixed(1)} m, tested on ${onB53 ? 'B53 (1/8 of perimeter)' : 'B52(6) (1/6 of perimeter)'}` });
   }
-  const frontLine = worstLine('B52(6) + B53', RULES['B52(6) + B53'].label, front, '>=', 'No ground-level volume.');
+  const frontLine = worstLine('B52(6)+B53', RULES['B52(6)+B53'].label, front, '>=', 'No ground-level volume.');
   if (!frontApplies) {
     frontLine.result = 'N/A';
     frontLine.pass = true;

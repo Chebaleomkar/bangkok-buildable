@@ -304,6 +304,16 @@ export function analyze(input: EngineInput): EngineResult {
     const out = ring.map((p) => plot.frame.toLonLat(p));
     return [...out, out[0]!];
   };
+  // Storeys in one height class share a region, so each region is projected once.
+  const projected = new Map<object, MultiPolygonCoords>();
+  const polygonsOf = (region: LocalEnvelope['slabs'][number]['region']) => {
+    let polygons = projected.get(region);
+    if (!polygons) {
+      polygons = toPolygons(region).map((polygon) => polygon.map(close));
+      projected.set(region, polygons);
+    }
+    return polygons;
+  };
   const base: AnalysisBase = {
     zone,
     buildingType: input.buildingType,
@@ -322,7 +332,7 @@ export function analyze(input: EngineInput): EngineResult {
       topZ: s.topZ,
       heightClass: s.heightClass,
       areaM2: s.region.areaM2,
-      polygons: toPolygons(s.region).map((polygon) => polygon.map(close)),
+      polygons: polygonsOf(s.region),
       setbacks: s.demands,
     })),
     envelopeHeightM,

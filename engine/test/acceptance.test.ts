@@ -347,11 +347,15 @@ describe('10. the same rectangle as พ.5 (2013 plan): FAR 10 equals the M33-5 c
     expect(r.budgets.openSpace.bindingRuleIds).toEqual(['P2', 'B52(1)/(2)']);
   });
 
-  it('treats the unsourced พ.5 use table as allowed and unverified, never as a sourced pass', () => {
-    const p4 = r.eligibility.find((l) => l.ruleId === 'P4')!;
+  it('reads the พ.5 use table (RULES.md P5): a condo is allowed with no condition', () => {
+    expect(r.eligibility.find((l) => l.ruleId === 'P4')).toMatchObject({ pass: true, unverifiedAllowed: false, finding: 'Allowed' });
+  });
+
+  it('treats a zone with no sourced use table as allowed and unverified, never as a sourced pass', () => {
+    const p4 = ok(analyze({ ...RECT_40x60, zone: 'พ.4' })).eligibility.find((l) => l.ruleId === 'P4')!;
     expect(p4).toMatchObject({ pass: true, unverifiedAllowed: true });
     expect(p4.finding).toContain('UNVERIFIED');
-    expect(p4.finding).toContain('พ.5 (2013 plan)');
+    expect(p4.finding).toContain('พ.4 (2013 plan)');
   });
 
   it('checks end to end: the envelope up to the cap (storeys 1–19, 23,860.2 m²) passes every row', () => {
@@ -360,7 +364,8 @@ describe('10. the same rectangle as พ.5 (2013 plan): FAR 10 equals the M33-5 c
     expect(result.summary.far).toBeCloseTo(23860.2 / 2400, 3);
     expect(result.lines.find((l) => l.ruleId === 'P1')).toMatchObject({ required: 10, result: 'PASS' });
     expect(result.lines.find((l) => l.ruleId === 'M33-5')).toMatchObject({ required: 10, result: 'PASS' });
-    expect(result.lines.find((l) => l.ruleId === 'P4')).toMatchObject({ result: 'INFO', pass: true });
+    expect(result.lines.find((l) => l.ruleId === 'P4')).toMatchObject({ result: 'PASS', pass: true });
+    expect(checked(check({ ...input, zone: 'พ.4', volumes: slabVolumes(r.slabs.slice(0, 10)) })).lines.find((l) => l.ruleId === 'P4')).toMatchObject({ result: 'INFO', pass: true });
     // One more storey takes it to 24,794 m², FAR 10.33: both caps fail together. Open space still holds (3% × 24,794 = 743.8 ≤ 1,056).
     const over = checked(check({ ...input, volumes: slabVolumes(r.slabs.slice(0, 20)) }));
     expect(over.summary.failedRuleIds).toEqual(['P1', 'M33-5']);

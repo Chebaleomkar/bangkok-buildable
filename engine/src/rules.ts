@@ -11,6 +11,8 @@ const MR33 = 'Ministerial Regulation 33 (B.E. 2535), English translation';
 const MR33_URL = 'https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf';
 const PLAN_TABLE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), BMA summary table';
 const PLAN_URL = 'https://www.feasyonline.com/assets/documents/landuse/1001.pdf';
+const PLAN_GAZETTE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), gazette text';
+const PARKING_URL = 'https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/03_Yota/Legis_Building_2544.pdf';
 const MR33_NOTE = 'Translation only; the Thai text of MR 33 was not read.';
 
 export const RULES = {
@@ -31,6 +33,36 @@ export const RULES = {
     appliesTo: 'Whole plot; the ratio comes from the zone table',
     status: 'CONFIRMED',
     source: { document: PLAN_TABLE, clause: 'OSR row, footnote ข', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
+  },
+  P2b: {
+    id: 'P2b',
+    label: 'Permeable planted ground, at least half of the open space',
+    kind: 'area-budget',
+    params: { permeableShare: 0.5 },
+    appliesTo: 'Whole plot, every zone',
+    status: 'CONFIRMED',
+    statusNote: 'Taking "open space" as the open space the rules require is UNVERIFIED. Planting is not modelled, so this is reported as a requirement and never as PASS or FAIL.',
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๗–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค', url: PLAN_URL, thai: 'และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง' },
+  },
+  P3b: {
+    id: 'P3b',
+    label: 'What counts as floor area for FAR',
+    kind: 'flag',
+    params: {},
+    appliesTo: 'Whole project',
+    status: 'UNVERIFIED',
+    statusNote: 'ASSUMPTION (ruling, 14 Dec): FAR counts every roofed floor, parking floors included. The gazette definition lists no exempt floors.',
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๔', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมทุกชั้นของอาคารทุกหลังต่อพื้นที่ดินที่ใช้เป็นที่ตั้งอาคาร' },
+  },
+  P6: {
+    id: 'P6',
+    label: 'FAR bonus measures (not modelled)',
+    kind: 'flag',
+    params: { maxBonusPercent: 20 },
+    appliesTo: 'Whole project',
+    status: 'CONFIRMED',
+    statusNote: 'Not applied. The FAR cap shown is the base FAR. A bonus of up to +20% is possible with documented measures the engine does not model.',
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๕๑–๕๗', url: 'https://webportal.bangkok.go.th/public/user_files_editor/76/law/tk10.pdf', thai: 'ให้มีอัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดินรวมกันเพิ่มได้ไม่เกินร้อยละยี่สิบ' },
   },
   P3: {
     id: 'P3',
@@ -85,10 +117,14 @@ export const RULES = {
     id: 'B50',
     label: 'Setback from the road, by road width',
     kind: 'footprint-offset',
-    params: { narrowRoadBelowM: 10, narrowFromCentreM: 6, midRoadUpToM: 20, midRoadFraction: 0.1, wideFromBoundaryM: 2 },
+    params: {
+      narrowRoadBelowM: 10, narrowFromCentreM: 6, midRoadUpToM: 20, midRoadFraction: 0.1, wideFromBoundaryM: 2,
+      veryNarrowRoadBelowM: 6, veryNarrowFromCentreM: 3,
+      exemptMaxFloors: 3, exemptMaxHeightM: 10, exemptMaxAreaM2: 1000,
+    },
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'Road width is taken as right of way (UNVERIFIED). The exemption for small residential buildings is not applied.',
+    statusNote: 'Road width is taken as right of way (UNVERIFIED). The small-residential exemption is UNVERIFIED: RULES.md quotes no Thai text for it. It is applied to a residential building of at most 3 floors and at most 10 m and at most 1,000 m² (the stricter reading of the "or"). On a road under 6 m an exempt building still keeps 3 m from the centre line.',
     source: { document: BYLAW, clause: 'ข้อ ๕๐', url: BYLAW_URL, thai: 'ข้อ ๕๐ … (๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ตั้งแต่ ๑๐ เมตรขึ้นไป แต่ไม่เกิน ๒๐ เมตร … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … เกิน ๒๐ เมตรขึ้นไป … อย่างน้อย ๒ เมตร' },
   },
   'M55-41': {
@@ -148,8 +184,8 @@ export const RULES = {
     status: 'CONFIRMED',
     source: { document: BYLAW, clause: 'ข้อ ๕๒ (๑), (๒)', url: BYLAW_URL, thai: 'ข้อ ๕๒ (๑) อาคารอยู่อาศัย ต้องมีที่ว่างไม่น้อยกว่า ๓๐ ใน ๑๐๐ ส่วนของพื้นที่ที่ดิน' },
   },
-  'B52(6) + B53': {
-    id: 'B52(6) + B53',
+  'B52(6)+B53': {
+    id: 'B52(6)+B53',
     label: 'Front open space and frontage as a share of the building perimeter',
     kind: 'eligibility',
     params: { appliesAboveFloors: 2, appliesAboveHeightM: 8, frontSpaceM: 6, frontSpaceOver3FloorsM: 12, tallAboveFloors: 3, perimeterFractionB52: 1 / 6, internalRoadM: 6, perimeterFractionB53: 1 / 8, maxFrontDistanceB53M: 20 },
@@ -247,6 +283,35 @@ export const RULES = {
     statusNote: `${MR33_NOTE} Not measured by the engine.`,
     source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
   },
+  PK1: {
+    id: 'PK1',
+    label: 'Which buildings must provide car parking',
+    kind: 'eligibility',
+    params: { condoUnitMinM2: 60, officeMinM2: 300, commercialMinM2: 300, largeBuildingAboveM2: 2000, largeBuildingFromHeightM: 15, largeBuildingTallAboveM2: 1000 },
+    appliesTo: 'By use and size',
+    status: 'CONFIRMED',
+    source: { document: BYLAW, clause: 'ข้อ ๘๓; ข้อ ๒ (๑๐๑)', url: PARKING_URL, thai: '(๓) อาคารอยู่อาศัยรวมหรืออาคารชุด ที่มีพื้นที่ห้องชุดแต่ละห้องชุดตั้งแต่ ๖๐ ตารางเมตรขึ้นไป' },
+  },
+  PK2: {
+    id: 'PK2',
+    label: 'Number of car spaces by use',
+    kind: 'area-budget',
+    params: { condoCarsPerUnit: 1, hotelFirstRooms: 30, hotelFirstCars: 10, hotelRoomsPerCar: 5, hotelLargeAboveRooms: 100, hotelLargeRoomsPerCar: 10, officeM2PerCar: 60, commercialM2PerCar: 60 },
+    appliesTo: 'Buildings PK1 lists',
+    status: 'CONFIRMED',
+    statusNote: 'A fraction of a car counts as one car.',
+    source: { document: BYLAW, clause: 'ข้อ ๘๔', url: PARKING_URL, thai: '(๓) อาคารอยู่อาศัยรวมหรืออาคารชุด ให้มีที่จอดรถ ๑ คันต่อ ๑ ห้องชุด; (๒) โรงแรมที่มีห้องพักไม่เกิน ๑๐๐ ห้อง ให้มีที่จอดรถไม่น้อยกว่า ๑๐ คัน สำหรับห้องพัก ๓๐ ห้องแรก ส่วนที่เกิน ๓๐ ห้องให้มีที่จอดรถ ๑ คันต่อจำนวนห้องพัก ๕ ห้อง' },
+  },
+  PK3: {
+    id: 'PK3',
+    label: 'Large building: 1 car per 120 m², or the sum by use, whichever is greater',
+    kind: 'area-budget',
+    params: { largeBuildingM2PerCar: 120 },
+    appliesTo: 'Large buildings (PK1)',
+    status: 'CONFIRMED',
+    statusNote: 'Which floors count in the building area is UNVERIFIED. The engine uses the GFA.',
+    source: { document: BYLAW, clause: 'ข้อ ๘๔ (๑๖), ข้อ ๘๕', url: PARKING_URL, thai: '(๑๖) อาคารขนาดใหญ่ ให้มีที่จอดรถ ๑ คันต่อพื้นที่อาคาร ๑๒๐ ตารางเมตร หรือให้มีที่จอดรถตามจำนวนที่กำหนดของแต่ละประเภทของอาคารที่ใช้เป็นที่ประกอบกิจการในอาคารขนาดใหญ่นั้นรวมกัน ทั้งนี้ให้ถือที่จอดรถจำนวนที่มากกว่าเป็นเกณฑ์บังคับ' },
+  },
 } as const satisfies Record<RuleId, RuleRecord>;
 
 export const RULE_IDS = Object.keys(RULES) as RuleId[];
@@ -288,6 +353,8 @@ export type P4Band = 'condo' | 'hotel-small' | 'hotel-large' | 'commercial-small
 export const P4_TABLE: Readonly<Partial<Record<ZoneId, Readonly<Record<P4Band, P4Cell>>>>> = {
   'ย.10': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 1, 'commercial-large': 2, 'office-large': 1 },
   'ย.9': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 1, 'commercial-large': 2, 'office-large': 2 },
+  // RULES.md P5, gazette ข้อ ๒๒ (๘) (๙) (๑๐).
+  'พ.5': { condo: 'allowed', 'hotel-small': 'allowed', 'hotel-large': 1, 'commercial-small': 'allowed', 'commercial-large': 2, 'office-large': 1 },
   'ย.8': { condo: 'allowed', 'hotel-small': 2, 'hotel-large': 2, 'commercial-small': 2, 'commercial-large': 3, 'office-large': 'not-allowed' },
 };
 
