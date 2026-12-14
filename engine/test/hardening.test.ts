@@ -334,7 +334,7 @@ describe('P7: the parts that are not computed never read as a pass', () => {
       ['NOT_CHECKED', expect.stringMatching(/^Plot within \d+ m of road: not checked$/)],
     ]);
     // No line anywhere says it was not checked and also says PASS.
-    for (const l of r.eligibility) if (/not checked/i.test(l.finding)) expect(l.result).toBe('NOT_CHECKED');
+    for (const l of r.eligibility) if (/not checked/i.test(l.finding)) expect([l.result, l.notChecked]).toEqual(['NOT_CHECKED', true]);
     const checked = check({ ...hotel, volumes: [box(6, 6, 34, 26, 0, 20)] });
     if (checked.status !== 'checked') throw new Error('invalid');
     expect(checked.lines.filter((l) => l.ruleId === 'P7').map((l) => l.result)).toEqual(['PASS', 'INFO', 'INFO']);

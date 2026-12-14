@@ -17,6 +17,8 @@ export interface EligibilityLine {
   unverifiedAllowed: boolean;
   requirement: string;
   finding: string;
+  /** True exactly when result is 'NOT_CHECKED'. */
+  notChecked?: boolean;
 }
 
 export interface EligibilityInput {
@@ -74,7 +76,7 @@ export function p4Band(buildingType: BuildingType, gfaM2: number, hotelRooms: nu
 export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] {
   const { plot, zone, buildingType, gfaM2 } = input;
   const lines: EligibilityLine[] = [];
-  const add = (line: Omit<EligibilityLine, 'result'>, notChecked = false) => lines.push({ ...line, result: notChecked ? 'NOT_CHECKED' : !line.pass ? 'FAIL' : line.unverifiedAllowed ? 'UNVERIFIED' : 'PASS' });
+  const add = (line: Omit<EligibilityLine, 'result'>, notChecked = false) => lines.push({ ...line, ...(notChecked ? { notChecked } : {}), result: notChecked ? 'NOT_CHECKED' : !line.pass ? 'FAIL' : line.unverifiedAllowed ? 'UNVERIFIED' : 'PASS' });
   const widestRow = Math.max(0, ...plot.edges.map((e) => e.rowWidthM ?? 0));
 
   const p4 = RULES.P4.params;
