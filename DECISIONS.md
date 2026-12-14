@@ -46,3 +46,12 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **The demo plot loads from a button, not on page load** — a shape drawn on load confused Omkar, so the user should start the action — n/a.
 - **Sukhumvit Road's ROW has no default; the user types it** — OSM has no width for it, and we haven't found a cited number — use the BMA road register.
 - **Existing buildings on the drawn plot are hidden from the 3D context** — otherwise they cut through the envelope and confuse the picture — show them as a ghost outline that can be switched on.
+- **The demo plot stays the Robinson footprint (OSM), labelled illustrative** — Omkar's call: the only odd-shaped 2,000–4,000 m² site on a wide road inside พ.5, and old malls really do get redeveloped — a surveyed parcel.
+- **FAR counts every roofed floor, parking included, and the UI says so** — Omkar's call: no source excludes parking (P3b), so the cautious reading never overstates — confirm with a BMA permit officer.
+- **FAR bonuses (up to +20%, P6) are named in the UI but not applied** — Omkar's call: they need certificates that don't exist at concept stage — a bonus toggle for water retention and energy.
+- **Sukhumvit ROW defaults to 30 m, editable** — BMA Public Works figure quoted in Khaosod (RULES §4), replacing the earlier "no default" decision — a survey or DOH record.
+- **The 500 m station rule is measured from the platform boundary to the nearest point of the plot, with a user toggle** — BMA manual wording (P5, single source) — compute it from station platform polygons.
+- **Parking requirement per option uses bylaw art. 83–85 (PK1–PK3)** — parking drives basements and cost (Silicon Bricks pitfall 3) — model stall and ramp layouts.
+- **Required open space is the largest of plan OSR, 30% of land and 30% of the largest floor, and ≥ 50% of it must be permeable planting (P2b)** — the gazette sets the plan OSR as a floor above building control and adds the planting rule — confirm the reading with an architect.
+- **The B50 small-building exemption applies only if residential AND ≤ 3 floors AND ≤ 10 m AND ≤ 1,000 m²** — the eval found the engine never applied it. Read strictly, consistent with B54; no Thai text found — source the Thai clause.
+- **The eval result is 94/97 (96.9%) on 8 hand-derived cases; both disagreements are routed (B50 exemption; a 2.1 m² arc approximation on the L-plot)** — independent check, with expected values committed first (355036e) — more cases from real permit drawings.
