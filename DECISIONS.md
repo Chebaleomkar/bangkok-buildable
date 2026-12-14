@@ -34,3 +34,4 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **The demo zone is พ.5 (2013 plan) at Asok, not ย.10** — the official BMA 1:15,000 district sheets (Watthana 1039, Khlong Toei 1033, via Wayback, georeferenced to ±20 m) put the Asok junction in the red พ.๕-๓ block. Omkar chose to stay at Asok, where the best OSM heights are and where prime plots trade — the official GIS layer from a Thai network.
 - **The demo plot sits at least 30 m inside the traced zone edge** — the trace is only good to ±20 m — use cadastral plot data.
 - **Live URL is https://bangkok-buildable.vercel.app (production alias, opens signed out). The per-deployment URLs sit behind Vercel login**: always link the alias in the doc and submission — n/a.
+- **The in-app AI is deferred until after the core works. Omkar will supply the LLM provider and key later** — not needed to meet the brief, and the core comes first — add it after the hour-18 checkpoint if the key arrives.
