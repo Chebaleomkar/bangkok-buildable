@@ -2,16 +2,16 @@
 // checker's verdict and an area statement. The generators place volumes; only the checker says
 // whether they pass. A typology that does not fit is still returned, with its FAIL lines.
 import type { EngineInput, EngineResult } from '../analyze';
-import { check, type CheckLine, type CheckSummary, type Volume } from '../checker';
+import { check, type CheckLine, type CheckResult, type CheckSummary, type Volume } from '../checker';
 import { parsePlot } from '../plot';
 import { RULES } from '../rules';
 import { ASSUMPTION_INFO, type RuleId } from '../types';
 import { resolveMarket, type AssumptionValue, type MarketInputs } from './market';
 import {
-  courtyardBlock, frontCutForOpenSpace, massingGfa, nominalBox, siteContext, steppedEnvelope, towerOnPodium, twinSlabs, TYPOLOGY_ASSUMPTIONS,
+  courtyardBlock, frontCutForOpenSpace, inFrame, massingGfa, noUsableFloor, siteContext, steppedEnvelope, towerOnPodium, twinSlabs, TYPOLOGY_ASSUMPTIONS,
   type Massing, type SiteContext, type SteppedSpec, type VolumeRole,
 } from './massing';
-import { roadFrame } from './rects';
+import { placementFrames } from './rects';
 import { areaStatement, type AreaStatement } from './statement';
 
 export type DesignId = 'tower-podium' | 'twin-slabs' | 'courtyard' | 'max-area';
@@ -30,8 +30,9 @@ export interface Design {
   summary: string;
   /**
    * The generator's own claim that the typology was placed inside the envelope at or above its
-   * minimum size. False means it is shown at a nominal size so the checker can say why not.
-   * Whether the design passes is `check.summary.pass`, never this flag.
+   * minimum size. False means it does not fit: `volumes` is empty, `notes` says why, and the check
+   * holds one failing 'PLOT' line labelled "does not fit" so the design never reads as a pass.
+   * Whether a placed design passes is `check.summary.pass`, never this flag.
    */
   fits: boolean;
   /** How it was placed, what was cut back, or why it does not fit. */
@@ -51,7 +52,7 @@ export interface DesignOptions {
 }
 
 /** The lines that measure geometry: containment, setbacks, the height plane and spacing between buildings. */
-export const GEOMETRIC_CHECK_IDS: readonly (RuleId | 'PLOT')[] = ['PLOT', 'B49', 'B50', 'B51', 'M55-50', 'B54', 'B55', 'M33-4', 'M33-3', 'M55-48'];
+export const GEOMETRIC_CHECK_IDS: readonly (RuleId | 'PLOT')[] = ['PLOT', 'B49', 'B50', 'M55-41', 'B51', 'M55-50', 'B54', 'B55', 'M33-4', 'M33-3', 'M55-48'];
 
 const typology = (key: keyof typeof TYPOLOGY_ASSUMPTIONS, label: string, unit: string): AssumptionValue => ({ key, label, value: TYPOLOGY_ASSUMPTIONS[key], unit, kind: 'ASSUMPTION', source: 'Design assumption (brief 04). Not law.', range: null });
 
@@ -82,7 +83,8 @@ const TITLES: Readonly<Record<DesignId, { name: string; summary: string }>> = {
 export function generateDesigns(input: EngineInput, analysis: EngineResult, options: DesignOptions = {}): Design[] {
   if (analysis.status === 'invalid') return [];
   const parsed = parsePlot(input.plot, input.roads ?? []);
-  const frame = parsed.ok ? roadFrame(parsed.plot) : null;
+  const frames = parsed.ok ? placementFrames(parsed.plot) : [];
+  const frame = frames[0];
   if (!parsed.ok || !frame) return [];
   const { plot } = parsed;
   const a = analysis.assumptions;
@@ -93,7 +95,7 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Engine assumption (Ruling 2). Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
   const storeyTop = (n: number) => a.groundFloorHeightM + (n - 1) * a.typicalFloorHeightM;
 
-  const build = (id: DesignId, massing: Massing): Design => {
+  const build = (id: DesignId, massing: Massing): Design | null => {
     const volumes = massing.parts.map((part): DesignVolume => ({
       polygon: part.ring.map((p) => plot.frame.toLonLat(p)),
       baseZ: part.fromStorey === 1 ? 0 : storeyTop(part.fromStorey - 1),
@@ -102,40 +104,62 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
       role: part.role,
       footprintM2: part.areaM2,
     }));
-    const result = check({
-      plot: input.plot, roads: input.roads, zone: input.zone, buildingType: input.buildingType, volumes,
+    const run = (checkedVolumes: DesignVolume[]): CheckResult => check({
+      plot: input.plot, roads: input.roads, zone: input.zone, buildingType: input.buildingType, volumes: checkedVolumes,
       nearStation: input.nearStation, hotelRooms: input.hotelRooms,
       assumptions: { groundFloorHeightM: a.groundFloorHeightM, typicalFloorHeightM: a.typicalFloorHeightM },
     });
-    // The plot and zone were accepted by analyze, and every volume has area and height, so the checker has nothing to reject.
-    if (result.status !== 'checked') throw new Error(`generateDesigns: the checker rejected ${id}: ${result.errors.map((e) => e.message).join(' ')}`);
+    const first = run(volumes);
+    // A design with nothing placed, or one the checker would not measure, is shown with no volumes
+    // and one failing line that says so. An empty volume list alone would read as a pass.
+    const rejected = first.status === 'checked' ? null : `The checker could not measure this design: ${first.errors.map((e) => e.message).join(' ')}`;
+    const reason = rejected ?? (volumes.length === 0 ? massing.notes[0] ?? 'Nothing was placed.' : null);
+    const result = reason === null ? first : run([]);
+    if (result.status !== 'checked') return null;
+    if (reason !== null) {
+      result.lines.unshift({ ruleId: 'PLOT', label: `${TITLES[id].name}: ${rejected ? 'could not be checked' : 'does not fit on this plot'}`, required: null, measured: null, unit: '', comparison: 'none', result: 'FAIL', pass: false, status: 'ENGINE', sourceUrl: null, clause: null, thaiQuote: null, note: reason });
+      result.summary.pass = false;
+      result.summary.failedRuleIds = ['PLOT'];
+    }
     return {
-      id, ...TITLES[id], fits: massing.fits, notes: massing.notes, parameters: massing.parameters, volumes,
+      id, ...TITLES[id], fits: massing.fits && reason === null, notes: rejected ? [rejected, ...massing.notes] : massing.notes, parameters: massing.parameters, volumes: reason === null ? volumes : [],
       check: { lines: result.lines, summary: result.summary },
       areaStatement: areaStatement({ summary: result.summary, budgets: analysis.budgets, zone: analysis.zone, buildingType: input.buildingType, market: market.inputs, assumptions: [...market.assumptions, minWidth], hotelRooms: input.hotelRooms }),
     };
   };
 
-  const towerMassing = towerOnPodium(ctx);
+  // Each typology is tried in every frame; the one that fits with the most floor area is kept.
+  const contexts = [ctx, ...frames.slice(1).map((f) => inFrame(ctx, f))];
+  const place = (typology: (c: SiteContext) => Massing): Massing => {
+    let best: Massing | null = null;
+    for (const c of contexts) {
+      const m = typology(c);
+      if (best === null || (m.fits && (!best.fits || massingGfa(m) > massingGfa(best) + 1e-6))) best = m;
+    }
+    return best!;
+  };
+  const towerMassing = place(towerOnPodium);
   const tower = build('tower-podium', towerMassing);
-  const twin = build('twin-slabs', twinSlabs(ctx, towerMassing.fits ? towerMassing.parameters.storeys! : null));
-  const courtyard = build('courtyard', courtyardBlock(ctx));
-  return [tower, twin, courtyard, maxFloorArea(ctx, build, [tower, twin, courtyard])];
+  const twin = build('twin-slabs', place((c) => twinSlabs(c, towerMassing.fits ? towerMassing.parameters.storeys! : null)));
+  const courtyard = build('courtyard', place(courtyardBlock));
+  // Null only if the checker rejects the plot itself, which analyze has already accepted.
+  if (!tower || !twin || !courtyard) return [];
+  const max = maxFloorArea(ctx, build, [tower, twin, courtyard]);
+  return max ? [tower, twin, courtyard, max] : [];
 }
 
 /**
  * The search for design 4. Candidates are the envelope stacked to each floor-area limit a rule
  * sets (the cap; 30,000 m², over which M33-2 asks an 18 m road; just under 10,000 m² and 23 m,
- * where M33-4 and M33-2 stop applying; the small residential class B50 exempts), each held back from the road as far as open space needs.
+ * where M33-4 and M33-2 stop applying), each held back from the road as far as open space needs.
  * The three typologies that pass are candidates too. The one with the most floor area that the
  * checker passes wins. If none passes, the largest is returned with its FAIL lines.
  */
-function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Design, typologies: Design[]): Design {
+function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Design | null, typologies: Design[]): Design | null {
   const largeProject = RULES['M33-2'].params.largeProjectAboveM2;
   const specs: SteppedSpec[] = [{ buildingClass: 'wide', limitM2: ctx.gfaLimitM2, frontCutM: 0, rearCutM: null }];
   if (ctx.gfaLimitM2 > largeProject) specs.push({ buildingClass: 'wide', limitM2: largeProject, frontCutM: 0, rearCutM: null });
   specs.push({ buildingClass: 'low', limitM2: ctx.lowGfaLimitM2, frontCutM: 0, rearCutM: null });
-  specs.push({ buildingClass: 'small-residential', limitM2: ctx.smallGfaLimitM2, frontCutM: 0, rearCutM: null });
 
   const place = (spec: SteppedSpec) => {
     const withCut = { ...spec, frontCutM: frontCutForOpenSpace(ctx, spec) };
@@ -143,7 +167,7 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
     return { spec: withCut, massing, gfaM2: massingGfa(massing) };
   };
   const stepped = specs.map(place).filter((c) => c.massing.fits).sort((p, q) => q.gfaM2 - p.gfaM2);
-  if (stepped.length === 0) return build('max-area', nominalBox(ctx));
+  if (stepped.length === 0) return build('max-area', noUsableFloor(ctx));
 
   const asMax = (d: Design): Design => ({ ...d, id: 'max-area', name: TITLES['max-area'].name, summary: `${TITLES['max-area'].summary} Here that is the ${d.name.toLowerCase()} massing.`, notes: [`No larger massing passes every rule, so this is the ${d.name.toLowerCase()}.`, ...d.notes] });
   const passingTypology = typologies.filter((d) => d.check.summary.pass).sort((p, q) => q.check.summary.gfaM2 - p.check.summary.gfaM2)[0];
@@ -152,6 +176,7 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
     const candidate = stepped[i]!;
     if (passingTypology && passingTypology.check.summary.gfaM2 >= candidate.gfaM2) return asMax(passingTypology);
     const design = build('max-area', candidate.massing);
+    if (!design) return null;
     first ??= design;
     if (design.check.summary.pass) return design;
     // A deep footprint can fail the frontage test alone. Limiting its depth to three times its width fixes that.
@@ -164,6 +189,6 @@ function maxFloorArea(ctx: SiteContext, build: (id: DesignId, m: Massing) => Des
       stepped.sort((p, q) => q.gfaM2 - p.gfaM2);
     }
   }
-  return passingTypology ? asMax(passingTypology) : first!;
+  return passingTypology ? asMax(passingTypology) : first;
 }
 

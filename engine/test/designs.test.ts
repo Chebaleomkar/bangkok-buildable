@@ -11,15 +11,23 @@ const byId = (designs: Design[]) => Object.fromEntries(designs.map((d) => [d.id,
 function expectSound(designs: Design[], label: string) {
   expect(designs.map((d) => d.id), label).toEqual(['tower-podium', 'twin-slabs', 'courtyard', 'max-area']);
   for (const d of designs) {
-    expect(d.volumes.length, `${label} ${d.id}: an empty design would pass by default`).toBeGreaterThan(0);
+    // A design is either placed, or it has no volumes and says it does not fit. Nothing is ever drawn outside the plot.
+    if (!d.fits) {
+      expect(d.volumes, `${label} ${d.id}: not fitting, so nothing is drawn`).toEqual([]);
+      expect(d.check.summary, `${label} ${d.id}: an empty design must not read as a pass`).toMatchObject({ pass: false, failedRuleIds: ['PLOT'] });
+      expect(d.check.lines[0]!.label).toMatch(/does not fit on this plot|could not be checked/);
+      expect(d.notes[0]).toBeTruthy();
+      continue;
+    }
+    expect(d.volumes.length, `${label} ${d.id}: marked as fitting`).toBeGreaterThan(0);
     for (const v of d.volumes) {
       expect(v.topZ).toBeGreaterThan(v.baseZ);
       expect(Number.isInteger(v.floors) && v.floors >= 1).toBe(true);
     }
-    if (d.fits) expect(geometricFails(d), `${label} ${d.id}: marked as fitting`).toEqual([]);
+    expect(geometricFails(d), `${label} ${d.id}: marked as fitting`).toEqual([]);
     // Volumes that share a level must not overlap in plan: their areas add up to the area they cover together.
     const ground = d.volumes.filter((v) => v.baseZ === 0);
-    if (d.fits) expect(ground.reduce((s, v) => s + v.footprintM2, 0), `${label} ${d.id}: overlap at ground`).toBeCloseTo(d.check.summary.groundCoverageM2, 1);
+    expect(ground.reduce((s, v) => s + v.footprintM2, 0), `${label} ${d.id}: overlap at ground`).toBeCloseTo(d.check.summary.groundCoverageM2, 1);
     expect(d.volumes.reduce((s, v) => s + v.footprintM2 * v.floors, 0)).toBeCloseTo(d.check.summary.gfaM2, 0);
   }
 }
@@ -108,6 +116,27 @@ describe('2. concave plots', () => {
     expect(designs[3]!.check.summary.pass).toBe(true);
   });
 
+  // The plot reviewers load first: 13 corners, concave, about 87 × 28 m, skew to its short road edge.
+  // Inside M33-4's 6 m the footprint is 9 to 15 m wide. A 600 m² plate no longer than twice its
+  // width needs 17.3 m, and a ring of 8 m wings round a 6 m yard needs 22 m, so neither fits.
+  for (const [name, edgeIndex, rowWidthM] of [['edge I (Sukhumvit) at 31 m', 8, 31], ['edge K at 12 m', 10, 12]] as const) {
+    it(`the demo plot with the road on ${name}: nothing outside the plot, no setback FAIL, and what does not fit says so`, () => {
+      const geo = JSON.parse(readFileSync(new URL('../../research/demo-plot.geojson', import.meta.url), 'utf8')) as { features: { geometry: { type: string; coordinates: LonLat[][] } }[] };
+      const input: EngineInput = { plot: geo.features[0]!.geometry.coordinates[0]!, roads: [{ edgeIndex, rowWidthM }], zone: 'พ.5', buildingType: 'condo' };
+      const designs = designsFor(input);
+      expectSound(designs, name);
+      const d = byId(designs);
+      for (const design of designs) expect(design.check.lines.filter((l) => l.ruleId === 'PLOT' && l.measured !== null && l.measured > 1e-3), design.id).toEqual([]);
+      expect(d['tower-podium'].notes[0]).toContain('No tower fits');
+      expect(d.courtyard.notes[0]).toContain('No courtyard block fits');
+      // Two slabs end to end along the 87 m side, which no frame aligned to the short road edge can hold.
+      expect(d['twin-slabs']).toMatchObject({ fits: true, check: { summary: { pass: true, buildingCount: 2 } } });
+      expect(d['twin-slabs'].check.summary.gfaM2).toBeGreaterThan(6000);
+      expect(d['max-area'].check.summary.pass).toBe(true);
+      expect(d['max-area'].check.summary.gfaM2).toBeGreaterThanOrEqual(d['twin-slabs'].check.summary.gfaM2);
+    });
+  }
+
   it('30 random plots: no design marked as fitting has a geometric FAIL, and the max design never hides one', () => {
     let seed = 4041;
     const random = () => {
@@ -133,18 +162,18 @@ describe('2. concave plots', () => {
   });
 });
 
-describe('3. a typology that cannot fit is returned with its FAIL lines', () => {
+describe('3. a typology that cannot fit is returned empty, with the reason', () => {
   // 20 × 30 m: 6 m from every edge leaves 8 × 18 m, far short of a 600 m² plate.
   const d = byId(designsFor({ ...RECT_40x60, zone: 'พ.5', plot: ring(rectangle(0, 0, 20, 30)) }));
 
-  it('the tower is there, marked as not fitting, and the checker fails it on the setbacks', () => {
+  it('the tower is there, marked as not fitting, with no volume and one failing line that says why', () => {
     const tower = d['tower-podium'];
     expect(tower.fits).toBe(false);
-    expect(tower.volumes).toHaveLength(1);
-    expect(tower.check.summary.pass).toBe(false);
-    expect(tower.check.summary.failedRuleIds).toEqual(expect.arrayContaining(['M33-4', 'PLOT']));
+    expect(tower.volumes).toEqual([]);
+    expect(tower.check.summary).toMatchObject({ pass: false, failedRuleIds: ['PLOT'], gfaM2: 0 });
     expect(tower.notes[0]).toContain('No tower fits');
-    expect(tower.check.lines.find((l) => l.ruleId === 'M33-4')).toMatchObject({ result: 'FAIL', required: 6 });
+    expect(tower.check.lines[0]).toMatchObject({ ruleId: 'PLOT', result: 'FAIL', label: 'Tower on podium: does not fit on this plot', status: 'ENGINE' });
+    expect(Object.values(tower.areaStatement).every((v) => typeof v !== 'number' || Number.isFinite(v))).toBe(true);
   });
 
   it('a narrow road fails M33-2 on the typologies, and the max design drops below 23 m to pass', () => {

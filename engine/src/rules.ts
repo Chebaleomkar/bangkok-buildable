@@ -78,8 +78,8 @@ export const RULES = {
     kind: 'eligibility',
     params: { cond1RowM: 12, cond2RowM: 16, cond3RowM: 30, stationRadiusM: 500, sizeBandM2: 10000, hotelRoomBand: 80 },
     appliesTo: 'By building type and size band',
-    status: 'UNVERIFIED',
-    statusNote: 'Read from the BMA summary table. Not checked against the annex text. How the 500 m is measured is not settled.',
+    status: 'CONFIRMED',
+    statusNote: 'Confirmed for the BMA summary table. UNVERIFIED against the annex text for ย.10 (2013 plan), and which stations count for the 500 m is not settled.',
     source: { document: PLAN_TABLE, clause: 'Use table and legend 1–3', url: PLAN_URL, thai: '1 = เงื่อนไขตั้งอยู่ริมถนนที่มีเขตทางไม่น้อยกว่า 12 ม./หรืออยู่ในระยะ 500 ม. จากสถานีรถไฟฟ้าขนส่งมวลชน' },
   },
   B49: {
@@ -123,7 +123,7 @@ export const RULES = {
     },
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'Road width is taken as right of way (UNVERIFIED). The small-residential exemption is UNVERIFIED: RULES.md quotes no Thai text for it. It is applied to a residential building of at most 3 floors and at most 10 m and at most 1,000 m² (the stricter reading of the "or"). It covers bands (1) to (3) only: on a road under 6 m an exempt building still keeps 3 m from the centre line. MR 55 art. 41 has no such exemption; the engine applies the bylaw.',
+    statusNote: 'Road width is taken as right of way (UNVERIFIED). The small-residential exemption is read strictly: a residential building of at most 3 floors and at most 10 m and at most 1,000 m² (the stricter reading of the "or"). It covers bands (1) to (3) only. MR 55 art. 41 (M55-41) has no such exemption and the stricter rule applies, so the checklist shows B50 as exempt and M55-41 as the binding line, and the envelope keeps the distance.',
     source: { document: BYLAW, clause: 'ข้อ ๕๐', url: BYLAW_URL, thai: 'ข้อ ๕๐ … (๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ตั้งแต่ ๑๐ เมตรขึ้นไป แต่ไม่เกิน ๒๐ เมตร … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … เกิน ๒๐ เมตรขึ้นไป … อย่างน้อย ๒ เมตร' },
   },
   'M55-41': {
@@ -133,6 +133,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
+    statusNote: 'The text is confirmed. It has no small-residential exemption, so a small residential building that B50 exempts still keeps this distance (ruling, 14 Dec). That outcome is UNVERIFIED: the bylaw exemption may override the national rule; not settled.',
     sameAs: 'B50',
     source: { document: MR55, clause: 'ข้อ ๔๑', url: MR55_URL, thai: 'ข้อ ๔๑' },
   },
@@ -152,7 +153,7 @@ export const RULES = {
     params: { lowMaxHeightM: 9, lowDistanceM: 2, midDistanceM: 3, highRiseFromM: 23 },
     appliesTo: 'Side and rear edges',
     status: 'CONFIRMED',
-    statusNote: 'The engine assumes walls with openings. From 23 m M33-4 governs; with M33-4 switched off the engine keeps the 3 m band.',
+    statusNote: 'The engine assumes walls with openings. The band is read at the height of the whole building, so every storey keeps the same distance (ruling, 14 Dec). From 23 m M33-4 governs; with M33-4 switched off the engine keeps the 3 m band.',
     source: { document: MR55, clause: 'ข้อ ๕๐', url: MR55_URL, thai: 'ข้อ ๕๐ … (๑) อาคารที่มีความสูงไม่เกิน ๙ เมตร … ไม่น้อยกว่า ๒ เมตร (๒) อาคารที่มีความสูงเกิน ๙ เมตร แต่ไม่ถึง ๒๓ เมตร … ไม่น้อยกว่า ๓ เมตร' },
   },
   'M55-48': {
@@ -200,7 +201,7 @@ export const RULES = {
     params: { lowMaxFloors: 2, lowMaxHeightM: 9, lowDistanceM: 2, highDistanceM: 3 },
     appliesTo: 'Side and rear edges',
     status: 'CONFIRMED',
-    statusNote: 'Same numbers as M55-50, with an extra break at the third floor. The engine applies whichever is stricter.',
+    statusNote: 'Same numbers as M55-50, with an extra break at the third floor. The engine applies whichever is stricter, read at the height and floors of the whole building (ruling, 14 Dec).',
     source: { document: BYLAW, clause: 'ข้อ 54', url: BYLAW_URL, thai: 'ข้อ 54 … ชั้น 2 ลงมาหรือสูงไม่เกิน 9 เมตร ต้องอยู่ห่างเขตที่ดินไม่น้อยกว่า 2 เมตร และสำหรับชั้น 3 ขึ้นไปหรือสูงเกิน 9 เมตร ต้องห่างไม่น้อยกว่า 3 เมตร' },
   },
   B55: {
@@ -210,6 +211,7 @@ export const RULES = {
     params: { lowMaxHeightM: 15, lowDistanceM: 1, highDistanceM: 2 },
     appliesTo: 'All edges',
     status: 'CONFIRMED',
+    statusNote: 'The band is read at the height of the whole building, so every storey keeps the same distance (ruling, 14 Dec).',
     source: { document: BYLAW, clause: 'ข้อ ๕๕', url: BYLAW_URL, thai: 'ข้อ ๕๕' },
   },
   'M33-1': {
