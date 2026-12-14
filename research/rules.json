@@ -27,9 +27,9 @@
   "links": [
    {
     "kind": "official",
-    "label": "Bangkok Comprehensive Plan 2013, clause 22, last paragraph (zone P.5: maximum floor area ratio)",
+    "label": "Bangkok Comprehensive Plan 2013, clauses 12–22, last paragraph of each zone (maximum floor area ratio)",
     "url": "https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF#page=50",
-    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. Opens at page 50 of the file."
+    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. The link opens at clause 22 (zone P.5), page 50 of the file."
    },
    {
     "kind": "archive",
@@ -73,9 +73,9 @@
   "links": [
    {
     "kind": "official",
-    "label": "Bangkok Comprehensive Plan 2013, clause 22, last paragraph, item 2 (zone P.5: minimum open space)",
+    "label": "Bangkok Comprehensive Plan 2013, clauses 12–22, last paragraph, item 2, of each zone (minimum open space)",
     "url": "https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF#page=50",
-    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. Opens at page 50 of the file."
+    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. The link opens at clause 22 (zone P.5), page 50 of the file."
    },
    {
     "kind": "archive",
@@ -107,9 +107,9 @@
   "links": [
    {
     "kind": "official",
-    "label": "Bangkok Comprehensive Plan 2013, clauses 17–22, last paragraph, item 2",
+    "label": "Bangkok Comprehensive Plan 2013, clauses 12–22, last paragraph, item 2",
     "url": "https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF#page=50",
-    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. Opens at page 50 of the file."
+    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. The link opens at clause 22 (zone P.5), page 50 of the file."
    },
    {
     "kind": "archive",
@@ -142,9 +142,9 @@
   "links": [
    {
     "kind": "official",
-    "label": "Bangkok Comprehensive Plan 2013, clause 22 (no setback or maximum height stated)",
+    "label": "Bangkok Comprehensive Plan 2013, clauses 12–22 (no setback or maximum height stated)",
     "url": "https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF#page=48",
-    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. Opens at page 48 of the file."
+    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. The link opens at the start of clause 22 (zone P.5), page 48 of the file."
    },
    {
     "kind": "archive",
@@ -237,6 +237,12 @@
     },
     {
      "use": "commercial",
+     "area_max_m2": 5000,
+     "cond": null
+    },
+    {
+     "use": "commercial",
+     "area_over_m2": 5000,
      "area_max_m2": 10000,
      "cond": "1"
     },
@@ -254,25 +260,31 @@
      "use": "office",
      "area_over_m2": 10000,
      "cond": "1"
+    },
+    {
+     "use": "convention",
+     "size": "any",
+     "cond": "2"
     }
    ],
    "station_measure": "from the boundary line of the station platform (gazette ข้อ ๓๗); straight line is a reading; which plot point counts is not stated",
    "size_basis": "commercial/office: operating area; condo: total floor area; hotel: rooms",
    "station_measure_source": "https://lawplayer.com/th/article/pythainlp_65c00507d91ad439/p0-0038",
    "station_measure_status": "CONFIRMED",
-   "road_condition_detail": "see P7 (gazette ข้อ ๓๖): frontage side >= N m, connecting roads, depth limit"
+   "road_condition_detail": "see P7 (gazette ข้อ ๓๖): frontage side >= N m, connecting roads, depth limit",
+   "other_zones": "ย.9 (ข้อ ๑๖) and ย.8 (ข้อ ๑๕) re-read 14 Dec: see RULES.md P4 table"
   },
   "applies_to": "zone=ย.10",
-  "status": "CONFIRMED (table); UNVERIFIED (ย.10 annex clause not re-read; station measure)",
+  "status": "CONFIRMED (clause 17 text re-read 14 Dec 2026; station measure CONFIRMED in ข้อ ๓๗)",
   "clause": "ข้อ ๑๗ (ย.๑๐) หน้า ๓๕–๓๗; เงื่อนไข ๑–๓ ตามข้อ ๓๖–๓๗ หน้า ๗๒–๗๓",
   "source_url": "https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF",
   "thai_quote": "",
   "links": [
    {
     "kind": "official",
-    "label": "Bangkok Comprehensive Plan 2013, clause 17 (zone Y.10) and clause 22 items 8, 9 and 10 (zone P.5)",
+    "label": "Bangkok Comprehensive Plan 2013, clauses 15 to 17 (zones Y.8 to Y.10) and clause 22 items 8, 9 and 10 (zone P.5)",
     "url": "https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF#page=36",
-    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. Opens at page 36 of the file."
+    "note": "Official Royal Gazette file. It is large (288 pages including maps); the gazette page number is the same as the PDF page number. The link opens at clause 17 (zone Y.10), page 36 of the file."
    },
    {
     "kind": "archive",
