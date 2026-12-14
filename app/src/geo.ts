@@ -50,3 +50,21 @@ export const bboxContains = (outer: Bbox, inner: Bbox) =>
   inner.east <= outer.east &&
   inner.south >= outer.south &&
   inner.north <= outer.north
+
+export function pointInRing([x, y]: Pt, ring: Pt[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** A footprint counts as on the plot when its centroid or most of its corners fall inside. */
+export function mostlyInside(footprint: Pt[], plot: Pt[]): boolean {
+  const cx = footprint.reduce((s, p) => s + p[0], 0) / footprint.length
+  const cy = footprint.reduce((s, p) => s + p[1], 0) / footprint.length
+  if (pointInRing([cx, cy], plot)) return true
+  return footprint.filter((p) => pointInRing(p, plot)).length * 2 > footprint.length
+}
