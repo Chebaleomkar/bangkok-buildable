@@ -35,3 +35,8 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **The demo plot sits at least 30 m inside the traced zone edge** — the trace is only good to ±20 m — use cadastral plot data.
 - **Live URL is https://bangkok-buildable.vercel.app (production alias, opens signed out). The per-deployment URLs sit behind Vercel login**: always link the alias in the doc and submission — n/a.
 - **The in-app AI is deferred until after the core works. Omkar will supply the LLM provider and key later** — not needed to meet the brief, and the core comes first — add it after the hour-18 checkpoint if the key arrives.
+- **Clipping library is clipper2-ts** — 14.8 ms vs polygon-clipping's 166 ms on the same 60-storey run, areas agree to 0.003 m², and it needs no WASM start-up — n/a.
+- **B49 treats the road as the infinite line through the road edge (a half-plane)** — simple and exact on convex plots. On concave plots it errs strict, and the UI says so — measure to the real road centreline geometry.
+- **M33-4 applies building-wide: once any part is ≥ 23 m (or the project is ≥ 10,000 m²), the podium also sits 6 m back** — RULES quotes "every outermost part of the building", and the engine had classed each storey separately — confirm with a Thai architect.
+- **Minimum usable floor-plate width is 3 m (an ASSUMPTION, shown in the UI, not law)** — strips thinner than that aren't buildable and would inflate the envelope — make it user-editable.
+- **The app imports the engine as source through a path alias; one install covers both** — one codebase, no publishing step — a proper workspace setup.
