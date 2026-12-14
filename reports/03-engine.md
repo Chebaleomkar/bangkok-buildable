@@ -4,7 +4,7 @@
 
 Done. All nine acceptance tests pass, plus the พ.5 (2013 plan) test the coordinator added on 14 Dec. `npx tsc --noEmit` is clean.
 
-- Branch: `engine`. Code head: `fec09b7` (this report is the commit after it).
+- Branch: `engine`, merged to `main` by fast-forward. The head SHA is in the hand-back message, since this file cannot name its own commit.
 - Scope: only `engine/` and `reports/03-engine.md` were written.
 
 ## What I ran
@@ -118,6 +118,8 @@ Notes for the app:
 - `Assumptions` are `groundFloorHeightM` 4.5, `typicalFloorHeightM` 3.2, `minUsableAreaM2` 30, `minUsableWidthM` 3, `maxStoreys` 100, `sizeRegime` 'auto'. None is a regulation value.
 - `edgeIndex` always means the edge from input vertex i to i+1. The engine keeps that index through de-duplication and through reversing a clockwise ring.
 - `pass` is false only on FAIL. Show `status` beside every line. `'ENGINE'` marks the one line that is not a regulation (`PLOT`, containment).
+- Checker input contract, for the generator brief: volumes must not overlap in 3D, because floor area is summed per volume and an overlap counts twice. Footprints are outer rings only, with no holes. A courtyard block must be sent as several volumes that touch.
+- B49 treats the road as an infinite line. On a concave plot, a part of the plot behind a road edge's line is limited as if the road ran past it. This errs toward the rule. The UI should say so.
 - `sameAs` marks M55-44 (same as B49) and M55-41 (same as B50). They are listed, not applied twice.
 
 ## Clipping library: clipper2-ts 3.0.0
@@ -152,7 +154,7 @@ The road is the infinite line through the road edge, so B49 is a half-plane. A s
 | What | Why | With more time |
 |---|---|---|
 | Forbidden zone per edge is a segment buffer whose cap arcs are circumscribed (16 segments per half circle) | An inscribed arc lets a slab vertex sit closer than d at a reflex corner. Circumscribed errs toward the rule by at most 0.5% of d, 2.9 cm at 6 m, and only at reflex corners. Straight runs are exact | Exact arcs |
-| Size regime is explicit: `sizeRegime` in the result | The brief makes d depend on "extra-large", which depends on the GFA the envelope allows. Auto mode computes the standard envelope first. If a full build reaches 10,000 m², it recomputes with M33-4 on every storey. If only the standard envelope reaches it, the envelope stays standard and max GFA is held at 10,000 m², reported as bound by M33-1 | Let the UI show both envelopes side by side |
+| Size regime is explicit: `sizeRegime` in the result | The brief makes d depend on "extra-large", which depends on the GFA the envelope allows. Auto mode computes the standard envelope first. If a full build reaches 10,000 m², it recomputes with M33-4 on every storey. If only the standard envelope reaches it, the envelope stays standard and max GFA is held under 10,000 m² (`maxGfaM2` 10,000 is then an exclusive limit), reported as bound by M33-1 | Let the UI show both envelopes side by side |
 | Minimum usable width of 3 m, an assumption beside the 30 m² minimum | The 5 × 80 m sliver leaves a strip 1 m wide and 77 m² in area, which passes a pure area test. The test is exact: the same cut pushed in by half the width must leave something | Make the default a product decision |
 | "Which rule emptied it" is found by ablation: the smallest set of geometric rules, up to three, whose removal gives a usable ground floor | The brief asks for the rule and the toggle that restores it. For the sliver the answer is M55-50 and B54 together, because each asks the same 2 m | |
 | B54 and B55 are their own toggleable rules. M55-41 and M55-44 are listed as `sameAs` | RULES C2 says to apply the stricter of M55-50 and B54, and B54 has an extra break at the third floor. With M33-4 off the envelope then falls back to 3 m or 2 m, not to nothing. M55-41 and M55-44 have no number of their own | |
@@ -198,6 +200,7 @@ The road is the infinite line through the road edge, so B49 is a half-plane. A s
 ## Follow-ups
 
 - Rule on point 1 above (podium under a tower).
+- At merge time `research/rules.json` did not exist on `main`, so the local table stands. The app build (`vercel.json`, `app/tsconfig.app.json`) reads only `app/`, so `engine/` does not enter the production build until the app imports it.
 - Swap `engine/src/rules.ts` for `research/rules.json` when it lands. The table shape is `RuleRecord`, `ZONES` and `P4_TABLE`.
 - The app should run `analyze` and `ruleCosts` in the Worker. `ruleCosts` recomputes the envelope once per enabled geometric rule, seven times by default.
 - Not done from the poteto-mode playbook: the separate `architect`, `deslop` and `no-comments` passes. I owned the diff directly as a delegate and reviewed it myself, within the timebox.

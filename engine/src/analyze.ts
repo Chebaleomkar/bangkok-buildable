@@ -73,6 +73,7 @@ export interface Budgets {
   farCapM2: number;
   /** M33-5: 10 × plot area. */
   m33_5CapM2: number;
+  /** An upper limit. When M33-1 binds it is exclusive: the project must stay under it to remain below extra-large. */
   maxGfaM2: number;
   /** The rules that set max GFA. P1 and M33-5 both bind where the zone FAR equals 10 (RULES C4). */
   gfaBindingRuleIds: RuleId[];
@@ -271,7 +272,7 @@ export function analyze(input: EngineInput): EngineResult {
   const floorTable: FloorRow[] = envelope.slabs.map((s) => {
     running += s.region.areaM2;
     if (storeyReachingCap === null && running >= maxGfaM2) storeyReachingCap = s.storey;
-    return { storey: s.storey, topZ: s.topZ, areaM2: s.region.areaM2, cumulativeAreaM2: running, withinGfaCap: running <= maxGfaM2 };
+    return { storey: s.storey, topZ: s.topZ, areaM2: s.region.areaM2, cumulativeAreaM2: running, withinGfaCap: regime.gfaHeldBelowExtraLarge ? running < maxGfaM2 : running <= maxGfaM2 };
   });
   const envelopeAreaM2 = running;
   const achievableGfaM2 = Math.min(envelopeAreaM2, maxGfaM2);

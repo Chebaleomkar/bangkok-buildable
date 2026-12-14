@@ -18,8 +18,12 @@ import {
   unionArea,
 } from './geom';
 
+/**
+ * One extruded solid. Volumes must not overlap in 3D: floor area is summed per volume, so an
+ * overlap is counted twice. Volumes that touch or overlap in plan are treated as one building.
+ */
 export interface Volume {
-  /** Footprint, lon/lat. The closing point is optional. */
+  /** Footprint, lon/lat, outer ring only (no holes). The closing point is optional. */
   polygon: readonly LonLat[];
   baseZ: number;
   topZ: number;
