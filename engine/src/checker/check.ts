@@ -313,6 +313,16 @@ export function check(input: CheckInput): CheckResult {
   const topOf = (b: readonly Solid[]) => b.reduce((m, s) => Math.max(m, s.topZ), 0);
   const buildingTop = new Map<Solid, number>();
   for (const b of buildings) for (const s of b) buildingTop.set(s, topOf(b));
+  // B50's small-residential exemption is also a property of the whole building. Strict reading: floors and height and area.
+  const b50p = RULES.B50.params;
+  const b50Exempt = new Set<Solid>();
+  for (const b of buildings) {
+    const small = residential
+      && b.every((s) => s.topStorey <= b50p.exemptMaxFloors)
+      && topOf(b) <= b50p.exemptMaxHeightM + LENGTH_TOL_M
+      && b.reduce((sum, s) => sum + s.areaM2 * s.floors, 0) <= b50p.exemptMaxAreaM2 + AREA_TOL_M2;
+    if (small) for (const s of b) b50Exempt.add(s);
+  }
   const m5550 = new Worst();
   const b54 = new Worst();
   const b55 = new Worst();
@@ -331,10 +341,13 @@ export function check(input: CheckInput): CheckResult {
         const need54 = s.topStorey <= q.lowMaxFloors && s.topZ <= q.lowMaxHeightM ? q.lowDistanceM : q.highDistanceM;
         b54.offer(d - need54, { required: need54, measured: d, where });
       } else {
-        const p = RULES.B50.params;
+        const p = b50p;
         const w = e.rowWidthM!;
-        const need = w < p.narrowRoadBelowM ? p.narrowFromCentreM - w / 2 : w <= p.midRoadUpToM ? w * p.midRoadFraction : p.wideFromBoundaryM;
-        b50.offer(d - need, { required: need, measured: d, where: `${where}, road ${w} m wide` });
+        // The exemption lifts bands (1) to (3) only. The 3 m from the centre line of a road under 6 m stays.
+        const need = b50Exempt.has(s)
+          ? (w < p.veryNarrowRoadBelowM ? p.veryNarrowFromCentreM - w / 2 : null)
+          : w < p.narrowRoadBelowM ? p.narrowFromCentreM - w / 2 : w <= p.midRoadUpToM ? w * p.midRoadFraction : p.wideFromBoundaryM;
+        if (need !== null) b50.offer(d - need, { required: need, measured: d, where: `${where}, road ${w} m wide` });
       }
       const r = RULES.B55.params;
       const need55 = s.topZ <= r.lowMaxHeightM ? r.lowDistanceM : r.highDistanceM;
@@ -342,7 +355,19 @@ export function check(input: CheckInput): CheckResult {
       if (needs334) m334.offer(d - RULES['M33-4'].params.distanceM, { required: RULES['M33-4'].params.distanceM, measured: d, where });
     }
   }
-  lines.push(worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.'));
+  const b50Line = worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.');
+  if (b50Exempt.size > 0) {
+    const exemptNote = `Exempt (small residential), UNVERIFIED: a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2} m² is not held to bands (1) to (3).`;
+    b50Line.status = 'UNVERIFIED';
+    if (b50.case === null) {
+      b50Line.label = `${RULES.B50.label}: exempt (small residential), UNVERIFIED`;
+      b50Line.result = 'INFO';
+      b50Line.note = exemptNote;
+    } else {
+      b50Line.note += ` ${exemptNote}`;
+    }
+  }
+  lines.push(b50Line);
   lines.push(worstLine('M55-50', RULES['M55-50'].label, m5550, '>=', 'The plot has no side or rear edge.'));
   lines.push(worstLine('B54', RULES.B54.label, b54, '>=', 'The plot has no side or rear edge.'));
   lines.push(worstLine('B55', RULES.B55.label, b55, '>=', 'No volumes.'));
@@ -413,6 +438,8 @@ export function check(input: CheckInput): CheckResult {
     lines.push(makeLine(row.ruleId, RULES[row.ruleId].label, { required: row.required, measured: openSpaceM2, unit: 'm²', comparison: '>=', applicable: row.applicable, note: `${row.note}${isBindingOpen(row) ? ' This is the largest of the open-space requirements.' : ''}` }));
   }
 
+  lines.push(makeLine('P2b', RULES.P2b.label, { required: RULES.P2b.params.permeableShare * bindingOpen.required, measured: null, unit: 'm²', comparison: 'none', forceResult: 'INFO', note: `Not checked: planting is not modelled. ${RULES.P2b.params.permeableShare * 100}% of the ${bindingOpen.required.toFixed(1)} m² of required open space must be permeable planted ground.` }));
+
   // M33-2 access.
   const m332 = RULES['M33-2'].params;
   const needRow = gfaM2 > m332.largeProjectAboveM2 ? m332.largeProjectRoadM : m332.minRoadM;
@@ -465,7 +492,17 @@ export function check(input: CheckInput): CheckResult {
   } else {
     const need = cell === 1 ? p4.cond1RowM : cell === 2 ? p4.cond2RowM : p4.cond3RowM;
     lines.push(makeLine('P4', `${RULES.P4.label}: condition ${cell}`, { required: need, measured: widestRow, unit: 'm', comparison: '>=', forceResult: station ? 'PASS' : undefined, note: `Road right of way ≥ ${need} m, or within ${p4.stationRadiusM} m of a mass-transit station (${station ? 'set: within' : 'not set'}).` }));
+    // P7 spells the road condition out. The station alternative replaces all of it.
+    if (!station) {
+      const p7 = RULES.P7.params;
+      const needFrontage = cell === 1 ? p7.cond1FrontageM : cell === 2 ? p7.cond2FrontageM : p7.cond3FrontageM;
+      const within = cell === 1 ? p7.cond1WithinM : cell === 2 ? p7.cond2WithinM : p7.cond3WithinM;
+      lines.push(makeLine('P7', `Plot side on a road with right of way ≥ ${need} m`, { required: needFrontage, measured: longestFrontage(plot, need), unit: 'm', comparison: '>=' }));
+      lines.push(makeLine('P7', 'Connecting roads: not checked', { required: null, measured: null, unit: '', comparison: 'none', forceResult: 'INFO', note: 'The road must run on to join other public roads of the widths the clause sets. The engine has no road network.' }));
+      lines.push(makeLine('P7', `Plot within ${within} m of road: not checked`, { required: within, measured: null, unit: 'm', comparison: 'none', forceResult: 'INFO', note: 'Distance of the plot from the edge of that road is not measured.' }));
+    }
   }
+  lines.push(makeLine('M33-8', RULES['M33-8'].label, { required: null, measured: null, unit: '', comparison: 'none', forceResult: special ? 'INFO' : 'N/A', note: special ? 'Not modelled: a bay for a fire engine and one for an ambulance, and a clear area on the roof.' : 'Not a high-rise or extra-large building.' }));
 
   const failedRuleIds = [...new Set(lines.filter((l) => !l.pass).map((l) => l.ruleId))];
   return {

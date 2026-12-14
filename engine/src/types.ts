@@ -7,19 +7,19 @@ export type RuleStatus = 'CONFIRMED' | 'SINGLE-SOURCE' | 'UNVERIFIED';
 export type RuleKind = 'footprint-offset' | 'height-plane' | 'area-budget' | 'eligibility' | 'flag';
 
 export type RuleId =
-  | 'P1' | 'P2' | 'P2b' | 'P3' | 'P3b' | 'P4' | 'P6'
+  | 'P1' | 'P2' | 'P2b' | 'P3' | 'P3b' | 'P4' | 'P6' | 'P7'
   | 'B49' | 'M55-44' | 'M55-45/46'
   | 'B50' | 'M55-41' | 'B51'
   | 'M55-50' | 'M55-48' | 'M55-33'
   | 'B52(1)/(2)' | 'B52(6)+B53' | 'B54' | 'B55'
-  | 'M33-1' | 'M33-2' | 'M33-3' | 'M33-4' | 'M33-5' | 'M33-6' | 'M33-7'
+  | 'M33-1' | 'M33-2' | 'M33-3' | 'M33-4' | 'M33-5' | 'M33-6' | 'M33-7' | 'M33-8'
   | 'PK1' | 'PK2' | 'PK3';
 
 export interface RuleSource {
   document: string;
   clause: string;
   url: string;
-  /** Original Thai clause text as quoted in RULES.md. Null where RULES.md has no Thai text (MR 33: translation only). */
+  /** Original Thai clause text as quoted in RULES.md, or null where it quotes none. */
   thai: string | null;
 }
 

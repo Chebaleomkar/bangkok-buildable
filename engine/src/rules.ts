@@ -7,13 +7,12 @@ const BYLAW = 'Bangkok bylaw on building control B.E. 2544';
 const BYLAW_URL = 'https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf';
 const MR55 = 'Ministerial Regulation 55 (B.E. 2543), updated through MR 68';
 const MR55_URL = 'https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf';
-const MR33 = 'Ministerial Regulation 33 (B.E. 2535), English translation';
-const MR33_URL = 'https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf';
+const MR33 = 'Ministerial Regulation 33 (B.E. 2535)';
+const MR33_URL = 'https://www.bsa.or.th/%E0%B8%81%E0%B8%8E%E0%B8%AB%E0%B8%A1%E0%B8%B2%E0%B8%A2/%E0%B8%81%E0%B8%8E%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%97%E0%B8%A3%E0%B8%A7%E0%B8%87-%E0%B8%89%E0%B8%9A%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B5%E0%B9%88-33-%E0%B8%9E%E0%B8%A8-2535.html';
 const PLAN_TABLE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), BMA summary table';
 const PLAN_URL = 'https://www.feasyonline.com/assets/documents/landuse/1001.pdf';
 const PLAN_GAZETTE = 'Bangkok Comprehensive Plan B.E. 2556 (2013), gazette text';
 const PARKING_URL = 'https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/03_Yota/Legis_Building_2544.pdf';
-const MR33_NOTE = 'Translation only; the Thai text of MR 33 was not read.';
 
 export const RULES = {
   P1: {
@@ -109,8 +108,8 @@ export const RULES = {
     kind: 'flag',
     params: {},
     appliesTo: 'Plots with more than one road edge',
-    status: 'UNVERIFIED',
-    statusNote: 'CONFIRMED for MR 55. Whether the bylaw has an equal clause is UNVERIFIED, so v1 takes the minimum over all road edges (RULES C5).',
+    status: 'CONFIRMED',
+    statusNote: 'Confirmed in MR 55. Whether the bylaw has an equal clause is UNVERIFIED, so v1 takes the minimum over all road edges (RULES C5).',
     source: { document: MR55, clause: 'ข้อ ๔๕, ข้อ ๔๖', url: MR55_URL, thai: 'ข้อ ๔๕, ข้อ ๔๖' },
   },
   B50: {
@@ -124,7 +123,7 @@ export const RULES = {
     },
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'Road width is taken as right of way (UNVERIFIED). The small-residential exemption is UNVERIFIED: RULES.md quotes no Thai text for it. It is applied to a residential building of at most 3 floors and at most 10 m and at most 1,000 m² (the stricter reading of the "or"). On a road under 6 m an exempt building still keeps 3 m from the centre line.',
+    statusNote: 'Road width is taken as right of way (UNVERIFIED). The small-residential exemption is UNVERIFIED: RULES.md quotes no Thai text for it. It is applied to a residential building of at most 3 floors and at most 10 m and at most 1,000 m² (the stricter reading of the "or"). It covers bands (1) to (3) only: on a road under 6 m an exempt building still keeps 3 m from the centre line. MR 55 art. 41 has no such exemption; the engine applies the bylaw.',
     source: { document: BYLAW, clause: 'ข้อ ๕๐', url: BYLAW_URL, thai: 'ข้อ ๕๐ … (๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ตั้งแต่ ๑๐ เมตรขึ้นไป แต่ไม่เกิน ๒๐ เมตร … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … เกิน ๒๐ เมตรขึ้นไป … อย่างน้อย ๒ เมตร' },
   },
   'M55-41': {
@@ -219,9 +218,8 @@ export const RULES = {
     kind: 'flag',
     params: { highRiseFromM: 23, extraLargeFromM2: 10000 },
     appliesTo: 'Whole project',
-    status: 'UNVERIFIED',
-    statusNote: MR33_NOTE,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๑ (กฎกระทรวงฉบับที่ ๓๓ พ.ศ. ๒๕๓๕)', url: MR33_URL, thai: 'ข้อ ๑ "อาคารสูง" หมายความว่า อาคารที่บุคคลอาจเข้าอยู่หรือเข้าใช้สอยได้โดยมีความสูงตั้งแต่ ๒๓.๐๐ เมตรขึ้นไป … "อาคารขนาดใหญ่พิเศษ" … โดยมีพื้นที่รวมกันทุกชั้นหรือชั้นหนึ่งชั้นใดในหลังเดียวกันตั้งแต่ ๑๐,๐๐๐ ตารางเมตรขึ้นไป' },
   },
   'M33-2': {
     id: 'M33-2',
@@ -229,9 +227,8 @@ export const RULES = {
     kind: 'eligibility',
     params: { minFrontageM: 12, minRoadM: 10, largeProjectAboveM2: 30000, largeProjectRoadM: 18 },
     appliesTo: 'High-rise and extra-large buildings',
-    status: 'UNVERIFIED',
-    statusNote: `${MR33_NOTE} "Passage area" is read as right of way.`,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๒', url: MR33_URL, thai: 'ที่ดินที่ใช้เป็นที่ตั้งของอาคารสูงหรืออาคารขนาดใหญ่พิเศษที่มีพื้นที่อาคารรวมกันทุกชั้นไม่เกิน ๓๐,๐๐๐ ตารางเมตร ต้องมีด้านหนึ่งด้านใดของที่ดินนั้นยาวไม่น้อยกว่า ๑๒.๐๐ เมตร ติดถนนสาธารณะที่มีเขตทางกว้างไม่น้อยกว่า ๑๐.๐๐ เมตร' },
   },
   'M33-3': {
     id: 'M33-3',
@@ -239,9 +236,8 @@ export const RULES = {
     kind: 'flag',
     params: { roadWidthM: 6 },
     appliesTo: 'High-rise and extra-large buildings',
-    status: 'UNVERIFIED',
-    statusNote: MR33_NOTE,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๓', url: MR33_URL, thai: 'อาคารสูงหรืออาคารขนาดใหญ่พิเศษต้องจัดให้มีถนนที่มีผิวการจราจรกว้างไม่น้อยกว่า ๖.๐๐ เมตร ที่ปราศจากสิ่งปกคลุมโดยรอบอาคาร เพื่อให้รถดับเพลิงสามารถเข้าออกได้โดยสะดวก' },
   },
   'M33-4': {
     id: 'M33-4',
@@ -249,9 +245,8 @@ export const RULES = {
     kind: 'footprint-offset',
     params: { distanceM: 6 },
     appliesTo: 'All edges; storeys from 23 m, or every storey of an extra-large project',
-    status: 'UNVERIFIED',
-    statusNote: MR33_NOTE,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๔', url: MR33_URL, thai: 'ส่วนที่เป็นขอบเขตนอกสุดของอาคารสูงหรืออาคารขนาดใหญ่พิเศษไม่ว่าจะอยู่ในระดับเหนือพื้นดินหรือต่ำกว่าระดับพื้นดินต้องห่างจากเขตที่ดินของผู้อื่นหรือถนนสาธารณะไม่น้อยกว่า ๖.๐๐ เมตร ทั้งนี้ ไม่รวมถึงส่วนที่เป็นฐานรากของอาคาร' },
   },
   'M33-5': {
     id: 'M33-5',
@@ -259,9 +254,8 @@ export const RULES = {
     kind: 'area-budget',
     params: { maxFar: 10 },
     appliesTo: 'High-rise and extra-large buildings',
-    status: 'UNVERIFIED',
-    statusNote: MR33_NOTE,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๕', url: MR33_URL, thai: 'ต้องมีค่าสูงสุดของอัตราส่วนพื้นที่อาคารรวมกันทุกชั้นของอาคารทุกหลังต่อพื้นที่ดินที่ใช้เป็นที่ตั้งอาคารไม่เกิน ๑๐ ต่อ ๑' },
   },
   'M33-6': {
     id: 'M33-6',
@@ -269,9 +263,8 @@ export const RULES = {
     kind: 'area-budget',
     params: { residentialPercent: 30, otherPercent: 10 },
     appliesTo: 'High-rise and extra-large buildings',
-    status: 'UNVERIFIED',
-    statusNote: MR33_NOTE,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๖', url: MR33_URL, thai: 'อาคารที่อยู่อาศัยต้องมีที่ว่างไม่น้อยกว่าร้อยละ ๓๐ ของพื้นที่ดินที่ใช้เป็นที่ตั้งอาคาร … อาคารที่ไม่ได้ใช้เป็นที่อยู่อาศัยต้องมีที่ว่างไม่น้อยกว่าร้อยละ ๑๐ … แต่ถ้าอาคารนั้นใช้เป็นที่อยู่อาศัยรวมอยู่ด้วยต้องมีที่ว่างตาม (๑)' },
   },
   'M33-7': {
     id: 'M33-7',
@@ -279,9 +272,28 @@ export const RULES = {
     kind: 'flag',
     params: {},
     appliesTo: 'High-rise and extra-large buildings',
-    status: 'UNVERIFIED',
-    statusNote: `${MR33_NOTE} Not measured by the engine.`,
-    source: { document: MR33, clause: 'Translation, page 44 onward (clause number not recorded in RULES.md)', url: MR33_URL, thai: null },
+    status: 'CONFIRMED',
+    source: { document: MR33, clause: 'ข้อ ๗', url: MR33_URL, thai: 'พื้นของอาคารที่ต่ำกว่าระดับพื้นดินตามวรรคหนึ่ง ห้ามใช้เป็นที่อยู่อาศัย' },
+  },
+  'M33-8': {
+    id: 'M33-8',
+    label: 'Fire-engine and ambulance bays, clear area on the roof (not modelled)',
+    kind: 'flag',
+    params: {},
+    appliesTo: 'High-rise and extra-large buildings',
+    status: 'CONFIRMED',
+    statusNote: 'Not modelled. The engine reports it as a reminder only.',
+    source: { document: MR33, clause: 'ข้อ ๒๙/๑, ข้อ ๒๙', url: MR33_URL, thai: 'สำหรับรถดับเพลิงอย่างน้อย ๑ คัน … ความกว้างไม่น้อยกว่า ๓.๐๐ เมตร ความยาวไม่น้อยกว่า ๑๐.๐๐ เมตร' },
+  },
+  P7: {
+    id: 'P7',
+    label: 'Road behind use conditions 1 to 3: right of way and plot frontage',
+    kind: 'eligibility',
+    params: { cond1FrontageM: 12, cond2FrontageM: 16, cond3FrontageM: 30, cond1WithinM: 200, cond2WithinM: 300, cond3WithinM: 500 },
+    appliesTo: 'Uses the zone table marks 1, 2 or 3',
+    status: 'CONFIRMED',
+    statusNote: 'The engine checks the right of way and a plot side of the same length on that road. The roads it must join and the distance of the plot from the road are not checked. Within 500 m of a station none of it applies.',
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๓๖', url: 'https://lawplayer.com/th/article/pythainlp_65c00507d91ad439/p0-0037', thai: 'ตั้งอยู่บนที่ดินแปลงใดแปลงหนึ่งซึ่งมีด้านใดด้านหนึ่งกว้างไม่น้อยกว่า ๑๒ เมตร ติดถนนสาธารณะซึ่งใช้เป็นทางเข้าออกที่มีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร ยาวต่อเนื่องกันโดยตลอดจนไปเชื่อมต่อกับถนนสาธารณะอื่น โดยด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๑๒ เมตร และอีกด้านหนึ่งต้องมีขนาดเขตทางไม่น้อยกว่า ๘ เมตร และที่ดินแปลงนั้นตั้งอยู่ในระยะไม่เกิน ๒๐๐ เมตร จากริมเขตทางนั้น' },
   },
   PK1: {
     id: 'PK1',

@@ -11,6 +11,8 @@ export interface EligibilityLine {
   unverifiedAllowed: boolean;
   requirement: string;
   finding: string;
+  /** True for a part of a rule the engine does not check. Such a line never fails. */
+  notChecked?: boolean;
 }
 
 export interface EligibilityInput {
@@ -90,6 +92,16 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityLine[] 
       requirement: `Condition ${cell}: road right of way ≥ ${needRow} m, or within ${p4.stationRadiusM} m of a mass-transit station`,
       finding: `Widest road ${widestRow} m; ${input.nearStation ? 'within' : 'not within'} ${p4.stationRadiusM} m of a station`,
     });
+    // P7 spells the road condition out. The station alternative replaces all of it.
+    if (!input.nearStation) {
+      const p7 = RULES.P7.params;
+      const needFrontage = cell === 1 ? p7.cond1FrontageM : cell === 2 ? p7.cond2FrontageM : p7.cond3FrontageM;
+      const within = cell === 1 ? p7.cond1WithinM : cell === 2 ? p7.cond2WithinM : p7.cond3WithinM;
+      const frontage = longestFrontage(plot, needRow);
+      lines.push({ ruleId: 'P7', pass: frontage >= needFrontage, unverifiedAllowed: false, requirement: `A plot side ≥ ${needFrontage} m long on a road with right of way ≥ ${needRow} m`, finding: `${frontage.toFixed(1)} m of frontage on such a road` });
+      lines.push({ ruleId: 'P7', pass: true, unverifiedAllowed: false, notChecked: true, requirement: 'The road runs on to join other public roads of the widths the clause sets', finding: 'Connecting roads: not checked' });
+      lines.push({ ruleId: 'P7', pass: true, unverifiedAllowed: false, notChecked: true, requirement: `The plot lies within ${within} m of the edge of that road`, finding: `Plot within ${within} m of road: not checked` });
+    }
   }
 
   const m = RULES['M33-2'].params;

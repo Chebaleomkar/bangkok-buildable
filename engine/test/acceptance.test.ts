@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyze, check, ruleCosts, RULE_IDS, type CheckResult, type EngineInput, type EngineResult, type RuleId } from '../src';
+import { analyze, check, ruleCosts, RULE_IDS, RULES, type CheckResult, type EngineInput, type EngineResult, type RuleId } from '../src';
 import { box, pointToSegment, RECT_40x60, rectangle, ring, slabVolumes, toXY, type XY } from './fixtures';
 
 type Ok = Extract<EngineResult, { status: 'ok' }>;
@@ -258,7 +258,7 @@ describe('6. the checker fails a deliberately bad volume', () => {
   });
 
   it('reports required and measured values with status and source', () => {
-    expect(row('M33-4')).toMatchObject({ required: 6, result: 'FAIL', status: 'UNVERIFIED', sourceUrl: 'https://www.iibh.org/kijun/pdf/Thai_02_MRs.pdf' });
+    expect(row('M33-4')).toMatchObject({ required: 6, result: 'FAIL', status: 'CONFIRMED', sourceUrl: RULES['M33-4'].source.url });
     expect(row('M33-4').measured).toBeCloseTo(1, 3);
     expect(row('M55-50')).toMatchObject({ required: 3, result: 'FAIL', status: 'CONFIRMED' });
     expect(row('B49').required).toBeCloseTo(64, 3);
