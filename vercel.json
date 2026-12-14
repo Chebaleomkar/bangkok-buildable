@@ -1,5 +1,11 @@
 {
   "installCommand": "cd engine && npm ci && cd ../app && npm ci",
   "buildCommand": "cd app && npm run build",
-  "outputDirectory": "app/dist"
+  "outputDirectory": "app/dist",
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "*": false
+    }
+  }
 }

@@ -1,6 +1,7 @@
 // Drives the real Terra Draw polygon mode through a fake adapter at zoom-19 scale and checks that short
 // edges survive with the app's setting. Run from app/: npx tsx scripts/check-draw.mts
-import { TerraDraw, TerraDrawPolygonMode } from 'terra-draw'
+import { TerraDraw, TerraDrawPolygonMode, TerraDrawSelectMode, ValidateNotSelfIntersecting } from 'terra-draw'
+import { settleOutline } from '../src/settleOutline.ts'
 import { DRAW_POINTER_DISTANCE_PX } from '../src/drawConfig.ts'
 
 const M_PER_PX = (156543.03 * Math.cos((13.738 * Math.PI) / 180)) / 2 ** 19 // zoom 19
@@ -79,6 +80,48 @@ for (const n of [1, 2, 3, 4]) {
   const ok = got === n
   if (!ok) failed++
   console.log(`${ok ? 'ok  ' : 'FAIL'} counter after ${n} click${n > 1 ? 's' : ''}: ${got}`)
+}
+
+// QA's reshape repro: 40 x 60 rectangle, drag corner (40,60) to (20,-30) and release. Terra Draw clamps the
+// crossing drag and may not raise 'finish'; the app settles on pointerup with settleOutline, as here.
+function reshape() {
+  let cb: any
+  const adapter: any = {
+    project, unproject, setCursor() {}, getLngLatFromEvent() { return null }, setDoubleClickToZoom() {},
+    getMapEventElement() { return {} }, register(c: any) { cb = c; c.onReady?.() }, unregister() {}, render() {}, clear() {},
+    getCoordinatePrecision() { return 9 },
+  }
+  const guard = (f: any) => ValidateNotSelfIntersecting(f)
+  const draw = new TerraDraw({
+    adapter,
+    modes: [
+      new TerraDrawPolygonMode({ validation: guard }),
+      new TerraDrawSelectMode({ flags: { polygon: { feature: { validation: guard, coordinates: { draggable: true } } } } }),
+    ],
+  })
+  draw.start()
+  const toLngLat = ([x, y]: number[]) => { const { lng, lat } = unproject(x / M_PER_PX, -y / M_PER_PX); return [Math.round(lng * 1e9) / 1e9, Math.round(lat * 1e9) / 1e9] }
+  const rect = [[0, 0], [40, 0], [40, 60], [0, 60]].map(toLngLat) as [number, number][]
+  const [added] = draw.addFeatures([{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...rect, rect[0]]] }, properties: { mode: 'polygon' } }] as any)
+  const id = added.id as string
+  draw.setMode('select'); draw.selectFeature(id)
+  let finished = false
+  draw.on('finish', () => { finished = true })
+  const ev = ([x, y]: number[]) => { const { lng, lat } = unproject(x / M_PER_PX, -y / M_PER_PX); return { lng, lat, containerX: x / M_PER_PX, containerY: -y / M_PER_PX, button: 'left', heldKeys: [], isContextMenu: false } }
+  const noop = () => {}
+  cb.onDragStart(ev([40, 60]), noop)
+  for (let t = 1; t <= 3000; t++) cb.onDrag(ev([40 - 20 * t / 3000, 60 - 90 * t / 3000]), noop)
+  cb.onDragEnd(ev([20, -30]), noop)
+  const after = (draw.getSnapshotFeature(id)!.geometry.coordinates[0] as number[][]).slice(0, -1).map(([lng, lat]) => [((lng - LNG0) * KX).toFixed(1), ((lat - LAT0) * KY).toFixed(1)].join(',')).join(' ')
+  const first = settleOutline(draw, id, rect)
+  const again = first.kind === 'reverted' ? settleOutline(draw, first.id, rect) : first
+  return { finished, after, first: first.kind, again: again.kind }
+}
+const rs = reshape()
+console.log(`     reshape repro: finish ${rs.finished ? 'fired' : 'did not fire'}; outline after the drag: ${rs.after}`)
+for (const [name, ok] of [['reshape settles by putting the outline back', rs.first === 'reverted'], ['settling again leaves it sound (idempotent)', rs.again === 'sound']] as const) {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${name.startsWith('reshape') ? rs.first : rs.again}`)
 }
 
 console.log(`Terra Draw default 40 px on the QA repro: ${run(undefined, qa, 'first')} (the bug)`)

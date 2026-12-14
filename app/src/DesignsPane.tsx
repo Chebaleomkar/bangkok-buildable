@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { AreaStatement, Checklist, DesignCards, SunControl, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import type { DesignsState } from './designs'
@@ -17,7 +18,7 @@ type Props = {
   onMoment: (m: SunMoment) => void
 }
 
-export function DesignsPane(p: Props) {
+export const DesignsPane = memo(function DesignsPane(p: Props) {
   if (p.gate !== 'ready') {
     return (
       <section className="designs">
@@ -61,4 +62,4 @@ export function DesignsPane(p: Props) {
       </section>
     </div>
   )
-}
+})
