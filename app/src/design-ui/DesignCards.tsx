@@ -46,11 +46,12 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
     { label: 'Saleable area', cell: (d) => orNone(d.area.saleableM2, fmtArea) },
     { label: 'Yield (units)', cell: (d) => orNone(d.area.yield.value, fmtInt) },
     { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parking.spaces) },
-    { label: 'First cost', cell: (d) => (d.area.costThb.low === null || d.area.costThb.high === null ? <span className="dui-pending">No sourced figure</span> : fmtBahtRange(d.area.costThb.low, d.area.costThb.high)) },
+    { label: 'Construction cost (estimate)', cell: (d) => (d.area.costThb.low === null || d.area.costThb.high === null ? <span className="dui-pending">No sourced figure</span> : fmtBahtRange(d.area.costThb.low, d.area.costThb.high)) },
   ]
-  // Unmeasured parts every option shares are said once, below the cards.
+  // Unmeasured parts every placed option shares are said once, below the cards.
   const lists = designs.map(unmeasuredOf)
-  const shared = lists[0]?.filter((l) => lists.every((x) => x.includes(l))) ?? []
+  const placedLists = lists.filter((_, i) => designs[i].volumes.length > 0)
+  const shared = placedLists[0]?.filter((l) => placedLists.every((x) => x.includes(l))) ?? []
   return (
     <div className="dui">
       <p className="dui-caption">{designs.length} options, elevations on one scale. Pick one to see it on the map.</p>
@@ -68,7 +69,9 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                 <span className="dui-card-body">
                   <span className="dui-option-name">{d.name}</span>
                   <span className={d.pass || !placed ? 'dui-passcount' : 'dui-passcount has-fail'}>
-                    {!placed ? 'Not placed on this plot' : d.pass ? (d.fits ? 'Passes every measured check' : 'Passes its measured checks') : `Fails ${failing} of ${d.testedCount} measured checks`}
+                    {!placed
+                      ? 'Not placed on this plot'
+                      : `${d.pass ? `Passes the ${d.testedCount} checks we measure` : `Fails ${failing} of the ${d.testedCount} checks we measure`}${lists[i].length ? `; ${lists[i].length} not measured` : ''}`}
                   </span>
                   {!d.fits && d.notes[0] && <span className="dui-poorfit">{placed ? `Doesn't fit this plot well: ${prose(d.notes[0])}` : prose(d.notes[0])}</span>}
                   {placed && (
@@ -81,14 +84,24 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                       ))}
                     </span>
                   )}
-                  {own.length > 0 && <span className="dui-unmeasured">Not measured: {own.join('; ')}</span>}
                 </span>
               </button>
+              {placed && own.length > 0 && (
+                <details className="dui-unmeasured">
+                  <summary>Not measured for this option ({own.length})</summary>
+                  <ul>{own.map((l) => <li key={l}>{l}</li>)}</ul>
+                </details>
+              )}
             </li>
           )
         })}
       </ul>
-      {shared.length > 0 && <p className="dui-footnote">Not measured in any option: {shared.join('; ')}.</p>}
+      {shared.length > 0 && (
+        <details className="dui-unmeasured dui-footnote">
+          <summary>{shared.length} parts are not measured for any option</summary>
+          <ul>{shared.map((l) => <li key={l}>{l}</li>)}</ul>
+        </details>
+      )}
       <p className="dui-footnote">Saleable area, yield, parking and cost rest on market assumptions. See the area statement.</p>
     </div>
   )

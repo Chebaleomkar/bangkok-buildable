@@ -137,7 +137,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
               </td>
             </tr>
             <tr>
-              <th scope="row">First cost range <AssumptionBadge a={find('costLowPerM2')} /></th>
+              <th scope="row">Construction cost range (estimate) <AssumptionBadge a={find('costLowPerM2')} /></th>
               <td className="num dui-muted">–</td>
               <td className="num">
                 {a.costThb.low === null || a.costThb.high === null ? <span className="dui-pending">{NO_FIGURE}</span> : fmtBahtRange(a.costThb.low, a.costThb.high)}

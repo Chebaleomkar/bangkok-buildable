@@ -161,13 +161,17 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
         .filter((c) => c.floorAreaDeltaM2 > 0)
         .sort((x, y) => Number(y.unbounded) - Number(x.unbounded) || y.floorAreaDeltaM2 - x.floorAreaDeltaM2)[0]
   const limitIds = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
+  // P1 and M33-5 are both a floor area ratio; when both bind they say the same thing, so name it once.
+  const bothFar = limitIds.includes('P1') && limitIds.includes('M33-5')
+  const otherIds = bothFar ? limitIds.filter((id) => id !== 'P1' && id !== 'M33-5') : limitIds
+  const farBoth = `Floor area ratio ${fmt(r.zone.far, 0)} : 1 (zone plan, P1; also MR 33, M33-5)`
   // The engine's storey limit is a model limit, not a legal height: say so wherever a height reaches it.
   const maxStoreys = r.assumptions.maxStoreys
   const capHeightM = r.assumptions.groundFloorHeightM + (maxStoreys - 1) * r.assumptions.typicalFloorHeightM
   const atStoreyLimit = (h: number) => Math.abs(h - capHeightM) < 0.05
   const limitedBy =
     limitIds.length > 0
-      ? limitIds.map((id) => `${RULES[id].label} (${id})`).join('; ')
+      ? [...(bothFar ? [farBoth] : []), ...otherIds.map((id) => `${RULES[id].label} (${id})`)].join('; ')
       : capBinds ? 'the plan’s floor-area cap' : 'the setbacks and height plane'
   const copy = () => {
     const text = summaryText({
@@ -213,11 +217,14 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
           <dt>Limited by</dt>
           <dd>
             {limitIds.length > 0
-              ? limitIds.map((id) => (
+              ? [
+                  ...(bothFar ? [<span key="far" className="limit-rule">{farBoth}</span>] : []),
+                  ...otherIds.map((id) => (
                   <span key={id} className="limit-rule">
                     <span className="rid">{id}</span> {RULES[id].label}
                   </span>
-                ))
+                  )),
+                ]
               : capBinds
                 ? 'the plan’s floor-area cap'
                 : costs ? 'the setbacks and height plane' : 'measuring…'}

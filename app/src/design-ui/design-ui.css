@@ -120,7 +120,6 @@
 .dui-design-notes.is-poor-fit { border-left: 3px solid var(--dui-muted); padding-left: 10px; }
 .dui-poorfit-head { margin: 0 0 4px; font-weight: 600; color: var(--dui-ink); }
 
-.dui-unmeasured { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--dui-muted); white-space: normal; }
 
 .dui-scroll { overflow-x: auto; flex-shrink: 0; }
 .dui-cards { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--dui-ink); }
@@ -135,3 +134,7 @@
 .dui-fig { display: flex; flex-direction: column; }
 .dui-fig-label { font-size: 11px; color: var(--dui-muted); }
 .dui-fig-value { font-size: 13px; font-variant-numeric: tabular-nums; }
+.dui-unmeasured { font-size: 11.5px; color: var(--dui-muted); line-height: 1.4; }
+.dui-card > .dui-unmeasured { padding: 0 10px 10px 118px; }
+.dui-unmeasured summary { cursor: pointer; }
+.dui-unmeasured ul { margin: 4px 0 0; padding-left: 16px; }
