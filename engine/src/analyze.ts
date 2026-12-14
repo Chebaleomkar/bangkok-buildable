@@ -1,5 +1,5 @@
 // The envelope-side entry point: validate, pick the size regime, stack the slabs, total the areas.
-import { evaluateEligibility, type EligibilityLine } from './eligibility';
+import { evaluateEligibility, longestFrontage, type EligibilityLine } from './eligibility';
 import { b51Triangles, type BuildingClass, type EdgeDemand, type HeightClass } from './envelope/distances';
 import { computeSlabs, toPolygons, totalArea, totalVolume, type LocalEnvelope, type StoppedBy } from './envelope/envelope';
 import { parsePlot, type Plot } from './plot';
@@ -129,9 +129,23 @@ interface AnalysisBase {
   envelopeVolumeM3: number;
   /** 'max-storeys': no enabled rule ended the envelope, the engine limit did. 'high-rise-threshold': it stops below 23 m to stay out of M33-4. 'height-band': a taller building would keep a larger distance on every storey (M55-50, B54, B55) and hold less floor area. */
   stoppedBy: StoppedBy;
+  /** Present when the plot's road access limits the class of building: M33-2 fails, so everything here is for the largest building under 23 m and 10,000 m². Absent otherwise. */
+  regime?: AccessRegime;
   floorTable: FloorRow[];
   budgets: Budgets;
   eligibility: EligibilityLine[];
+}
+
+export interface AccessRegime {
+  kind: 'low-rise-only';
+  /** The rule that limits the class. */
+  reason: string;
+  note: string;
+  /**
+   * What the plot would hold if every road narrower than `roadWidthM` were that wide. Absent when
+   * a wider road would not help, because no road side is long enough.
+   */
+  highRiseIfAccess?: { roadWidthM: number; achievableGfaM2?: number; envelopeHeightM?: number };
 }
 
 export type EngineResult =
@@ -146,6 +160,10 @@ export type EngineResult =
 
 export const FLOOR_AREA_BASIS_NOTE = 'ASSUMPTION (P3b, UNVERIFIED): FAR counts every roofed floor, parking floors included.';
 export const FAR_BONUS_NOTE = `FAR bonus (P6): up to +${RULES.P6.params.maxBonusPercent}% possible, not modelled. The cap shown is the base FAR.`;
+
+/** A project held under a threshold is shown this far under it (ruling: 9,999.99 m² under 10,000 m²). */
+const UNDER_THRESHOLD_M2 = 0.01;
+const buildable = (envelopeAreaM2: number, maxGfaM2: number, exclusive: boolean) => Math.min(envelopeAreaM2, exclusive ? maxGfaM2 - UNDER_THRESHOLD_M2 : maxGfaM2);
 
 /** Two area requirements this close are reported as tied. */
 const TIE_M2 = 1e-6;
@@ -191,6 +209,7 @@ function gfaCaps(plot: Plot, zone: Zone, enabled: ReadonlySet<RuleId>) {
 }
 
 interface Regime {
+  access: AccessRegime | undefined;
   envelope: LocalEnvelope;
   regime: SizeRegime;
   maxGfaM2: number;
@@ -204,21 +223,40 @@ interface Regime {
  * (see BuildingClass). Each class carries a floor-area limit of its own. The class that holds the
  * most floor area is the envelope; on a tie the less regulated class wins.
  */
-function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[] }): Regime {
+function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[] }, whatIf = true): Regime {
   const { extraLargeFromM2: threshold, highRiseFromM } = RULES['M33-1'].params;
   const { plot, enabled, assumptions } = r;
   const reach = (e: LocalEnvelope) => Math.min(totalArea(e.slabs), caps.capM2);
   const isHighRise = (e: LocalEnvelope) => (e.slabs[e.slabs.length - 1]?.topZ ?? 0) >= highRiseFromM;
   const base = { extraLarge: false, highRise: false, m334BuildingWide: false, gfaHeldBelowExtraLarge: false, heightHeldBelowHighRise: false };
 
-  const wide = computeSlabs(plot, enabled, assumptions, 'wide');
-  if (assumptions.sizeRegime === 'extra-large') {
+  // Access caps the class (ruling): with no road wide enough for a high-rise or extra-large
+  // building (M33-2), the plot holds the largest building under both thresholds, whatever the user set.
+  const m332 = RULES['M33-2'].params;
+  const widestRow = Math.max(0, ...plot.edges.map((e) => e.rowWidthM ?? 0));
+  const frontage = longestFrontage(plot, m332.minRoadM);
+  const lowOnly = enabled.has('M33-2') && frontage < m332.minFrontageM;
+  // The same plot with its narrow roads at the width M33-2 asks, for a "what if" line.
+  const widened: Plot = { ...plot, edges: plot.edges.map((e) => (e.rowWidthM !== null && e.rowWidthM < m332.minRoadM ? { ...e, rowWidthM: m332.minRoadM } : e)) };
+  const withAccess = lowOnly && whatIf && longestFrontage(widened, m332.minRoadM) >= m332.minFrontageM ? pickRegime({ ...r, plot: widened }, caps, false) : null;
+  const access: AccessRegime | undefined = lowOnly
+    ? {
+        kind: 'low-rise-only',
+        reason: 'M33-2',
+        note: `A high-rise or extra-large building needs a plot side at least ${m332.minFrontageM} m long on a road at least ${m332.minRoadM} m wide. ${widestRow >= m332.minRoadM ? `The longest such side here is ${frontage.toFixed(1)} m` : `The widest road here is ${widestRow} m`}, so this shows the largest building under ${highRiseFromM} m and ${threshold.toLocaleString('en-US')} m².`,
+        ...(withAccess ? { highRiseIfAccess: { roadWidthM: m332.minRoadM, achievableGfaM2: buildable(totalArea(withAccess.envelope.slabs), withAccess.maxGfaM2, withAccess.exclusive), envelopeHeightM: withAccess.envelope.slabs[withAccess.envelope.slabs.length - 1]?.topZ ?? 0 } } : {}),
+      }
+    : undefined;
+
+  const wide = lowOnly ? { slabs: [], stoppedBy: 'no-usable-floor' as const } : computeSlabs(plot, enabled, assumptions, 'wide');
+  if (assumptions.sizeRegime === 'extra-large' && !lowOnly) {
     return {
+      access,
       envelope: wide, maxGfaM2: caps.capM2, gfaBindingRuleIds: caps.bindingRuleIds, exclusive: false,
       regime: { ...base, buildingClass: 'wide', extraLarge: true, highRise: isHighRise(wide), m334BuildingWide: true, explanation: 'Set by the user: extra-large project, so M33-4 applies to every storey.' },
     };
   }
-  const low = computeSlabs(plot, enabled, assumptions, 'low');
+  const low = computeSlabs(plot, enabled, assumptions, 'low', assumptions.maxStoreys, lowOnly);
   // The low envelope is never extra-large. The wide one may be, unless the user ruled that out.
   const lowHeld = reach(low) >= threshold;
   const wideHeld = assumptions.sizeRegime === 'standard' && reach(wide) >= threshold;
@@ -226,12 +264,13 @@ function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[]
   const wideGfa = wideHeld ? threshold : reach(wide);
 
   // A held envelope must stay under the threshold, so on a tie the one that may reach it wins.
-  if (wideGfa > lowGfa || (wideGfa === lowGfa && lowHeld && !wideHeld)) {
+  if (!lowOnly && (wideGfa > lowGfa || (wideGfa === lowGfa && lowHeld && !wideHeld))) {
     const extraLarge = wideGfa >= threshold && !wideHeld;
     const explanation = extraLarge
       ? `A full build reaches ${threshold} m² or more, so the project is extra-large (M33-1) and M33-4 applies to every storey.`
       : `The envelope is a high-rise (${highRiseFromM} m or more, M33-1), so M33-4 applies to every storey, the podium included.${wideHeld ? ` Floor area is held under ${threshold} m² so the project stays below extra-large.` : ''} It holds more floor area than a building kept under ${highRiseFromM} m.`;
     return {
+      access,
       envelope: wide, maxGfaM2: wideHeld ? threshold : caps.capM2, gfaBindingRuleIds: wideHeld ? ['M33-1'] : caps.bindingRuleIds, exclusive: wideHeld,
       regime: { ...base, buildingClass: 'wide', extraLarge, highRise: isHighRise(wide), m334BuildingWide: true, gfaHeldBelowExtraLarge: wideHeld, explanation },
     };
@@ -240,11 +279,14 @@ function pickRegime(r: Resolved, caps: { capM2: number; bindingRuleIds: RuleId[]
   const bandHeld = low.stoppedBy === 'height-band';
   const explanation = [
     bandHeld ? `The envelope stops at ${low.slabs.length} storeys. M55-50, B54 and B55 read the height of the whole building, so a taller one would keep a larger distance on every storey and hold less floor area.` : '',
-    heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${threshold} m² of floor area, so M33-4 does not apply (M33-1).`,
+    access ? access.note : heightHeld ? `The envelope stops below ${highRiseFromM} m, so the building is not a high-rise and M33-4 does not apply. A high-rise would need 6 m on every storey and would hold no more floor area.` : `The plot cannot reach ${highRiseFromM} m or ${threshold} m² of floor area, so M33-4 does not apply (M33-1).`,
     lowHeld ? `Floor area is held under ${threshold} m² so the project stays below the extra-large threshold (M33-1).` : '',
   ].filter(Boolean).join(' ');
+  // Low-rise only: the cap is the extra-large threshold even where the envelope falls short of it.
+  const held = lowHeld || (lowOnly && caps.capM2 >= threshold);
   return {
-    envelope: low, maxGfaM2: lowHeld ? threshold : caps.capM2, gfaBindingRuleIds: lowHeld ? ['M33-1'] : caps.bindingRuleIds, exclusive: lowHeld,
+    access,
+    envelope: low, maxGfaM2: held ? threshold : caps.capM2, gfaBindingRuleIds: held ? [lowOnly ? 'M33-2' : 'M33-1'] : caps.bindingRuleIds, exclusive: held,
     regime: { ...base, buildingClass: 'low', gfaHeldBelowExtraLarge: lowHeld, heightHeldBelowHighRise: heightHeld, explanation },
   };
 }
@@ -320,7 +362,7 @@ export function analyze(input: EngineInput): EngineResult {
   const zone = ZONES[input.zone];
 
   const caps = gfaCaps(plot, zone, enabled);
-  const { envelope, regime, maxGfaM2, gfaBindingRuleIds, exclusive } = pickRegime(r, caps);
+  const { envelope, regime, access, maxGfaM2, gfaBindingRuleIds, exclusive } = pickRegime(r, caps);
 
   let running = 0;
   let storeyReachingCap: number | null = null;
@@ -330,7 +372,7 @@ export function analyze(input: EngineInput): EngineResult {
     return { storey: s.storey, topZ: s.topZ, areaM2: s.region.areaM2, cumulativeAreaM2: running, withinGfaCap: exclusive ? running < maxGfaM2 : running <= maxGfaM2 };
   });
   const envelopeAreaM2 = running;
-  const achievableGfaM2 = Math.min(envelopeAreaM2, maxGfaM2);
+  const achievableGfaM2 = buildable(envelopeAreaM2, maxGfaM2, exclusive);
   const groundSlabM2 = envelope.slabs[0]?.region.areaM2 ?? 0;
   const envelopeHeightM = envelope.slabs[envelope.slabs.length - 1]?.topZ ?? 0;
   const highRiseOrExtraLarge = regime.extraLarge || regime.highRise;
@@ -373,6 +415,7 @@ export function analyze(input: EngineInput): EngineResult {
     envelopeHeightM,
     envelopeVolumeM3: totalVolume(envelope.slabs),
     stoppedBy: envelope.stoppedBy,
+    ...(access ? { regime: access } : {}),
     floorTable,
     budgets: {
       plotAreaM2: plot.areaM2,
@@ -419,20 +462,26 @@ export interface RuleCost {
   footprintDeltaM2: number;
   /** Summed floor area of all slabs gained. */
   floorAreaDeltaM2: number;
+  /** Buildable floor area gained: the envelope's floor area under the floor area cap, with the rule off, minus the same as it is. */
+  buildableDeltaM2: number;
   heightDeltaM: number;
   /** True when, with the rule off, only the engine's storey limit ends the envelope, so the deltas are a lower bound. */
   unbounded: boolean;
 }
 
-/** What each enabled geometric rule costs: the envelope with that rule off, minus the envelope as it is. */
+/**
+ * What each enabled geometric rule costs: the whole analysis run again with that rule off, minus
+ * the analysis as it is. Switching a rule off can change the class of building (ruling), so the
+ * class is picked afresh each time and the figures match what the user sees on switching it off.
+ */
 export function ruleCosts(input: EngineInput): RuleCost[] {
   const resolved = resolve(input);
   if (!resolved.ok) return [];
   const r = resolved.value;
-  const { buildingClass } = pickRegime(r, gfaCaps(r.plot, ZONES[input.zone], r.enabled)).regime;
-  const measure = (enabled: ReadonlySet<RuleId>) => {
-    const e = computeSlabs(r.plot, enabled, r.assumptions, buildingClass);
+  const measure = (enabled: Set<RuleId>) => {
+    const { envelope: e, maxGfaM2, exclusive } = pickRegime({ ...r, enabled }, gfaCaps(r.plot, ZONES[input.zone], enabled), false);
     return {
+      buildable: buildable(totalArea(e.slabs), maxGfaM2, exclusive),
       volume: totalVolume(e.slabs),
       footprint: e.slabs[0]?.region.areaM2 ?? 0,
       area: totalArea(e.slabs),
@@ -450,6 +499,7 @@ export function ruleCosts(input: EngineInput): RuleCost[] {
       volumeDeltaM3: off.volume - base.volume,
       footprintDeltaM2: off.footprint - base.footprint,
       floorAreaDeltaM2: off.area - base.area,
+      buildableDeltaM2: off.buildable - base.buildable,
       heightDeltaM: off.height - base.height,
       unbounded: off.stoppedBy === 'max-storeys',
     };

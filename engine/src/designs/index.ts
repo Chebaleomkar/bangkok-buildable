@@ -95,7 +95,7 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
   const { plot } = parsed;
   const a = analysis.assumptions;
   const exclusive = analysis.sizeRegime.gfaHeldBelowExtraLarge;
-  const ctx = siteContext(plot, frame, a, analysis.zone, input.buildingType, Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2), exclusive);
+  const ctx = siteContext(plot, frame, a, analysis.zone, input.buildingType, Math.min(analysis.budgets.maxGfaM2, analysis.budgets.farCapM2), exclusive, analysis.regime?.kind === 'low-rise-only');
 
   const market = resolveMarket(input.buildingType, options.market);
   const minWidth: AssumptionValue = { key: 'minUsableWidthM', label: ASSUMPTION_INFO.minUsableWidthM.label, value: a.minUsableWidthM, unit: 'm', kind: 'ASSUMPTION', source: 'Modelling assumption. Not law.', range: null, note: ASSUMPTION_INFO.minUsableWidthM.note };
@@ -122,7 +122,11 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
     // A design with nothing placed, or one the checker would not measure, is shown with no volumes
     // and one failing line that says so. An empty volume list alone would read as a pass.
     const rejected = first.status === 'checked' ? null : `The checker could not measure this design: ${first.errors.map((e) => e.message).join(' ')}`;
-    const reason = rejected ?? (volumes.length === 0 ? massing.notes[0] ?? 'Nothing was placed.' : null);
+    // A tower and an 8-storey ring are high-rises. Where the road rules one out, that is the reason, not the setbacks.
+    const noHighRise = analysis.regime && volumes.length === 0 && (id === 'tower-podium' || id === 'courtyard')
+      ? `${TITLES[id].name} needs a high-rise, and this plot cannot have one. ${analysis.regime.note}`
+      : null;
+    const reason = rejected ?? noHighRise ?? (volumes.length === 0 ? massing.notes[0] ?? 'Nothing was placed.' : null);
     const result = reason === null ? first : run([]);
     if (result.status !== 'checked') return null;
     if (reason !== null) {
@@ -135,7 +139,7 @@ export function generateDesigns(input: EngineInput, analysis: EngineResult, opti
     const poorFit = id !== 'max-area' && reason === null && massing.fits && gfaM2 < POOR_FIT_SHARE * capacityM2
       ? `Doesn't fit this plot well: it holds ${fmt0(gfaM2)} m², ${fmt0((gfaM2 / capacityM2) * 100)}% of the ${fmt0(capacityM2)} m² this plot can hold. ${massing.notes[0] ?? ''}`.trim()
       : null;
-    const notes = rejected ? [rejected, ...massing.notes] : poorFit ? [poorFit, ...massing.notes.slice(1)] : massing.notes;
+    const notes = rejected ? [rejected, ...massing.notes] : noHighRise ? [noHighRise] : poorFit ? [poorFit, ...massing.notes.slice(1)] : massing.notes;
     return {
       id, ...TITLES[id], fits: massing.fits && reason === null && poorFit === null, notes, parameters: massing.parameters, volumes: reason === null ? volumes : [],
       check: { lines: result.lines, summary: result.summary },

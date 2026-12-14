@@ -1000,5 +1000,82 @@
         "why": "as case 8: frontage 14 > 1/8 x 74 = 9.25 and the front line is 1.5 m from the road"
       }
     ]
+  },
+  {
+    "id": 13,
+    "title": "Access ruling: 26x80, road 6 m on the 26 m edge, ย.10 (2013 plan), condo",
+    "checks": [
+      {
+        "name": "regime",
+        "kind": "category",
+        "expected": "low-rise-only",
+        "why": "widest road 6 m < 10 m (M33-2)"
+      },
+      {
+        "name": "storey count",
+        "kind": "number",
+        "expected": 6,
+        "tol": 0,
+        "why": "storey 7 tops at 23.7 m >= 23 m"
+      },
+      {
+        "name": "envelope height",
+        "kind": "number",
+        "expected": 20.5,
+        "tol": 0.05,
+        "why": "4.5 + 5 x 3.2 = 20.5 m"
+      },
+      {
+        "name": "storey 1 footprint",
+        "kind": "number",
+        "expected": 1480,
+        "tol": 0.5,
+        "why": "building 20.5 m: sides and rear 3 m; road 6 - 3 = 3 m (B50): 20 x 74"
+      },
+      {
+        "name": "storey 6 footprint",
+        "kind": "number",
+        "expected": 1455,
+        "tol": 0.5,
+        "why": "B49: 20.5 / 2 - 6 = 4.25 m from the road: 20 x 72.75"
+      },
+      {
+        "name": "buildable floor area",
+        "kind": "number",
+        "expected": 8855,
+        "tol": 0.5,
+        "why": "five floors of 1,480 and one of 1,455 = 8,855, under FAR 8 x 2,080 = 16,640 and under 10,000"
+      },
+      {
+        "name": "extra-large",
+        "kind": "category",
+        "expected": false,
+        "why": "8,855 < 10,000"
+      },
+      {
+        "name": "M33-2 does not fail",
+        "kind": "category",
+        "expected": "not-fail",
+        "why": "the building shown is neither a high-rise nor extra-large"
+      }
+    ]
+  },
+  {
+    "id": "13b",
+    "title": "Access ruling, checker: a 7-storey volume on the same plot",
+    "checks": [
+      {
+        "name": "high-rise",
+        "kind": "category",
+        "expected": true,
+        "why": "23.7 m >= 23 m"
+      },
+      {
+        "name": "M33-2 result",
+        "kind": "category",
+        "expected": "FAIL",
+        "why": "a high-rise needs a road >= 10 m; the road is 6 m"
+      }
+    ]
   }
 ]

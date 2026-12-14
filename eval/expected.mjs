@@ -514,4 +514,31 @@ export const CASES = [
       cat('B52(6)+B53 result', 'PASS', chk('B52(6)+B53'), 'as case 8: frontage 14 > 1/8 x 74 = 9.25 and the front line is 1.5 m from the road'),
     ],
   },
+  {
+    // Ruling (access caps the class): no road of 10 m or more, so M33-2 fails for any high-rise or
+    // extra-large building and the plot is analysed as the largest building under 23 m and 10,000 m².
+    id: 13, title: 'Access ruling: 26x80, road 6 m on the 26 m edge, ย.10 (2013 plan), condo',
+    api: 'analyze',
+    input: { ring: [[0, 0], [26, 0], [26, 80], [0, 80]], roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'ย.10', buildingType: 'condo' },
+    checks: [
+      cat('regime', 'low-rise-only', (r) => r.regime?.kind ?? 'none', 'widest road 6 m < 10 m (M33-2)'),
+      num('storey count', 6, (r) => r.slabs?.length, 'storey 7 tops at 23.7 m >= 23 m', 0),
+      num('envelope height', zTop(6), (r) => r.envelopeHeightM, '4.5 + 5 x 3.2 = 20.5 m', DIST_TOL),
+      num('storey 1 footprint', 20 * 74, slab(1), 'building 20.5 m: sides and rear 3 m; road 6 - 3 = 3 m (B50): 20 x 74'),
+      num('storey 6 footprint', 20 * (77 - 4.25), slab(6), 'B49: 20.5 / 2 - 6 = 4.25 m from the road: 20 x 72.75'),
+      num('buildable floor area', 5 * 1480 + 1455, (r) => r.budgets?.achievableGfaM2, 'five floors of 1,480 and one of 1,455 = 8,855, under FAR 8 x 2,080 = 16,640 and under 10,000'),
+      cat('extra-large', false, (r) => r.sizeRegime?.extraLarge, '8,855 < 10,000'),
+      cat('M33-2 does not fail', 'not-fail', notFail('M33-2'), 'the building shown is neither a high-rise nor extra-large'),
+    ],
+  },
+  {
+    id: '13b', title: 'Access ruling, checker: a 7-storey volume on the same plot',
+    api: 'check',
+    input: { ring: [[0, 0], [26, 0], [26, 80], [0, 80]], roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'ย.10', buildingType: 'condo',
+      volumes: [{ ring: [[6, 6], [20, 6], [20, 74], [6, 74]], baseZ: 0, topZ: zTop(7), floors: 7 }] },
+    checks: [
+      cat('high-rise', true, (r) => r.summary?.highRise, '23.7 m >= 23 m'),
+      cat('M33-2 result', 'FAIL', chk('M33-2'), 'a high-rise needs a road >= 10 m; the road is 6 m'),
+    ],
+  },
 ];

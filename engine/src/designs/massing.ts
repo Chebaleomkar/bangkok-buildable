@@ -83,11 +83,12 @@ export interface SiteContext {
 /** A project just under a threshold it must not reach. */
 const UNDER_THRESHOLD_MARGIN_M2 = 1;
 
-export function siteContext(plot: Plot, frame: RoadFrame, assumptions: Assumptions, zone: Zone, buildingType: BuildingType, maxGfaM2: number, maxGfaExclusive: boolean): SiteContext {
+export function siteContext(plot: Plot, frame: RoadFrame, assumptions: Assumptions, zone: Zone, buildingType: BuildingType, maxGfaM2: number, maxGfaExclusive: boolean, lowRiseOnly = false): SiteContext {
   // Designs are candidates for a permit, so they are placed against every rule, whatever the user switched off to explore the envelope.
   const enabled = new Set(RULE_IDS);
   const levels = (slabs: LocalSlab[]): Level[] => slabs.map((slab) => ({ slab, shape: null }));
-  const wide = levels(computeSlabs(plot, enabled, assumptions, 'wide').slabs);
+  // With no access road for a high-rise or extra-large building (M33-2) there is no 'wide' class to design in.
+  const wide = lowRiseOnly ? [] : levels(computeSlabs(plot, enabled, assumptions, 'wide').slabs);
   const low = levels(computeSlabs(plot, enabled, assumptions, 'low').slabs);
 
   const residential = IS_RESIDENTIAL[buildingType];

@@ -187,12 +187,14 @@ describe('3. a typology that cannot fit is returned empty, with the reason', () 
     expect(Object.values(tower.areaStatement).every((v) => typeof v !== 'number' || Number.isFinite(v))).toBe(true);
   });
 
-  it('a narrow road fails M33-2 on the typologies, and the max design drops below 23 m to pass', () => {
+  it('on a narrow road every design stays under 23 m and 10,000 m², so none fails M33-2', () => {
     const narrow = byId(designsFor({ ...RECT_40x60, zone: 'พ.5', roads: [{ edgeIndex: 0, rowWidthM: 6 }] }));
     for (const id of ['tower-podium', 'twin-slabs', 'courtyard'] as const) {
-      expect(narrow[id].fits).toBe(true);
-      expect(narrow[id].check.summary.failedRuleIds).toEqual(['M33-2']);
+      expect(narrow[id].check.summary.failedRuleIds.filter((r) => r !== 'PLOT'), id).toEqual([]);
+      expect(narrow[id].check.summary).toMatchObject({ highRise: false, extraLarge: false });
     }
+    expect(narrow['tower-podium'].notes[0]).toMatch(/^Tower on podium needs a high-rise, and this plot cannot have one\. A high-rise or extra-large building needs/);
+    expect(narrow['twin-slabs']).toMatchObject({ fits: true, check: { summary: { pass: true } } });
     expect(narrow['max-area'].check.summary).toMatchObject({ pass: true, highRise: false, extraLarge: false });
     expect(narrow['max-area'].check.summary.gfaM2).toBeLessThan(10000);
   });
