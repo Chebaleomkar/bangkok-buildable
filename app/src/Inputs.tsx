@@ -75,6 +75,7 @@ export function Inputs(p: Props) {
         <div className="actions">
           <button className="primary" onClick={p.onDraw} disabled={!p.mapReady}>{hasPlot || p.mode === 'drawing' ? 'Redraw' : 'Draw plot'}</button>
           <button onClick={p.onDemo} disabled={!p.mapReady}>Load demo plot</button>
+          {!p.mapReady && <span className="loading-note" role="status">Loading the map…</span>}
           {hasPlot && (
             <button onClick={() => p.onMode(p.mode === 'editing' ? 'roads' : 'editing')}>
               {p.mode === 'editing' ? 'Done reshaping' : 'Reshape'}

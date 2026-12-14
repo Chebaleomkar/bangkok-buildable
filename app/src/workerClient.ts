@@ -5,18 +5,27 @@ import type { Job, JobResult } from './engineBridge'
  * requests replace each other and only the last is sent. The in-flight answer is still shown when
  * it lands, so a drag keeps updating; answers from before clear() are dropped.
  */
-export function createEngineClient<J extends Job>(onResult: (out: JobResult<J> | null) => void, onError: (message: string) => void, delayMs = 0) {
+/** `onWorking` reports whether a job is running, queued or waiting on the delay, so the UI can say an answer is out of date. */
+export function createEngineClient<J extends Job>(onResult: (out: JobResult<J> | null) => void, onError: (message: string) => void, delayMs = 0, onWorking?: (working: boolean) => void) {
   const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })
   let latest = 0
   let busy = false
   let pending: J | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
+  let waiting = false
+  let working = false
+  const report = () => {
+    const now = busy || pending !== null || waiting
+    if (now !== working) onWorking?.((working = now))
+  }
 
   const send = () => {
-    if (busy || !pending) return
+    waiting = false
+    if (busy || !pending) return report()
     busy = true
     worker.postMessage({ id: ++latest, job: pending })
     pending = null
+    report()
   }
 
   worker.onmessage = (e: MessageEvent<{ id: number; out?: JobResult<J>; error?: string }>) => {
@@ -37,14 +46,19 @@ export function createEngineClient<J extends Job>(onResult: (out: JobResult<J> |
     request(job: J) {
       pending = job
       clearTimeout(timer)
-      if (delayMs) timer = setTimeout(send, delayMs)
-      else send()
+      if (delayMs) {
+        waiting = true
+        timer = setTimeout(send, delayMs)
+        report()
+      } else send()
     },
     clear() {
       pending = null
+      waiting = false
       clearTimeout(timer)
       latest++
       onResult(null)
+      report()
     },
     dispose() {
       clearTimeout(timer)
