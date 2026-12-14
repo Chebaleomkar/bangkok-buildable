@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, RULE_IDS, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
+import { analyze, RULE_IDS, RULES, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -11,6 +11,7 @@ import { readZone } from './zone'
 import { Inputs } from './Inputs'
 import { Results } from './Results'
 import { DesignsPane } from './DesignsPane'
+import { nearestStation } from './stations'
 import { toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 
@@ -42,8 +43,8 @@ export default function App() {
   const [costs, setCosts] = useState<Costs | null>(null)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
-  /** null until the user sets it: the engine then gets false, and the road step says so. */
-  const [nearStation, setNearStation] = useState<boolean | null>(null)
+  /** The user's own answer to "near a station?"; null means use the automatic one from the station data. */
+  const [stationOverride, setStationOverride] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('rules')
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
@@ -76,6 +77,11 @@ export default function App() {
 
   const ring = plot.ring
   const zone = useMemo(() => readZone(ring), [ring])
+
+  const station = useMemo(() => (ring ? nearestStation(ring) : null), [ring])
+  const stationAuto = station ? station.distanceM <= RULES.P4.params.stationRadiusM : null
+  // null only when neither the user nor the data says: the engine then gets false and the road step says so.
+  const nearStation = stationOverride ?? stationAuto
 
   const metrics = useMemo(() => {
     if (!ring || ring.length < 3) return null
@@ -153,7 +159,10 @@ export default function App() {
 
   const onPlot = (next: Pt[] | null) => {
     dispatch({ type: 'ring', ring: next })
-    if (!next) setIsDemo(false)
+    if (!next) {
+      setIsDemo(false)
+      setStationOverride(null)
+    }
   }
 
   const toggleRoad = (edge: number) => {
@@ -230,8 +239,10 @@ export default function App() {
           onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
           onBuildingType={setBuildingType}
           onHeights={setHeights}
+          station={station}
+          stationOverride={stationOverride}
           nearStation={nearStation}
-          onNearStation={setNearStation}
+          onNearStation={setStationOverride}
         />
         <div className="tabs" role="tablist" aria-label="Results">
           <button type="button" role="tab" aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
@@ -280,6 +291,7 @@ export default function App() {
         design={shown}
         focusedLineId={focusedLine}
         sun={tab === 'designs' ? moment : null}
+        station={stationOverride === null ? station : null}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}

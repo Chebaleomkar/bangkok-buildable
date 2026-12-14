@@ -16,6 +16,7 @@ import { openRing, type Pt } from './geo'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
+import { stationLabel, type StationMatch } from './stations'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
 import { ACCENT_RGB, ESTIMATED_RGB, GREY_RGB, INK, INK_RGB, TAGGED_RGB, edgeName } from './theme'
@@ -46,6 +47,8 @@ type Props = {
   focusedLineId: string | null
   /** Sun moment for shadows, or null for none. */
   sun: SunMoment | null
+  /** The measured line from the plot to the nearest station, drawn while that measurement is in use. */
+  station: StationMatch | null
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
@@ -75,7 +78,7 @@ function tooltip({ object, layer }: PickingInfo) {
 }
 
 export function MapView(props: Props) {
-  const { mode, plot, roads, buildings, solids, greyed, crossing, design, focusedLineId, sun, handleRef } = props
+  const { mode, plot, roads, buildings, solids, greyed, crossing, design, focusedLineId, sun, station, handleRef } = props
   const dim = design !== null
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
@@ -384,6 +387,39 @@ export function MapView(props: Props) {
     ]
   }, [edges, mode, at])
 
+  const stationLayers = useMemo(
+    () =>
+      station && station.distanceM > 0
+        ? [
+            new PathLayer<StationMatch>({
+              id: 'station-line',
+              ...at,
+              data: [station],
+              getPath: (s) => [s.from, s.to],
+              getWidth: 2,
+              widthUnits: 'pixels',
+              getColor: [...INK_RGB, 220],
+              parameters: { depthCompare: 'always' },
+            }),
+            new TextLayer<StationMatch>({
+              id: 'station-label',
+              data: [station],
+              getPosition: (s) => [(s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2],
+              getText: (s) => `${fmtM(s.distanceM)} m to ${stationLabel(s)}`,
+              getSize: 12,
+              getColor: [...INK_RGB, 255],
+              fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+              fontWeight: 500,
+              background: true,
+              getBackgroundColor: [255, 255, 255, 235],
+              backgroundPadding: [4, 2],
+              parameters: { depthCompare: 'always' },
+            }),
+          ]
+        : [],
+    [station, at],
+  )
+
   const crossingLayers = useMemo(
     () =>
       crossing
@@ -428,8 +464,8 @@ export function MapView(props: Props) {
   }, [buildings, beforeId])
 
   useEffect(() => {
-    overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayers, ...crossingLayers] })
-  }, [shadowLayer, buildingLayer, designLayerList, envelopeLayer, edgeLayers, crossingLayers])
+    overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayers, ...stationLayers, ...crossingLayers] })
+  }, [shadowLayer, buildingLayer, designLayerList, envelopeLayer, edgeLayers, stationLayers, crossingLayers])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }
