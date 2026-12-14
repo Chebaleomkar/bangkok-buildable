@@ -7,12 +7,13 @@ The orchestrator (gm-builder) owns this file. One writer per path. A worker writ
 | 01 research | gm-researcher | (main) | `PLAN.md`, `RULES.md`, `research/` | DONE: R1–R3 plus primer |
 | 02 skeleton | subagent | `skeleton` | `app/` | DONE, merged, live |
 | 03 engine | subagent | `engine` | `engine/` | DONE, merged (63/63 tests) |
-| 04 designs | subagent (Fable) | `designs` | `engine/` | running |
-| 05 integrate | subagent (Opus) | `integrate` | `app/` except `app/src/design-ui/` | running |
+| 04 designs | subagent (Fable) | `designs` | `engine/` | DONE, merged (107 tests) |
+| 05 integrate | subagent (Opus) | `integrate` | `app/` | DONE, merged, live |
 | 06 eval | subagent (Opus) | `eval` | `eval/` | DONE: 94/97 |
-| 07 design UI | gm-builder-2 | `design-ui` | `app/src/design-ui/` | DONE at 9e5aaf3, waiting for 05 to mount |
+| 07 design UI | gm-builder-2 | `design-ui` | `app/src/design-ui/` | DONE |
+| 08 mount design UI | gm-builder-2 | `design-ui` | `app/` | running |
+| 09 engine hardening | subagent (Fable) | `hardening` | `engine/`, `eval/` | running |
 
 Next up (unassigned):
-- 08 mount the design UI plus findings, and the polish pass
-- 09 break-it hardening
+- 11 final polish and break-it on the live app (after 08)
 - 10 transcript export for Part 4
