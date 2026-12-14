@@ -307,6 +307,8 @@ export default function App() {
         : current === 'building' && gate === 'bad-height' ? 'Enter both floor heights within the range shown.' : null
 
   const go = (s: WizardStep) => {
+    // Leaving the plot step ends a reshape, so the map returns to the 3D view with full buildings.
+    if (s !== 'plot' && mode === 'editing') handle.current?.setMode('roads')
     setStep(s)
     body.current?.scrollTo({ top: 0 })
   }
@@ -320,7 +322,18 @@ export default function App() {
   const onAnswer = current === 'answer'
   const shown = onAnswer && tab === 'designs' ? selected : null
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
-  const { collapsed, toggle: togglePanel } = usePanelCollapse()
+  const { collapsed, toggle: togglePanel } = usePanelCollapse(step !== 'welcome')
+  // Focus follows the panel: to the pill when it collapses, back to the hide button when it opens.
+  const pillRef = useRef<HTMLButtonElement>(null)
+  const hideRef = useRef<HTMLButtonElement>(null)
+  const hidePanel = () => {
+    togglePanel()
+    requestAnimationFrame(() => pillRef.current?.focus())
+  }
+  const showPanel = () => {
+    togglePanel()
+    requestAnimationFrame(() => hideRef.current?.focus())
+  }
   const panelPx = !current ? 0 : onAnswer ? (wide ? PANEL_PX.wide : PANEL_PX.answer) : PANEL_PX.step
   // Collapsed, the panel leaves only a slim pill (desktop) or bar (mobile), and the map takes the space.
   const inset = mobile
@@ -381,6 +394,7 @@ export default function App() {
         sun={moment}
         station={stationOverride === null ? station : null}
         inset={inset}
+        panelCollapsed={collapsed}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}
@@ -434,7 +448,7 @@ export default function App() {
         current && meta && (
           <>
           {collapsed && (
-            <button type="button" className="panel-pill" onClick={togglePanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
+            <button type="button" ref={pillRef} className="panel-pill" onClick={showPanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 5l5 5-5 5" /></svg>
               <span className="n">{at + 1}</span>
               <span>{STEPS[at].label}{headline && ` · ${headline}`}</span>
@@ -445,7 +459,7 @@ export default function App() {
               <div className="brand">
                 <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
                 <div className="brand-actions">
-                  <button type="button" className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
+                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={hidePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
                     <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
                   </button>
                   {onAnswer && (

@@ -59,6 +59,8 @@ type Props = {
   station: StationMatch | null
   /** Pixels of the map covered by the floating panel, on the left (desktop) or at the bottom (mobile sheet). */
   inset: { left: number; bottom: number }
+  /** The panel is collapsed to its pill: the map pans to use the freed space. */
+  panelCollapsed: boolean
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
@@ -87,6 +89,8 @@ const REPLACED_ALPHA = 55
 const HAZE_FROM_M = 300
 const HAZE_SPAN_M = 900
 const HAZE_MAX = 0.55
+/** Blocks this close to the plot (m) cast ground shadows. */
+const SHADOW_RADIUS_M = 450
 
 function hazed(b: Building, centre: Pt): [number, number, number] {
   const [lon, lat] = b.ring[0]
@@ -398,7 +402,8 @@ export function MapView(props: Props) {
       getPolygon: (b) => b.ring,
       // Flat footprints while the outline is drawn or reshaped. Only the height attribute updates on the
       // switch; the polygons are not re-tessellated. (PolygonLayer does not pass elevationScale to its fill.)
-      getElevation: (b) => (camera.flat ? 0 : b.height),
+      // Buildings inside the plot lie flat too: the new building replaces them, so they must not hide it.
+      getElevation: (b) => (camera.flat || replaced.has(b.id) ? 0 : b.height),
       // Flat, the footprints are plain 2D shapes with a crisp outline; a wireframe at height 0 would flicker.
       extruded: !camera.flat,
       wireframe: true,
@@ -409,7 +414,7 @@ export function MapView(props: Props) {
       lineWidthUnits: 'pixels',
       getLineWidth: 1,
       material: { ambient: 0.8, diffuse: 0.4, shininess: 0, specularColor: [0, 0, 0] },
-      updateTriggers: { getElevation: camera.flat, getFillColor: [hazeKey, replaced], getLineColor: replaced },
+      updateTriggers: { getElevation: [camera.flat, replaced], getFillColor: [hazeKey, replaced], getLineColor: replaced },
     })
   }, [buildings, replaced, at, hazeKey, camera.flat])
 
@@ -454,7 +459,15 @@ export function MapView(props: Props) {
   // city's shadows rebuild only when the sun or the buildings change, the design's only when the design
   // does, so a plot drag never recomputes them. None while the buildings lie flat.
   const moment = sun ?? WORST_CASE
-  const cityCasters = useMemo(() => buildings.map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height })), [buildings])
+  // Only blocks within SHADOW_RADIUS_M of the plot cast: farther shadows are lost in the haze, and fewer
+  // pieces keep the sun slider smooth.
+  const cityCasters = useMemo(() => {
+    const centre = hazeKey.split(',').map(Number) as Pt
+    const kx = 111_320 * Math.cos((centre[1] * Math.PI) / 180)
+    return buildings
+      .filter((b) => !replaced.has(b.id) && Math.hypot((b.ring[0][0] - centre[0]) * kx, (b.ring[0][1] - centre[1]) * 110_574) < SHADOW_RADIUS_M)
+      .map((b) => ({ polygon: b.ring, baseZ: 0, topZ: b.height }))
+  }, [buildings, replaced, hazeKey])
   const cityShadow = useMemo(() => sunShadowLayer(cityCasters, moment, { ...at, id: 'city-shadows' }), [cityCasters, moment, at])
   const designShadow = useMemo(() => (design ? sunShadowLayer(design.volumes, moment, { ...at, id: 'design-shadows' }) : null), [design, moment, at])
   const shadowLayers = useMemo(() => (camera.flat ? [] : [cityShadow, ...(designShadow ? [designShadow] : [])]), [camera.flat, cityShadow, designShadow])
@@ -480,16 +493,21 @@ export function MapView(props: Props) {
     mapRef.current?.easeTo({ pitch: PITCH[camera.view], duration: 600 })
   }, [camera.view])
 
-  // When the panel opens, closes or widens, pan by half the change, so what was centred in the free map
-  // stays centred, moving with the panel's slide rather than jumping.
+  // When the panel collapses or opens, pan by half the change in free width, so what was centred stays
+  // centred and moves with the panel's slide. Only on that flip: other inset changes (a new step's width)
+  // must not cancel the plot fit or the envelope zoom, and a camera move already running is left alone.
   const lastInset = useRef(props.inset)
   useEffect(() => {
+    const map = mapRef.current
     const before = lastInset.current
-    lastInset.current = { left: props.inset.left, bottom: props.inset.bottom }
     const dx = (before.left - props.inset.left) / 2
     const dy = (props.inset.bottom - before.bottom) / 2
-    if (dx || dy) mapRef.current?.panBy([dx, dy], { duration: 200 })
-  }, [props.inset.left, props.inset.bottom])
+    if (map && !map.isMoving() && (dx || dy)) map.panBy([dx, dy], { duration: 200 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the inset is read at the flip, not tracked
+  }, [props.panelCollapsed])
+  useEffect(() => {
+    lastInset.current = props.inset
+  })
 
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 

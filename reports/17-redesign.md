@@ -91,8 +91,9 @@ The screenshots below show the demo answer at 1536×720, before and after.
   - shading comes from the light only: an even ambient light, the sun from the shadow control, and a weak light from straight above, so roofs read lighter than walls;
   - blocks fade into the ground with distance from the plot (from 300 m, up to 55% of the way). The fade is measured on a 20 m grid, so it isn't recomputed on every drag frame.
 - **Shadows:**
-  - every building and the selected design cast ground shadows along the sun ray, using the projected-polygon method from report 07;
-  - the city's shadows rebuild only when the sun or the building set changes, and the design's only when the design changes.
+  - every building within 450 m of the plot, and the selected design, cast ground shadows along the sun ray, using the projected-polygon method from report 07;
+  - the city's shadows rebuild only when the sun or the building set changes, and the design's only when the design changes;
+  - the 450 m limit cut the shadow pieces from 12,128 to 4,107, so moving the sun slider stays smooth.
 - **Why not deck.gl's own shadows:** I re-tested deck.gl's built-in shadow map (`_shadow: true`) on deck 9.4.2. It still turns the whole scene dark at bearings of 150° and 240°, as report 07 found. So shadows fall on the ground only and do not darken other buildings.
 - **Hero:**
   - the plot outline is drawn in indigo, with a soft indigo glow;
@@ -113,15 +114,17 @@ The screenshots below show the demo answer at 1536×720, before and after.
   - The view button under the turn controls switches between the top-down and 3D views. Buildings stay flat while the outline is being shaped, whichever view is chosen.
 - **After the outline closes:**
   - the camera eases back to 3D;
-  - buildings inside the plot are faded, and the panel says: "Existing buildings inside your plot are shown faded; the tool assumes they will be replaced."
+  - buildings inside the plot are drawn as faint flat footprints, so they never hide the new building, and they cast no shadow;
+  - the panel says: "Existing buildings inside your plot are shown faded; the tool assumes they will be replaced."
 
 ![The plot step: top-down view with flat footprints](17-plot-step-top-down.jpg)
 
 ### Collapsible panel
 
-- **Hiding the panel:** a chevron button in the panel header, or the [ key (ignored while typing in a field), hides the panel.
+- **Hiding the panel:** a chevron button in the panel header, or the [ key, hides the panel. The key does nothing while you are typing in a field, or on the welcome card.
 - **The pill:** what is left is a pill with the step and, on the answer step, the headline: "4 Answer · 24,918 m²".
-- **Map:** it pans by half the freed width, so the plot doesn't jump.
+- **Map:** it pans by half the freed width, and only when the panel is hidden or shown, so the plot doesn't jump. A change of step width doesn't pan, so the plot fit and the envelope zoom are left alone.
+- **Focus:** keyboard focus moves to the pill when the panel hides, and back to the hide button when it opens.
 - **State:**
   - the panel stays mounted, so inputs and the explanation keep their state;
   - the collapsed state lasts for the session.

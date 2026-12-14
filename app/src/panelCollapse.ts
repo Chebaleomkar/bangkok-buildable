@@ -20,8 +20,8 @@ export function isToggleKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey'
 
 const session = () => (typeof window === 'undefined' ? null : window.sessionStorage)
 
-/** The panel's collapsed state, kept for the session, with the "[" shortcut. */
-export function usePanelCollapse() {
+/** The panel's collapsed state, kept for the session, with the "[" shortcut while a panel is shown. */
+export function usePanelCollapse(shown: boolean) {
   const [collapsed, setCollapsed] = useState(() => readCollapsed(session()))
   const toggle = useCallback(() => setCollapsed((c) => !c), [])
   useEffect(() => {
@@ -32,6 +32,7 @@ export function usePanelCollapse() {
     }
   }, [collapsed])
   useEffect(() => {
+    if (!shown) return
     const onKey = (e: KeyboardEvent) => {
       if (!isToggleKey(e)) return
       e.preventDefault()
@@ -39,6 +40,6 @@ export function usePanelCollapse() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle])
+  }, [toggle, shown])
   return { collapsed, toggle }
 }
