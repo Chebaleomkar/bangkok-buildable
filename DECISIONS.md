@@ -24,3 +24,6 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **Site data is pre-baked from OSM into the repo, with a runtime Overpass fallback** — avoids rate limits and keeps the demo smooth — a scheduled refresh.
 - **Stricter rule wins where Bangkok and national rules overlap, and the checklist shows both** — we can't get a legal ruling in 48 h — confirm precedence with a Thai architect.
 - **Browser checks use Kimi WebBridge in Omkar's real browser** — Omkar's call, gives real-browser control with screenshots — n/a.
+- **Each design option gets Silicon Bricks' area statement: plot area, FAR allowed vs used, coverage, built-up area, GFA, saleable estimate, unit yield, parking and a first cost range, with assumptions listed** — it's what their own product shows clients (siliconbricks.co/lifecycle/concept), and it avoids their named pitfall of "FAR is the answer" — cost from a model's quantities, as their BIM product does.
+- **Market numbers (efficiency, unit size, cost/m²) are labelled ASSUMPTION with a source, and kept apart from law** — they aren't regulations and vary by project — let the user edit every one.
+- **Rule findings are pinned to the spot on the 3D model, plus a sun-shadow view** — Silicon Bricks shows both, and pinning makes "which rule cut this" visible — a full sun study by date and time.
