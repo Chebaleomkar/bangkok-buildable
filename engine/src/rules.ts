@@ -21,7 +21,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
     status: 'CONFIRMED',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๒๒ ย่อหน้าสุดท้าย (พ.๕); ข้อ ๑๒–๒๒ สำหรับโซนอื่น', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดิน' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๗ ย่อหน้าสอง; ข้อ ๑๒–๒๒ ย่อหน้าสุดท้ายของแต่ละประเภทที่ดิน ย.๕–ย.๑๐ และ พ.๓–พ.๕ (พ.๕ คือ ข้อ ๒๒ หน้า ๕๐ ของราชกิจจานุเบกษา)', url: PLAN_URL, thai: 'อัตราส่วนพื้นที่อาคารรวมต่อพื้นที่ดิน' },
   },
   P2: {
     id: 'P2',
@@ -30,7 +30,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Whole plot; the ratio comes from the zone table',
     status: 'CONFIRMED',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๒๒ ย่อหน้าสุดท้าย (๒) (พ.๕); ข้อ ๑๒–๒๒ สำหรับโซนอื่น', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ ย่อหน้าสุดท้าย (๒) ของแต่ละประเภทที่ดิน ย.๕–ย.๑๐ และ พ.๓–พ.๕ (พ.๕ คือ ข้อ ๒๒ หน้า ๕๐ ของราชกิจจานุเบกษา)', url: PLAN_URL, thai: 'อัตราส่วนของที่ว่างต่อพื้นที่อาคารรวม' },
   },
   P2b: {
     id: 'P2b',
@@ -40,7 +40,7 @@ export const RULES = {
     appliesTo: 'Whole plot, every zone',
     status: 'CONFIRMED',
     statusNote: 'This tool takes "open space" to mean the open space the rules require (UNVERIFIED reading). Planting is not modelled, so this is shown as a requirement and never as PASS or FAIL.',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค', url: PLAN_URL, thai: 'และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง' },
+    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ ย่อหน้าสุดท้าย (๒) ท้ายประโยค (พ.๕ คือ ข้อ ๒๒ หน้า ๕๐ ของราชกิจจานุเบกษา)', url: PLAN_URL, thai: 'และให้มีพื้นที่น้ำซึมผ่านได้เพื่อปลูกต้นไม้ไม่น้อยกว่าร้อยละห้าสิบของพื้นที่ว่าง' },
   },
   P3b: {
     id: 'P3b',
@@ -69,7 +69,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Residential zones Y.5 to Y.10 and commercial zones P.3 to P.5 (2013 plan)',
     status: 'CONFIRMED',
-    source: { document: PLAN_GAZETTE, clause: 'ข้อ ๑๒–๒๒ (none of these clauses states a setback or a maximum height)', url: PLAN_URL, thai: 'ที่ว่างด้านหน้า/ด้านข้าง/ด้านหลังอาคาร, ความสูงสูงสุด' },
+    source: { document: PLAN_GAZETTE, clause: 'ไม่มีข้อกำหนดระยะร่นหรือความสูงสูงสุดในข้อของ ย.๕–ย.๑๐ และ พ.๓–พ.๕ (ข้อ ๑๒–๒๒ หน้า ๒๐–๕๐ ของราชกิจจานุเบกษา ไม่มีคำว่า ระยะร่น ความสูงสูงสุด หรือที่ว่างด้านหน้า/ข้าง)', url: PLAN_URL, thai: 'ที่ว่างด้านหน้า/ด้านข้าง/ด้านหลังอาคาร, ความสูงสูงสุด' },
   },
   P4: {
     id: 'P4',
