@@ -1,144 +1,224 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { MapView, ASOK, type DrawMode, type MapHandle } from './MapView'
-import { areaM2, perimeterM, toUtm, type Pt } from './geo'
-import { createEnvelopeClient } from './envelopeClient'
-import { createSiteLoader, DEFAULT_HEIGHT_M, type Building, type SiteStatus } from './sites'
-import type { Slab } from './engineBridge'
-import { ESTIMATED_RGB, TAGGED_RGB } from './theme'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { analyze, RULE_IDS, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
+import demoRaw from '../../research/demo-plot.geojson?raw'
+import { MapView, type DrawMode, type MapHandle } from './MapView'
+import { areaM2, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
+import { createEngineClient } from './workerClient'
+import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
+import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
+import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
+import { readZone } from './zone'
+import { Inputs } from './Inputs'
+import { Results } from './Results'
 
-const rgb = (c: number[]) => `rgb(${c.join(',')})`
-const fmt = (n: number, d = 0) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
+export type Gate = 'no-plot' | 'no-road' | 'no-width' | 'ready'
 
-const HINTS: Record<DrawMode, string> = {
-  idle: 'Draw the plot on the map to begin.',
-  drawing: 'Click each corner. Close the shape by clicking the first corner again, or double-click the last.',
-  editing: 'Drag a corner to reshape. Drag a midpoint dot to add a corner. Corners can be deleted with right-click.',
-}
+export type FloorHeights = Pick<Assumptions, 'groundFloorHeightM' | 'typicalFloorHeightM'>
 
-const SEED: Pt[] = [
-  [ASOK[0] - 0.0003, ASOK[1] - 0.0003],
-  [ASOK[0] + 0.0003, ASOK[1] - 0.0003],
-  [ASOK[0] + 0.0003, ASOK[1] + 0.0003],
-  [ASOK[0] - 0.0003, ASOK[1] + 0.0003],
-]
+const NO_SOLIDS: SolidSlab[] = []
+
+const DEMO = (() => {
+  const f = (JSON.parse(demoRaw) as { features: { geometry: { coordinates: Pt[][] } }[] }).features[0]
+  return openRing(f.geometry.coordinates[0])
+})()
 
 export default function App() {
-  const [plot, setPlot] = useState<Pt[] | null>(null)
+  const [plot, dispatch] = useReducer(plotReducer, EMPTY_PLOT)
   const [mode, setMode] = useState<DrawMode>('idle')
-  const [reject, setReject] = useState<string | null>(null)
-  const [slabs, setSlabs] = useState<Slab[]>([])
-  const [buildings, setBuildings] = useState<Building[]>([])
-  const [site, setSite] = useState<SiteStatus>({ state: 'idle' })
+  const [mapReady, setMapReady] = useState(false)
+  const [isDemo, setIsDemo] = useState(false)
+  const [crossing, setCrossing] = useState<Pt | null>(null)
+  const [buildingType, setBuildingType] = useState<BuildingType>('condo')
+  const [enabled, setEnabled] = useState<ReadonlySet<RuleId>>(() => new Set(RULE_IDS))
+  const [heights, setHeights] = useState<FloorHeights | null>(null)
+  const [analysis, setAnalysis] = useState<Analysis | null>(null)
+  const [costs, setCosts] = useState<Costs | null>(null)
+  const [engineError, setEngineError] = useState<string | null>(null)
+  const [site, setSite] = useState<{ buildings: Building[]; highways: Highway[] }>({ buildings: [], highways: [] })
+  const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
-  const envelope = useRef<ReturnType<typeof createEnvelopeClient> | null>(null)
+  const clients = useRef<{ analyze: ReturnType<typeof createEngineClient<Job & { kind: 'analyze' }>>; costs: ReturnType<typeof createEngineClient<Job & { kind: 'costs' }>> } | null>(null)
   const loader = useRef<ReturnType<typeof createSiteLoader> | null>(null)
+  const crossingTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
-    envelope.current = createEnvelopeClient(setSlabs)
-    loader.current = createSiteLoader(setBuildings, setSite)
-    loader.current.load(SEED)
+    clients.current = {
+      analyze: createEngineClient<Job & { kind: 'analyze' }>(
+        (a) => {
+          setAnalysis(a)
+          setEngineError(null)
+        },
+        setEngineError,
+      ),
+      costs: createEngineClient<Job & { kind: 'costs' }>(setCosts, setEngineError, 180),
+    }
+    loader.current = createSiteLoader(setSite, setSiteStatus)
     return () => {
-      envelope.current?.dispose()
+      clients.current?.analyze.dispose()
+      clients.current?.costs.dispose()
       loader.current?.dispose()
     }
   }, [])
 
-  useEffect(() => {
-    if (!plot) return envelope.current?.clear()
-    envelope.current?.request({ plot: plot.map(toUtm) })
-    loader.current?.load(plot)
-  }, [plot])
+  const ring = plot.ring
+  const zone = useMemo(() => readZone(ring), [ring])
 
   const metrics = useMemo(() => {
-    if (!plot || plot.length < 3) return null
-    const utm = plot.map(toUtm)
-    return { area: areaM2(utm), perimeter: perimeterM(utm), vertices: plot.length }
-  }, [plot])
+    if (!ring || ring.length < 3) return null
+    const utm = ring.map(toUtm)
+    return { area: areaM2(utm), perimeter: perimeterM(utm), corners: ring.length }
+  }, [ring])
 
-  const volume = useMemo(
-    () => (metrics ? slabs.reduce((s, k) => s + metrics.area * (k.z1 - k.z0), 0) : 0),
-    [metrics, slabs],
+  const roads = useMemo(() => [...plot.roads].sort((a, b) => a[0] - b[0]), [plot.roads])
+  const gate: Gate = !ring
+    ? 'no-plot'
+    : roads.length === 0
+      ? 'no-road'
+      : roads.some(([, r]) => !(r.widthM !== null && r.widthM > 0))
+        ? 'no-width'
+        : 'ready'
+
+  const input = useMemo<EngineInput | null>(() => {
+    if (gate !== 'ready' || !ring) return null
+    return {
+      plot: ring,
+      roads: roads.map(([edgeIndex, r]) => ({ edgeIndex, rowWidthM: r.widthM as number })),
+      zone: zone.zone,
+      buildingType,
+      enabledRules: [...enabled],
+      assumptions: heights ?? undefined,
+    }
+  }, [gate, ring, roads, zone.zone, buildingType, enabled, heights])
+
+  useEffect(() => {
+    const c = clients.current
+    if (!c) return
+    if (!input) {
+      c.analyze.clear()
+      c.costs.clear()
+      return
+    }
+    c.analyze.request({ kind: 'analyze', input })
+    c.costs.request({ kind: 'costs', input })
+  }, [input])
+
+  useEffect(() => {
+    if (ring) loader.current?.load(ring)
+  }, [ring])
+
+  // A string key, so the neighbour layer rebuilds only when the hidden set changes, not on every drag frame.
+  const hiddenKey = useMemo(() => {
+    if (!ring) return ''
+    const lons = ring.map((p) => p[0])
+    const lats = ring.map((p) => p[1])
+    const [w, e, s, n] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)]
+    return site.buildings
+      .filter((b) => !b.ring.every(([x, y]) => x < w || x > e || y < s || y > n) && mostlyInside(b.ring, ring))
+      .map((b) => b.id)
+      .join(',')
+  }, [site.buildings, ring])
+  const hiddenCount = hiddenKey ? hiddenKey.split(',').length : 0
+  const visibleBuildings = useMemo(() => {
+    const hidden = new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])
+    return site.buildings.filter((b) => !hidden.has(b.id))
+  }, [site.buildings, hiddenKey])
+
+  const onReject = (candidate: Pt[] | null) => {
+    if (!candidate) return
+    // The plot is rejected before it reaches the worker, so ask the engine here where the edges cross.
+    const res = analyze({ plot: candidate, roads: [], zone: zone.zone, buildingType })
+    const hit = res.status === 'invalid' ? res.errors.find((e) => e.code === 'self-intersection') : undefined
+    if (!hit || hit.code !== 'self-intersection') return
+    setCrossing([hit.at[0], hit.at[1]])
+    clearTimeout(crossingTimer.current)
+    crossingTimer.current = setTimeout(() => setCrossing(null), 6000)
+  }
+
+  const onPlot = (next: Pt[] | null) => {
+    dispatch({ type: 'ring', ring: next })
+    if (!next) setIsDemo(false)
+  }
+
+  const toggleRoad = (edge: number) => {
+    if (!ring) return
+    const hint = plot.roads.has(edge) ? null : matchRoad(ring[edge], ring[(edge + 1) % ring.length], site.highways)
+    dispatch({ type: 'toggle-road', edge, hint })
+  }
+
+  const toggleRule = useCallback(
+    (id: RuleId) =>
+      setEnabled((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      }),
+    [],
   )
-  const estimated = buildings.filter((b) => b.source === 'default').length
+
+  const result = input ? analysis?.result ?? null : null
 
   return (
     <div className="app">
       <aside className="panel">
-        <header>
-          <p className="eyebrow">Feasibility study / skeleton</p>
+        <header className="masthead">
           <h1>Bangkok Buildable</h1>
+          <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
-
-        <section>
-          <h2>Plot</h2>
-          <div className="actions">
-            <button className="primary" onClick={() => handle.current?.startDrawing()}>
-              {plot || mode === 'drawing' ? 'Redraw plot' : 'Draw plot'}
-            </button>
-            <button onClick={() => handle.current?.clear()} disabled={mode === 'idle'}>
-              Clear
-            </button>
-          </div>
-          <p className="hint">{HINTS[mode]}</p>
-          {reject && <p className="warn">{reject}</p>}
-          <dl className="figures">
-            <div>
-              <dt>Area</dt>
-              <dd className="big">{metrics ? fmt(metrics.area, 1) : '—'}<span> m²</span></dd>
-            </div>
-            <div>
-              <dt>Perimeter</dt>
-              <dd>{metrics ? fmt(metrics.perimeter, 1) : '—'}<span> m</span></dd>
-            </div>
-            <div>
-              <dt>Corners</dt>
-              <dd>{metrics ? metrics.vertices : '—'}</dd>
-            </div>
-          </dl>
-          <p className="note">Planar area in UTM 47N (EPSG:32647), not spherical.</p>
-        </section>
-
-        <section>
-          <h2>Test volume</h2>
-          <dl className="figures">
-            <div>
-              <dt>Height</dt>
-              <dd>{slabs.length ? fmt(Math.max(...slabs.map((s) => s.z1)), 0) : '—'}<span> m</span></dd>
-            </div>
-            <div>
-              <dt>Volume</dt>
-              <dd>{slabs.length ? fmt(volume) : '—'}<span> m³</span></dd>
-            </div>
-          </dl>
-          <p className="note">Placeholder from <code>computeEnvelope</code>, the seam for the rule engine. No rules applied.</p>
-        </section>
-
-        <section>
-          <h2>Site</h2>
-          <dl className="figures">
-            <div>
-              <dt>Buildings</dt>
-              <dd>{buildings.length ? fmt(buildings.length) : '—'}</dd>
-            </div>
-            <div>
-              <dt>Estimated</dt>
-              <dd>{buildings.length ? fmt(estimated) : '—'}</dd>
-            </div>
-          </dl>
-          <p className="note">
-            {site.state === 'loading' && 'Loading OpenStreetMap buildings…'}
-            {site.state === 'ready' && 'OpenStreetMap buildings within 300 m of the plot.'}
-            {site.state === 'error' && `Buildings unavailable: ${site.message}.`}
-            {site.state === 'idle' && ' '}
-          </p>
-          <ul className="legend">
-            <li><i style={{ background: rgb(TAGGED_RGB) }} />Height or levels tagged in OSM</li>
-            <li><i style={{ background: rgb(ESTIMATED_RGB) }} />Estimated, {DEFAULT_HEIGHT_M} m default</li>
-            <li><i className="vol" />Allowed volume (test)</li>
-          </ul>
-        </section>
+        <Inputs
+          mode={mode}
+          mapReady={mapReady}
+          metrics={metrics}
+          ring={ring}
+          roads={plot.roads}
+          isDemo={isDemo}
+          crossing={crossing !== null}
+          gate={gate}
+          buildingType={buildingType}
+          zone={zone}
+          heights={heights}
+          defaults={result && result.status !== 'invalid' ? result.assumptions : null}
+          hiddenCount={hiddenCount}
+          siteStatus={siteStatus}
+          buildingCount={visibleBuildings.length}
+          onDraw={() => {
+            setIsDemo(false)
+            handle.current?.startDrawing()
+          }}
+          onDemo={() => setIsDemo(handle.current?.loadPlot(DEMO) ?? false)}
+          onClear={() => handle.current?.clear()}
+          onMode={(m) => handle.current?.setMode(m)}
+          onToggleRoad={toggleRoad}
+          onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
+          onBuildingType={setBuildingType}
+          onHeights={setHeights}
+        />
+        <Results
+          gate={gate}
+          result={result}
+          error={input ? engineError : null}
+          defaults={roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' }))}
+          costs={input ? costs : null}
+          enabled={enabled}
+          greyed={zone.blocked !== null}
+          onToggleRule={toggleRule}
+        />
       </aside>
-      <MapView buildings={buildings} slabs={slabs} onPlot={setPlot} onMode={setMode} onReject={setReject} handleRef={handle} />
+      <MapView
+        mode={mode}
+        plot={ring}
+        roads={plot.roads}
+        buildings={visibleBuildings}
+        solids={input && analysis ? analysis.solids : NO_SOLIDS}
+        greyed={zone.blocked !== null}
+        crossing={crossing}
+        onPlot={onPlot}
+        onMode={setMode}
+        onReject={onReject}
+        onEdgeClick={toggleRoad}
+        onReady={() => setMapReady(true)}
+        handleRef={handle}
+      />
     </div>
   )
 }
