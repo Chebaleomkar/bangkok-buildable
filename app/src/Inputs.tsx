@@ -8,6 +8,7 @@ import { toUtm, type Pt } from './geo'
 import { edgeName } from './theme'
 import { fmt } from './format'
 import { NumberField } from './NumberField'
+import { Term } from './Glossary'
 import { STATIONS_DATE, stationLabel, type StationMatch } from './stations'
 
 type Props = {
@@ -121,7 +122,7 @@ export function Inputs(p: Props) {
                     {road && (
                       <div className="road">
                         <label className="road-width">
-                          <span>Road width (right of way)</span>
+                          <span>Road width (<Term term="right of way">right of way</Term>)</span>
                           <NumberField
                             value={road.widthM}
                             min={1}
@@ -201,7 +202,7 @@ function StationToggle({ near, station, overridden, onChange }: { near: boolean 
     <div className="station">
       <label className="edge-pick">
         <input type="checkbox" checked={near === true} onChange={(e) => onChange(e.currentTarget.checked)} />
-        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform</span>
+        <span>Within {fmt(STATION_RADIUS_M)} m of a BTS/MRT station platform, measured from the platform boundary (plan gazette ข้อ ๓๗)</span>
       </label>
       <p className={near === null ? 'prompt' : 'aside'}>
         {near === null

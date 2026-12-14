@@ -5,6 +5,7 @@ import type { Gate } from './App'
 import { edgeName } from './theme'
 import { fmt } from './format'
 import { STATUS_WORDS } from './wording'
+import { Term } from './Glossary'
 
 type Analysed = Exclude<EngineResult, { status: 'invalid' }>
 
@@ -149,6 +150,7 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
         </div>
       </dl>
       <p className="aside">
+        Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
         <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
       </p>
     </section>
@@ -208,7 +210,7 @@ function Budget({ r }: { r: Analysed }) {
         <div><dt>M33-5, FAR {RULES['M33-5'].params.maxFar} × plot</dt><dd>{m2(b.m33_5CapM2)}</dd></div>
       </dl>
 
-      <h3>Open space required</h3>
+      <h3>Open space required (<Term term="osr">open space ratio, OSR</Term>, and the other open-space rules)</h3>
       <dl className="ledger">
         {os.byRule.map((row) => (
           <div key={row.ruleId} className={os.bindingRuleIds.includes(row.ruleId) ? 'binding' : undefined}>

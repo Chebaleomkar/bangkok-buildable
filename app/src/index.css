@@ -211,3 +211,20 @@ button.link { font: inherit; color: var(--accent); background: none; border: 0; 
 .first-run li.is-current { font-weight: 500; }
 .first-run li.is-current strong { color: var(--accent); }
 .first-run-now { display: block; color: var(--accent); }
+
+.masthead-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.glossary-open { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--ink); background: none; font: inherit; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.glossary-open:hover, .glossary-open:focus-visible { background: var(--ink); color: var(--paper); }
+.term-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+.term-link:hover, .term-link:focus-visible { color: var(--accent); }
+dialog.glossary { width: min(680px, 92vw); max-height: 86vh; padding: 0; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
+dialog.glossary:not([open]) { display: none; }
+dialog.glossary::backdrop { background: rgba(35, 38, 43, 0.35); }
+.glossary-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; border-bottom: 1px solid var(--ink); }
+.glossary-bar h2 { margin: 0; }
+.glossary-body { overflow-y: auto; padding: 6px 22px 22px; line-height: 1.55; }
+.glossary-body h3 { color: var(--ink); font-size: 14px; margin: 18px 0 6px; }
+.glossary-body hr { border: 0; border-top: 1px solid var(--rule); margin: 16px 0; }
+.glossary-entry { scroll-margin-top: 8px; padding: 2px 6px; margin: 8px -6px; }
+.glossary-entry.is-target { background: #e8ebf6; outline: 1px solid var(--accent); }
+.glossary-source { font-size: 12px; color: var(--muted); }

@@ -12,6 +12,7 @@ import { Inputs } from './Inputs'
 import { Results } from './Results'
 import { DesignsPane } from './DesignsPane'
 import { nearestStation } from './stations'
+import { useGlossary } from './glossaryContext'
 import { toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 
@@ -29,6 +30,15 @@ const DEMO = (() => {
   const f = (JSON.parse(demoRaw) as { features: { geometry: { coordinates: Pt[][] } }[] }).features[0]
   return openRing(f.geometry.coordinates[0])
 })()
+
+function GlossaryButton() {
+  const open = useGlossary()
+  return (
+    <button type="button" className="glossary-open" onClick={() => open(null)} aria-label="What do these terms mean?" title="What do these terms mean?">
+      ?
+    </button>
+  )
+}
 
 export default function App() {
   const [plot, dispatch] = useReducer(plotReducer, EMPTY_PLOT)
@@ -210,7 +220,10 @@ export default function App() {
     <div className={`app tab-${tab}`}>
       <aside className="panel">
         <header className="masthead">
-          <h1>Bangkok Buildable</h1>
+          <div className="masthead-row">
+            <h1>Bangkok Buildable</h1>
+            <GlossaryButton />
+          </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
         <Inputs
