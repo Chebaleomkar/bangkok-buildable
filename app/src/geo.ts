@@ -68,3 +68,33 @@ export function mostlyInside(footprint: Pt[], plot: Pt[]): boolean {
   if (pointInRing([cx, cy], plot)) return true
   return footprint.filter((p) => pointInRing(p, plot)).length * 2 > footprint.length
 }
+
+/** Closer than this, a corner counts as touching another edge or corner. */
+const TOUCH_M = 0.05
+
+const segmentDistance = ([px, py]: Pt, [ax, ay]: Pt, [bx, by]: Pt) => {
+  const dx = bx - ax
+  const dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+/**
+ * The first corner that makes the outline degenerate: fewer than three corners, a corner on top of the next,
+ * or a corner touching an edge it does not belong to. Null when the outline is sound. Input is an open lng/lat ring.
+ */
+export function degenerateCorner(lngLatRing: Pt[]): Pt | null {
+  const n = lngLatRing.length
+  if (n < 3) return lngLatRing[0] ?? null
+  const utm = lngLatRing.map(toUtm)
+  for (let i = 0; i < n; i++) {
+    if (Math.hypot(utm[i][0] - utm[(i + 1) % n][0], utm[i][1] - utm[(i + 1) % n][1]) < TOUCH_M) return lngLatRing[i]
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n
+      if (j === i || k === i) continue
+      if (segmentDistance(utm[i], utm[j], utm[k]) < TOUCH_M) return lngLatRing[i]
+    }
+  }
+  return null
+}

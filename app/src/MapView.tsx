@@ -12,7 +12,7 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import { openRing, type Pt } from './geo'
+import { degenerateCorner, openRing, type Pt } from './geo'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
@@ -53,6 +53,8 @@ type Props = {
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
+  /** A reshape ended degenerate (a corner on another edge) and was put back; `at` is the offending corner. */
+  onRevert: (at: Pt) => void
   onEdgeClick: (edge: number) => void
   onReady: () => void
   /** Corners placed so far while drawing, or null when not drawing. */
@@ -142,6 +144,8 @@ export function MapView(props: Props) {
 
     let draw: TerraDraw | null = null
     let plotId: string | number | null = null
+    /** The outline before the current reshape, restored if the reshape ends degenerate. */
+    let lastGood: Pt[] | null = null
 
     const guard = (f: GeoJSONStoreFeatures) => {
       const res = ValidateNotSelfIntersecting(f)
@@ -168,10 +172,7 @@ export function MapView(props: Props) {
 
     map.once('load', () => {
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
-      draw = new TerraDraw({
-        adapter,
-        modes: [
-          new TerraDrawPolygonMode({
+      const polygonMode = new TerraDrawPolygonMode({
             pointerDistance: DRAW_POINTER_DISTANCE_PX,
             validation: guard,
             styles: {
@@ -184,7 +185,11 @@ export function MapView(props: Props) {
               closingPointWidth: 5,
               closingPointOutlineWidth: 1.5,
             },
-          }),
+          })
+      draw = new TerraDraw({
+        adapter,
+        modes: [
+          polygonMode,
           new TerraDrawSelectMode({
             flags: {
               polygon: {
@@ -216,22 +221,40 @@ export function MapView(props: Props) {
       setBeforeId('td-polygon')
 
       draw.on('finish', (id, ctx) => {
+        if (ctx.mode === 'select' && id === plotId) {
+          // Terra Draw clamps a crossing drag to its last valid position, which can leave a corner lying on
+          // another edge. Put the outline back as it was before the drag.
+          const f = draw!.getSnapshotFeature(plotId)
+          const ring = f ? polygonOf(f) : null
+          const bad = ring ? degenerateCorner(ring) : null
+          if (bad && lastGood) {
+            draw!.deselectFeature(plotId)
+            draw!.updateFeatureGeometry(plotId, { type: 'Polygon', coordinates: [[...lastGood, lastGood[0]]] })
+            draw!.selectFeature(plotId)
+            emit()
+            cb.current.onRevert(bad)
+          } else if (ring) {
+            lastGood = ring
+          }
+          return
+        }
         if (ctx.mode !== 'polygon' || ctx.action !== 'draw') return
         plotId = id
         cb.current.onDrawCorners(null)
         emit()
+        const f = draw!.getSnapshotFeature(plotId)
+        lastGood = f ? polygonOf(f) : null
         enter('roads')
       })
       draw.on('change', (ids) => {
         if (plotId !== null && ids.includes(plotId)) emit()
         else if (plotId === null && draw!.getMode() === 'polygon') {
-          const drawing = draw!.getSnapshot().find((f) => f.properties.mode === 'polygon' && f.properties.currentlyDrawing)
-          if (drawing?.geometry.type === 'Polygon') {
-            // The ring in progress is the placed corners, then the cursor, then the closing point.
-            const ring = (drawing.geometry.coordinates[0] as Pt[]).slice(0, -1)
-            const distinct = ring.filter((p, i) => i === 0 || p[0] !== ring[i - 1][0] || p[1] !== ring[i - 1][1])
-            cb.current.onDrawCorners(Math.max(1, distinct.length - 1))
-          }
+          // Polygon mode counts its placed corners, but raises 'change' before counting the click it is
+          // handling, so read the count once the click is done. (A private field; terra-draw 1.40.)
+          queueMicrotask(() => {
+            const placed = (polygonMode as unknown as { currentCoordinate?: number }).currentCoordinate
+            if (draw!.getMode() === 'polygon' && typeof placed === 'number' && placed > 0) cb.current.onDrawCorners(placed)
+          })
         }
       })
 
@@ -239,6 +262,7 @@ export function MapView(props: Props) {
         draw!.clear()
         cb.current.onDrawCorners(null)
         plotId = null
+        lastGood = null
         cb.current.onPlot(null)
         cb.current.onReject(null)
       }
@@ -267,6 +291,7 @@ export function MapView(props: Props) {
             return false
           }
           plotId = result.id as string | number
+          lastGood = ring
           emit()
           enter('roads')
           const lons = ring.map((p) => p[0])
