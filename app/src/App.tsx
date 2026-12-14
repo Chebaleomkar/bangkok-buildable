@@ -277,7 +277,7 @@ export default function App() {
           </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
-        <Summary gate={gate} result={panelResult} costs={input ? costs : null} blocked={zone.blocked} />
+        <Summary gate={gate} result={panelResult} costs={input ? costs : null} blocked={zone.blocked} zoneLabel={zone.label} design={selected} />
         <Inputs
           mode={mode}
           mapReady={mapReady}
@@ -311,14 +311,29 @@ export default function App() {
           nearStation={nearStation}
           onNearStation={setStationOverride}
         />
-        <div className="tabs" role="tablist" aria-label="Results">
-          <button type="button" role="tab" aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
+        <div
+          className="tabs"
+          role="tablist"
+          aria-label="Results"
+          onKeyDown={(e) => {
+            // Arrow keys move between the two tabs, as a tab list should.
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+            const next = tab === 'rules' ? 'designs' : 'rules'
+            const button = e.currentTarget.querySelector<HTMLElement>(`#tab-${next}`)
+            if (!button) return
+            e.preventDefault()
+            button.focus()
+            showTab(next, button)
+          }}
+        >
+          <button type="button" role="tab" id="tab-rules" aria-controls="tabpanel" tabIndex={tab === 'rules' ? 0 : -1} aria-selected={tab === 'rules'} onClick={(e) => showTab('rules', e.currentTarget)}>
             Rules and envelope
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'designs'} onClick={(e) => showTab('designs', e.currentTarget)}>
+          <button type="button" role="tab" id="tab-designs" aria-controls="tabpanel" tabIndex={tab === 'designs' ? 0 : -1} aria-selected={tab === 'designs'} onClick={(e) => showTab('designs', e.currentTarget)}>
             Designs{designViews.length ? ` (${designViews.length})` : ''}
           </button>
         </div>
+        <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'designs' ? (
           <DesignsPane
             gate={gate}
@@ -344,6 +359,7 @@ export default function App() {
           onToggleRule={toggleRule}
         />
         )}
+        </div>
       </aside>
       <MapView
         mode={mode}

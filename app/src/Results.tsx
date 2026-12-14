@@ -1,4 +1,6 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
+import type { DesignView } from './design-ui'
+import { summaryText } from './summaryText'
 import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type EngineResult, type RuleCost, type RuleId } from '@engine'
 import type { Costs } from './engineBridge'
 import type { Gate } from './App'
@@ -98,7 +100,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
  * The top of the side panel, above the inputs: the three first-run steps until the inputs are complete,
  * then the headline answer. On both tabs, so the answer is never below the fold.
  */
-export const Summary = memo(function Summary({ gate, result, costs, blocked }: { gate: Gate; result: EngineResult | null; costs: Costs | null; blocked: string | null }) {
+export const Summary = memo(function Summary({ gate, result, costs, blocked, zoneLabel, design }: { gate: Gate; result: EngineResult | null; costs: Costs | null; blocked: string | null; zoneLabel: string; design: DesignView | null }) {
   if (gate === 'unmodelled-zone') {
     return (
       <section className="headline headline-blocked" role="alert">
@@ -109,7 +111,7 @@ export const Summary = memo(function Summary({ gate, result, costs, blocked }: {
   }
   if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') return <FirstRun gate={gate} />
   if (gate !== 'ready' || !result || result.status !== 'ok') return null
-  return <Headline r={result} costs={costs} />
+  return <Headline r={result} costs={costs} zoneLabel={zoneLabel} design={design} />
 })
 
 const STEPS = [
@@ -143,7 +145,8 @@ function FirstRun({ gate }: { gate: 'no-plot' | 'no-road' | 'no-width' }) {
 
 
 /** The answer at a glance: allowed, fits, and the rule that limits it. Every figure is the engine's. */
-function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
+function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs | null; zoneLabel: string; design: DesignView | null }) {
+  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
   const b = r.budgets
   // The engine's access cap, when the roads forbid a high-rise or cap the floor area.
   const cap = r.status === 'ok' ? r.regime ?? null : null
@@ -162,6 +165,27 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
   const maxStoreys = r.assumptions.maxStoreys
   const capHeightM = r.assumptions.groundFloorHeightM + (maxStoreys - 1) * r.assumptions.typicalFloorHeightM
   const atStoreyLimit = (h: number) => Math.abs(h - capHeightM) < 0.05
+  const limitedBy =
+    limitIds.length > 0
+      ? limitIds.map((id) => `${RULES[id].label} (${id})`).join('; ')
+      : capBinds ? 'the plan’s floor-area cap' : 'the setbacks and height plane'
+  const copy = () => {
+    const text = summaryText({
+      zoneLabel,
+      plotAreaM2: b.plotAreaM2,
+      allowedM2: uncapped ? null : b.maxGfaM2,
+      fitsM2: b.envelopeAreaM2,
+      buildableM2: b.achievableGfaM2,
+      limitedBy,
+      accessNote: cap ? prose(cap.note || cap.reason) : null,
+      design,
+    })
+    navigator.clipboard.writeText(text).then(
+      () => setCopied('ok'),
+      () => setCopied('failed'),
+    )
+    setTimeout(() => setCopied(null), 4000)
+  }
   return (
     <section className="headline" aria-live="polite">
       {cap && (
@@ -204,6 +228,18 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
         Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
         <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {uncapped ? 'with no floor-area cap, only the setbacks and height plane limit it.' : capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
         {r.stoppedBy === 'max-storeys' && ` No rule limits the height here: the envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
+      </p>
+      <p className="headline-copy">
+        <button type="button" onClick={copy} disabled={!costs}>
+          Copy summary
+        </button>
+        <span role="status" className="aside">
+          {copied === 'ok'
+            ? `Copied: the headline${design && design.volumes.length > 0 ? ` and the ${design.name} area statement` : ''}, as plain text.`
+            : copied === 'failed'
+              ? 'The browser blocked copying. Try again after clicking the page.'
+              : !costs ? 'Available once the rule costs are measured.' : design ? null : 'Open the Designs tab first to include a design’s area statement.'}
+        </span>
       </p>
     </section>
   )
