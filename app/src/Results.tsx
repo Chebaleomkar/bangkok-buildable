@@ -17,6 +17,8 @@ type Props = {
   costs: Costs | null
   enabled: ReadonlySet<RuleId>
   onToggleRule(id: RuleId): void
+  /** A reshape drag is in progress: the answer shown is from before it. */
+  updating?: boolean
 }
 
 const GATE_TEXT: Record<Exclude<Gate, 'ready'>, string> = {
@@ -34,7 +36,7 @@ const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unch
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
-export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, onToggleRule }: Props) {
+export const Results = memo(function Results({ gate, result, error, defaults, costs, enabled, onToggleRule, updating }: Props) {
   if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') {
     return (
       <div className="results">
@@ -72,7 +74,8 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
     )
   }
   return (
-    <div className="results">
+    <div className={updating ? 'results is-updating' : 'results'} aria-busy={updating}>
+      {updating && <p className="updating-note" role="status">Updating when you release the corner…</p>}
       {defaults.length > 0 && (
         <section className="outcome-note">
           {defaults.map((d) => (
@@ -155,6 +158,10 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
         .filter((c) => c.floorAreaDeltaM2 > 0)
         .sort((x, y) => Number(y.unbounded) - Number(x.unbounded) || y.floorAreaDeltaM2 - x.floorAreaDeltaM2)[0]
   const limitIds = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
+  // The engine's storey limit is a model limit, not a legal height: say so wherever a height reaches it.
+  const maxStoreys = r.assumptions.maxStoreys
+  const capHeightM = r.assumptions.groundFloorHeightM + (maxStoreys - 1) * r.assumptions.typicalFloorHeightM
+  const atStoreyLimit = (h: number) => Math.abs(h - capHeightM) < 0.05
   return (
     <section className="headline" aria-live="polite">
       {cap && (
@@ -165,7 +172,8 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
               {/^(8|11|18)(\D|$)/.test(String(alt.roadWidthM)) ? 'With an' : 'With a'} {fmt(alt.roadWidthM, Number.isInteger(alt.roadWidthM) ? 0 : 1)} m road:
               {alt.achievableGfaM2 !== undefined && ` ${m2(alt.achievableGfaM2)} of floor area`}
               {alt.achievableGfaM2 !== undefined && alt.envelopeHeightM !== undefined && ','}
-              {alt.envelopeHeightM !== undefined && ` up to ${fmt(alt.envelopeHeightM, 1)} m high`}.
+              {alt.envelopeHeightM !== undefined && ` up to ${fmt(alt.envelopeHeightM, 1)} m high`}
+              {alt.envelopeHeightM !== undefined && atStoreyLimit(alt.envelopeHeightM) && ` (where the tool stops, at ${maxStoreys} storeys; no rule limits the height)`}.
             </p>
           )}
         </div>
@@ -195,6 +203,7 @@ function Headline({ r, costs }: { r: Analysed; costs: Costs | null }) {
       <p className="aside">
         Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
         <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {uncapped ? 'with no floor-area cap, only the setbacks and height plane limit it.' : capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
+        {r.stoppedBy === 'max-storeys' && ` No rule limits the height here: the envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
       </p>
     </section>
   )

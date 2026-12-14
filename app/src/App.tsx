@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, RULE_IDS, RULES, type Assumptions, type BuildingType, type EngineInput, type RuleId } from '@engine'
+import { analyze, RULE_IDS, RULES, type Assumptions, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, bboxOf, mostlyInside, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -89,9 +89,16 @@ export default function App() {
   }, [])
 
   const ring = plot.ring
-  const zone = useMemo(() => readZone(ring), [ring])
+  /**
+   * While a reshape drag is in progress only the envelope follows the pointer. The zone, the station, the
+   * hidden neighbours and the site load use the outline from the start of the drag, the rules panel keeps
+   * the answer from then, and rule costs and designs wait for the release. Null when not dragging.
+   */
+  const [drag, setDrag] = useState<{ ring: Pt[] | null; result: EngineResult | null } | null>(null)
+  const slowRing = drag ? drag.ring : ring
+  const zone = useMemo(() => readZone(slowRing), [slowRing])
 
-  const station = useMemo(() => (ring ? nearestStation(ring) : null), [ring])
+  const station = useMemo(() => (slowRing ? nearestStation(slowRing) : null), [slowRing])
   const stationAuto = station ? station.distanceM <= RULES.P4.params.stationRadiusM : null
   // null only when neither the user nor the data says: the engine then gets false and the road step says so.
   const nearStation = stationOverride ?? stationAuto
@@ -137,15 +144,24 @@ export default function App() {
       return
     }
     c.analyze.request({ kind: 'analyze', input })
-    c.costs.request({ kind: 'costs', input })
   }, [input])
 
+  // Rule costs and designs re-run the engine many times over: never mid-drag, once on release.
+  const costsAsked = useRef<EngineInput | null>(null)
   useEffect(() => {
-    if (ring) loader.current?.load(ring)
-  }, [ring])
+    const c = clients.current
+    if (!c || !input || drag || costsAsked.current === input) return
+    costsAsked.current = input
+    c.costs.request({ kind: 'costs', input })
+  }, [input, drag])
 
-  // A string key, so the neighbour layer rebuilds only when the hidden set changes, not on every drag frame.
+  useEffect(() => {
+    if (slowRing) loader.current?.load(slowRing)
+  }, [slowRing])
+
+  // A string key, so the neighbour layer rebuilds only when the hidden set changes.
   const hiddenKey = useMemo(() => {
+    const ring = slowRing
     if (!ring) return ''
     const lons = ring.map((p) => p[0])
     const lats = ring.map((p) => p[1])
@@ -154,7 +170,7 @@ export default function App() {
       .filter((b) => !b.ring.every(([x, y]) => x < w || x > e || y < s || y > n) && mostlyInside(b.ring, ring))
       .map((b) => b.id)
       .join(',')
-  }, [site.buildings, ring])
+  }, [site.buildings, slowRing])
   const hiddenCount = hiddenKey ? hiddenKey.split(',').length : 0
   const visibleBuildings = useMemo(() => {
     const hidden = new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])
@@ -162,10 +178,10 @@ export default function App() {
   }, [site.buildings, hiddenKey])
   /** Mapped buildings near the plot (a corner within CONTEXT_RADIUS_M of its bounding box), for the context line. */
   const nearbyCount = useMemo(() => {
-    if (!ring) return null
-    const box = bboxOf(ring, CONTEXT_RADIUS_M)
+    if (!slowRing) return null
+    const box = bboxOf(slowRing, CONTEXT_RADIUS_M)
     return visibleBuildings.filter((b) => b.ring.some(([x, y]) => x >= box.west && x <= box.east && y >= box.south && y <= box.north)).length
-  }, [ring, visibleBuildings])
+  }, [slowRing, visibleBuildings])
 
   const onReject = (candidate: Pt[] | null) => {
     if (!candidate) return
@@ -210,6 +226,21 @@ export default function App() {
   )
 
   const result = input ? analysis?.result ?? null : null
+  const panelResult = drag ? drag.result : result
+
+  const onDragging = (active: boolean) => {
+    if (active === (drag !== null)) return
+    setDrag(active ? { ring, result } : null)
+  }
+
+  const defaults = useMemo(
+    () => roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' })),
+    [roads],
+  )
+  const onSelectDesign = useCallback((id: string) => {
+    setPickedDesign(id)
+    setFocus(null)
+  }, [])
 
   // Switching tabs keeps the tab bar at the top of the panel, so the new content starts in view.
   const showTab = (next: Tab, button: HTMLElement) => {
@@ -231,6 +262,10 @@ export default function App() {
   const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
   const shown = tab === 'designs' ? selected : null
   const focusedLine = focus && focus.of === designsState ? focus.lineId : null
+  const onFocusLine = useCallback(
+    (id: string) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState }),
+    [focusedLine, designsState],
+  )
 
   return (
     <div className={`app tab-${tab}`}>
@@ -242,7 +277,7 @@ export default function App() {
           </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
-        <Summary gate={gate} result={result} costs={input ? costs : null} blocked={zone.blocked} />
+        <Summary gate={gate} result={panelResult} costs={input ? costs : null} blocked={zone.blocked} />
         <Inputs
           mode={mode}
           mapReady={mapReady}
@@ -287,25 +322,23 @@ export default function App() {
         {tab === 'designs' ? (
           <DesignsPane
             gate={gate}
-            updating={costsWorking && designsState !== null}
+            updating={(costsWorking || drag !== null) && designsState !== null}
             state={designsState}
             designs={designViews}
             selected={selected}
             focusedLineId={focusedLine}
             moment={moment}
-            onSelect={(id) => {
-              setPickedDesign(id)
-              setFocus(null)
-            }}
-            onFocusLine={(id) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState })}
+            onSelect={onSelectDesign}
+            onFocusLine={onFocusLine}
             onMoment={setMoment}
           />
         ) : (
         <Results
           gate={gate}
-          result={result}
+          result={panelResult}
+          updating={drag !== null}
           error={input ? engineError : null}
-          defaults={roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' }))}
+          defaults={defaults}
           costs={input ? costs : null}
           enabled={enabled}
           onToggleRule={toggleRule}
@@ -327,6 +360,7 @@ export default function App() {
         onMode={setMode}
         onReject={onReject}
         onRevert={onRevert}
+        onDragging={onDragging}
         onEdgeClick={toggleRoad}
         onReady={() => setMapReady(true)}
         onDrawCorners={setDrawCorners}

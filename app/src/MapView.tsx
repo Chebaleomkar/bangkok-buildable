@@ -12,7 +12,7 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import { degenerateCorner, openRing, type Pt } from './geo'
+import { degenerateCorner, openRing, pointInRing, type Pt } from './geo'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
@@ -54,6 +54,8 @@ type Props = {
   onReject: (candidate: Pt[] | null) => void
   /** A reshape ended degenerate (a corner on another edge) and was put back; `at` is the offending corner. */
   onRevert: (at: Pt) => void
+  /** A reshape drag (a corner or the whole outline) started (true) or ended (false). */
+  onDragging: (active: boolean) => void
   onEdgeClick: (edge: number) => void
   onReady: () => void
   /** Corners placed so far while drawing, or null when not drawing. */
@@ -124,8 +126,14 @@ export function MapView(props: Props) {
         const d = Math.hypot(p.x - e.point.x, p.y - e.point.y)
         if (d < best) [best, dragged] = [d, i]
       })
+      if (dragged !== null || pointInRing([e.lngLat.lng, e.lngLat.lat], ring)) cb.current.onDragging(true)
     })
-    map.on('mouseup', () => (dragged = null))
+    // On the window, so a release outside the map still ends the drag.
+    const release = () => {
+      dragged = null
+      cb.current.onDragging(false)
+    }
+    window.addEventListener('pointerup', release)
     map.on('mousemove', (e) => {
       const ring = cb.current.plot
       if (dragged === null || !ring || e.originalEvent.buttons !== 1) return
@@ -221,6 +229,7 @@ export function MapView(props: Props) {
 
       draw.on('finish', (id, ctx) => {
         if (ctx.mode === 'select' && id === plotId) {
+          cb.current.onDragging(false)
           // Terra Draw clamps a crossing drag to its last valid position, which can leave a corner lying on
           // another edge. Put the outline back as it was before the drag.
           const f = draw!.getSnapshotFeature(plotId)
@@ -311,6 +320,7 @@ export function MapView(props: Props) {
     })
 
     return () => {
+      window.removeEventListener('pointerup', release)
       handleRef.current = null
       draw?.stop()
       map.remove()
