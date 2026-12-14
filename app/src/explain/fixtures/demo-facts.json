@@ -1,0 +1,420 @@
+{
+  "zone": "พ.5 (2013 plan)",
+  "buildingType": "condo",
+  "nearStation": true,
+  "status": "ok",
+  "plot": {
+    "areaM2": {
+      "id": "plot.area",
+      "value": 2492,
+      "unit": "m²",
+      "text": "2,492 m²"
+    },
+    "roads": [
+      {
+        "edge": "I",
+        "widthM": {
+          "id": "road.I.width",
+          "value": 31,
+          "unit": "m",
+          "text": "31.0 m"
+        },
+        "lengthM": {
+          "id": "road.I.length",
+          "value": 34.4,
+          "unit": "m",
+          "text": "34.4 m"
+        }
+      }
+    ]
+  },
+  "allowed": {
+    "maxGfaM2": {
+      "id": "allowed.maxGfa",
+      "value": 24918,
+      "unit": "m²",
+      "text": "24,918 m²"
+    },
+    "bindingRules": [
+      {
+        "id": "P1",
+        "label": "Floor area ratio (FAR): total floor area ÷ plot area, by zone",
+        "status": "CONFIRMED",
+        "source": "Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy, FAR row, footnote ก"
+      },
+      {
+        "id": "M33-5",
+        "label": "Floor area ratio of the whole plot ≤ 10 : 1",
+        "status": "CONFIRMED",
+        "source": "Ministerial Regulation 33 (B.E. 2535), ข้อ ๕"
+      }
+    ],
+    "zoneFar": {
+      "id": "zone.far",
+      "value": 10,
+      "unit": "",
+      "text": "FAR 10.0"
+    },
+    "farCapM2": {
+      "id": "allowed.farCap",
+      "value": 24918,
+      "unit": "m²",
+      "text": "24,918 m²"
+    },
+    "m33_5CapM2": {
+      "id": "allowed.m33_5Cap",
+      "value": 24918,
+      "unit": "m²",
+      "text": "24,918 m²"
+    }
+  },
+  "fits": {
+    "envelopeAreaM2": {
+      "id": "fits.envelopeArea",
+      "value": 50128,
+      "unit": "m²",
+      "text": "50,128 m²"
+    },
+    "achievableGfaM2": {
+      "id": "fits.achievable",
+      "value": 24918,
+      "unit": "m²",
+      "text": "24,918 m²"
+    },
+    "heightM": {
+      "id": "fits.height",
+      "value": 228.5,
+      "unit": "m",
+      "text": "228.5 m"
+    },
+    "storeys": {
+      "id": "fits.storeys",
+      "value": 71,
+      "unit": "storeys",
+      "text": "71 storeys"
+    },
+    "stoppedByStoreyLimit": false
+  },
+  "limitedBy": "floor-area-cap",
+  "sizeRegime": "A full build reaches 10,000 m² or more, so the project is extra-large (M33-1) and every storey keeps 6 m from the plot boundary (M33-4).",
+  "access": null,
+  "shapers": [
+    {
+      "rule": {
+        "id": "B49",
+        "label": "Height at any point ≤ 2 × distance to the far side of the road",
+        "status": "CONFIRMED",
+        "source": "Bangkok bylaw on building control B.E. 2544, ข้อ ๔๙"
+      },
+      "floorAreaM2": {
+        "id": "cost.B49.floorArea",
+        "value": 51597,
+        "unit": "m²",
+        "text": "51,597 m²"
+      },
+      "buildableM2": {
+        "id": "cost.B49.buildable",
+        "value": 0,
+        "unit": "m²",
+        "text": "0 m²"
+      },
+      "heightM": {
+        "id": "cost.B49.height",
+        "value": 92.8,
+        "unit": "m",
+        "text": "92.8 m"
+      },
+      "atLeast": true
+    },
+    {
+      "rule": {
+        "id": "M33-4",
+        "label": "Every part of the building 6 m from other land and from the public road",
+        "status": "CONFIRMED",
+        "source": "Ministerial Regulation 33 (B.E. 2535), ข้อ ๔"
+      },
+      "floorAreaM2": {
+        "id": "cost.M33-4.floorArea",
+        "value": 32733,
+        "unit": "m²",
+        "text": "32,733 m²"
+      },
+      "buildableM2": {
+        "id": "cost.M33-4.buildable",
+        "value": 0,
+        "unit": "m²",
+        "text": "0 m²"
+      },
+      "heightM": {
+        "id": "cost.M33-4.height",
+        "value": 9.6,
+        "unit": "m",
+        "text": "9.6 m"
+      },
+      "atLeast": false
+    }
+  ],
+  "openSpace": {
+    "requiredM2": {
+      "id": "openSpace.required",
+      "value": 748,
+      "unit": "m²",
+      "text": "748 m²"
+    },
+    "bindingRules": [
+      {
+        "id": "P2",
+        "label": "Open space ratio (OSR): open ground as a percent of total floor area",
+        "status": "CONFIRMED",
+        "source": "Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy, OSR row, footnote ข"
+      },
+      {
+        "id": "B52(1)/(2)",
+        "label": "Open space as a share of the land area",
+        "status": "CONFIRMED",
+        "source": "Bangkok bylaw on building control B.E. 2544, ข้อ ๕๒ (๑), (๒)"
+      }
+    ],
+    "maxGroundCoverageM2": {
+      "id": "openSpace.maxCoverage",
+      "value": 1744,
+      "unit": "m²",
+      "text": "1,744 m²"
+    },
+    "rows": [
+      {
+        "rule": {
+          "id": "P2",
+          "label": "Open space ratio (OSR): open ground as a percent of total floor area",
+          "status": "CONFIRMED",
+          "source": "Bangkok Comprehensive Plan B.E. 2556 (2013), summary table in the gazette copy, OSR row, footnote ข"
+        },
+        "requiredM2": {
+          "id": "openSpace.P2",
+          "value": 748,
+          "unit": "m²",
+          "text": "748 m²"
+        },
+        "basis": "3% of 24918 m² total floor area"
+      },
+      {
+        "rule": {
+          "id": "B52(1)/(2)",
+          "label": "Open space as a share of the land area",
+          "status": "CONFIRMED",
+          "source": "Bangkok bylaw on building control B.E. 2544, ข้อ ๕๒ (๑), (๒)"
+        },
+        "requiredM2": {
+          "id": "openSpace.B52(1)/(2)",
+          "value": 748,
+          "unit": "m²",
+          "text": "748 m²"
+        },
+        "basis": "30% of 2492 m² land area (M33-6 asks the same)"
+      },
+      {
+        "rule": {
+          "id": "M55-33",
+          "label": "Open space as a share of the largest single floor",
+          "status": "CONFIRMED",
+          "source": "Ministerial Regulation 55 (B.E. 2543), updated through MR 68, ข้อ ๓๓ (๑)"
+        },
+        "requiredM2": {
+          "id": "openSpace.M55-33",
+          "value": 305,
+          "unit": "m²",
+          "text": "305 m²"
+        },
+        "basis": "30% of the 1017 m² largest floor"
+      }
+    ]
+  },
+  "noBuildableArea": null,
+  "notChecked": [
+    "M33-2: That road runs on at 10 m or more until it joins another public road at least 10 m wide",
+    "M33-2: A strip at least 12 m wide stays vacant from the road to the building",
+    "M33-3: An uncovered road with a carriageway at least 6 m wide all round the building, for fire engines",
+    "Assumption, not yet confirmed: the floor area ratio (FAR) counts every roofed floor above ground, parking floors included. No exemption is taken.",
+    "Bonus floor area: up to +20% is possible for public benefits, not modelled. The limit shown is the base FAR."
+  ],
+  "gaps": [
+    {
+      "id": "A1",
+      "title": "Fire road all round a high-rise (M33-3)",
+      "effect": "A tower can pass with no road of 6 m carriageway round it. The permit needs one."
+    },
+    {
+      "id": "A2",
+      "title": "Basement (M33-4, M33-7)",
+      "effect": "The law holds the building 6 m from neighbours and the road below ground as well (foundations excepted), so the basement may not fit the plot's full footprint. No residential below ground."
+    },
+    {
+      "id": "A3",
+      "title": "Access road for tall or extra-large buildings (M33-2)",
+      "effect": "Not checked: the road must run on to join another public road of the same width, and a 12 m strip must stay vacant up to the building. Access across another owner's land has already caused a court case (Ashton Asoke)."
+    },
+    {
+      "id": "A5",
+      "title": "Which stations count for the 500 m option",
+      "effect": "The law does not define \"mass-transit station\". The Airport Rail Link, planned lines and conventional rail are not settled. MRT platforms are underground and approximated by a hull of station nodes and entrances."
+    },
+    {
+      "id": "A6",
+      "title": "Fire and life-safety details",
+      "effect": "Not modelled: fire-engine bay 3 × 10 m and ambulance bay 2.4 × 7 m, a clear 10 × 10 m on the roof, refuge room of 6 m² on every high-rise floor, fire lift, exit stairs, pressurised stairs for deep basements. These take floor area and shape."
+    },
+    {
+      "id": "A7",
+      "title": "Parking by unit (PK1)",
+      "effect": "Law tests each unit. A mix with some units of 60 m² or more needs a car each for those units."
+    }
+  ],
+  "designs": [
+    {
+      "id": "tower-podium",
+      "name": "Tower on podium",
+      "summary": "One slender tower set back where the height limit from the road allows the most height, on a low podium toward the road.",
+      "fits": false,
+      "pass": false,
+      "failed": [
+        {
+          "id": "PLOT",
+          "label": "stays inside the plot"
+        }
+      ],
+      "gfaM2": {
+        "id": "design.tower-podium.gfa",
+        "value": 0,
+        "unit": "m²",
+        "text": "0 m²"
+      },
+      "heightM": {
+        "id": "design.tower-podium.height",
+        "value": 0,
+        "unit": "m",
+        "text": "0.0 m"
+      },
+      "floors": {
+        "id": "design.tower-podium.floors",
+        "value": 0,
+        "unit": "storeys",
+        "text": "0 storeys"
+      },
+      "farUsed": {
+        "id": "design.tower-podium.far",
+        "value": 0,
+        "unit": "",
+        "text": "FAR 0.00"
+      },
+      "yieldText": "0 Condo units",
+      "note": "No tower fits: no storey at or above 23 m has room for a 600 m² rectangular plate inside the setbacks. Nothing is drawn."
+    },
+    {
+      "id": "twin-slabs",
+      "name": "Twin slabs",
+      "summary": "Two parallel slab blocks with the fire-access gap between them, lower than the tower.",
+      "fits": true,
+      "pass": true,
+      "failed": [],
+      "gfaM2": {
+        "id": "design.twin-slabs.gfa",
+        "value": 16544,
+        "unit": "m²",
+        "text": "16,544 m²"
+      },
+      "heightM": {
+        "id": "design.twin-slabs.height",
+        "value": 113.3,
+        "unit": "m",
+        "text": "113.3 m"
+      },
+      "floors": {
+        "id": "design.twin-slabs.floors",
+        "value": 35,
+        "unit": "storeys",
+        "text": "35 storeys"
+      },
+      "farUsed": {
+        "id": "design.twin-slabs.far",
+        "value": 6.64,
+        "unit": "",
+        "text": "FAR 6.64"
+      },
+      "yieldText": "227 Condo units",
+      "note": "Two slabs of 35 storeys, each 25.3 × 9.3 m, end to end along plot edge K."
+    },
+    {
+      "id": "courtyard",
+      "name": "Courtyard block",
+      "summary": "A perimeter ring of 8 to 12 floors round an open yard that counts as open space.",
+      "fits": false,
+      "pass": false,
+      "failed": [
+        {
+          "id": "PLOT",
+          "label": "stays inside the plot"
+        }
+      ],
+      "gfaM2": {
+        "id": "design.courtyard.gfa",
+        "value": 0,
+        "unit": "m²",
+        "text": "0 m²"
+      },
+      "heightM": {
+        "id": "design.courtyard.height",
+        "value": 0,
+        "unit": "m",
+        "text": "0.0 m"
+      },
+      "floors": {
+        "id": "design.courtyard.floors",
+        "value": 0,
+        "unit": "storeys",
+        "text": "0 storeys"
+      },
+      "farUsed": {
+        "id": "design.courtyard.far",
+        "value": 0,
+        "unit": "",
+        "text": "FAR 0.00"
+      },
+      "yieldText": "0 Condo units",
+      "note": "No courtyard block fits: at 8 storeys there is no room for a rectangular ring of 8 m wings round a 6 m yard inside the setbacks. Nothing is drawn."
+    },
+    {
+      "id": "max-area",
+      "name": "Max floor area",
+      "summary": "The most floor area that passes every measured rule: the ceiling to read the floor area limit against.",
+      "fits": true,
+      "pass": true,
+      "failed": [],
+      "gfaM2": {
+        "id": "design.max-area.gfa",
+        "value": 24918,
+        "unit": "m²",
+        "text": "24,918 m²"
+      },
+      "heightM": {
+        "id": "design.max-area.height",
+        "value": 81.3,
+        "unit": "m",
+        "text": "81.3 m"
+      },
+      "floors": {
+        "id": "design.max-area.floors",
+        "value": 25,
+        "unit": "storeys",
+        "text": "25 storeys"
+      },
+      "farUsed": {
+        "id": "design.max-area.far",
+        "value": 10,
+        "unit": "",
+        "text": "FAR 10.00"
+      },
+      "yieldText": "342 Condo units",
+      "note": "The whole allowed footprint on each of 25 storeys, stepping back under the B49 plane."
+    }
+  ]
+}

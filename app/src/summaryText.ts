@@ -42,7 +42,7 @@ export function summaryText(f: SummaryFacts): string {
       `Saleable area: ${a.saleableM2 === null ? none : fmtArea(a.saleableM2)}`,
       `${a.yield.label}: ${a.yield.value === null ? none : fmtInt(a.yield.value)}`,
       `Parking spaces: ${fmtInt(a.parking.spaces)}`,
-      `First cost: ${a.costThb.low === null || a.costThb.high === null ? none : fmtBahtRange(a.costThb.low, a.costThb.high)}`,
+      `Construction cost (estimate): ${a.costThb.low === null || a.costThb.high === null ? none : fmtBahtRange(a.costThb.low, a.costThb.high)}`,
       `Checks: ${d.passCount} of ${d.testedCount} measured checks pass`,
     )
   }

@@ -107,7 +107,7 @@ type Feature = { geometry: { type: string; coordinates: Pt[] | Pt[][] }; propert
 
 /** OSM extract baked into the build (research/site, about 700 m round the demo plot). */
 async function bakedSite(): Promise<{ site: Site; extent: Bbox }> {
-  const load = async (name: string) => ((await getGeoJson(`/site/${name}.geojson`)) as { features: Feature[] }).features
+  const load = async (name: string) => ((await getGeoJson(`${import.meta.env.BASE_URL}site/${name}.geojson`)) as { features: Feature[] }).features
   const [buildings, roads] = await Promise.all([load('buildings'), load('roads')])
   const site: Site = { buildings: [], highways: [] }
   const extent: Bbox = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity }

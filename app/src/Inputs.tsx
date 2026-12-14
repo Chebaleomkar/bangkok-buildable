@@ -115,6 +115,8 @@ export function Inputs(p: Props) {
         <h2><span className="step-no">2</span>Road edges</h2>
         {!p.ring ? (
           <p className="hint">Draw a plot first.</p>
+        ) : p.gate === 'unmodelled-zone' ? (
+          <p className="hint">Not needed: this tool does not model the zone this plot is in (see the note at the top).</p>
         ) : (
           <>
             {p.gate === 'no-road' && (

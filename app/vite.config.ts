@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  // GitHub Pages serves the test mirror under /bangkok-buildable/; Vercel serves it at the root.
+  base: process.env.VITE_BASE ?? '/',
   plugins: [react()],
   resolve: {
     alias: { '@engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)) },

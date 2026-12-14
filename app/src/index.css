@@ -245,3 +245,7 @@ button.link.edges-more { margin-top: 6px; font-size: 12.5px; }
 .results > .updating-note { padding: 10px 28px 0; }
 .headline-copy { display: flex; align-items: center; gap: 10px; margin-top: 12px !important; }
 .headline-copy .aside { margin: 0; }
+
+.explain-disclosure { border-bottom: 1px solid var(--rule); }
+.explain-disclosure > summary { padding: 12px 28px; cursor: pointer; font-weight: 500; color: var(--accent); }
+.explain-disclosure > summary:hover { text-decoration: underline; }

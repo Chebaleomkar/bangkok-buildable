@@ -69,6 +69,9 @@ type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boole
 const polygonOf = (f: GeoJSONStoreFeatures): Pt[] | null =>
   f.geometry.type === 'Polygon' ? openRing(f.geometry.coordinates[0] as Pt[]) : null
 
+/** How far along the station line, from the plot, its label sits. */
+const STATION_LABEL_FROM_PLOT_M = 35
+
 /** Terra Draw rejects coordinates finer than its default precision of 9 decimals. */
 const roundCoord = (v: number) => Math.round(v * 1e9) / 1e9
 
@@ -89,6 +92,9 @@ export function MapView(props: Props) {
   const dim = design !== null
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
+  /** Set when a plot is loaded or drawn: the first envelope for it then gets the camera fitted to its height. */
+  const fitPending = useRef(false)
   const [beforeId, setBeforeId] = useState<string>()
   const cb = useRef(props)
   useLayoutEffect(() => {
@@ -107,6 +113,7 @@ export function MapView(props: Props) {
       attributionControl: { compact: true },
     })
     Object.assign(window, { __gm: { map } })
+    mapRef.current = map
     map.on('error', (e) => console.error('map error', e.error?.message ?? e))
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
@@ -253,6 +260,7 @@ export function MapView(props: Props) {
         }
         if (ctx.mode !== 'polygon' || ctx.action !== 'draw') return
         plotId = id
+        fitPending.current = true
         cb.current.onDrawCorners(null)
         emit()
         const f = draw!.getSnapshotFeature(plotId)
@@ -316,6 +324,7 @@ export function MapView(props: Props) {
             ],
             { padding: { top: 220, bottom: 80, left: 120, right: 120 }, pitch: 50, bearing: -20, duration: 800, maxZoom: 18.5 },
           )
+          fitPending.current = true
           return true
         },
         setMode: enter,
@@ -329,6 +338,7 @@ export function MapView(props: Props) {
       handleRef.current = null
       draw?.stop()
       map.remove()
+      mapRef.current = null
     }
   }, [handleRef])
 
@@ -458,7 +468,11 @@ export function MapView(props: Props) {
             new TextLayer<StationMatch>({
               id: 'station-label',
               data: [station],
-              getPosition: (s) => [(s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2],
+              // Near the plot end, so the label stays in view when the station is off screen.
+              getPosition: (s) => {
+                const f = Math.min(0.5, STATION_LABEL_FROM_PLOT_M / s.distanceM)
+                return [s.from[0] + f * (s.to[0] - s.from[0]), s.from[1] + f * (s.to[1] - s.from[1])]
+              },
               getText: (s) => `${fmtM(s.distanceM)} m to ${stationLabel(s)}`,
               getSize: 12,
               getColor: [...INK_RGB, 255],
@@ -516,6 +530,23 @@ export function MapView(props: Props) {
     const map = (window as unknown as { __gm?: { map: maplibregl.Map } }).__gm?.map
     if (map && buildings.length && map.getLayer('building')) map.setLayoutProperty('building', 'visibility', 'none')
   }, [buildings, beforeId])
+
+  // The first envelope for a new plot can reach well above the plot's framing (QA: 228 m cut off at the top).
+  // Zoom out, never in, until its height spans at most 45% of the map, once the plot's own fit has settled.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !fitPending.current || solids.length === 0) return
+    fitPending.current = false
+    const topM = Math.max(...solids.map((s) => s.topZ))
+    const fit = () => {
+      const pitch = (map.getPitch() * Math.PI) / 180
+      const metresPerPx = (topM * Math.sin(pitch)) / (0.45 * map.getContainer().clientHeight)
+      const zoom = Math.log2((78271.517 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / metresPerPx)
+      if (zoom < map.getZoom()) map.easeTo({ zoom, duration: 700 })
+    }
+    if (map.isMoving()) map.once('moveend', fit)
+    else fit()
+  }, [solids])
 
   useEffect(() => {
     overlay.current?.setProps({ layers: [...(shadowLayer ? [shadowLayer] : []), buildingLayer, ...designLayerList, envelopeLayer, ...edgeLayers, ...stationLayers, ...crossingLayers] })

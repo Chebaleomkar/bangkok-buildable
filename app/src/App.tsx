@@ -11,6 +11,7 @@ import { readZone } from './zone'
 import { Inputs } from './Inputs'
 import { Results, Summary } from './Results'
 import { DesignsPane } from './DesignsPane'
+import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
 import { toDesignView, WORST_CASE } from './design-ui'
@@ -98,7 +99,7 @@ export default function App() {
    * hidden neighbours and the site load use the outline from the start of the drag, the rules panel keeps
    * the answer from then, and rule costs and designs wait for the release. Null when not dragging.
    */
-  const [drag, setDrag] = useState<{ ring: Pt[] | null; result: EngineResult | null } | null>(null)
+  const [drag, setDrag] = useState<{ ring: Pt[] | null; result: EngineResult | null; input: EngineInput | null } | null>(null)
   const slowRing = drag ? drag.ring : ring
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
@@ -233,10 +234,12 @@ export default function App() {
 
   const result = input ? analysis?.result ?? null : null
   const panelResult = drag ? drag.result : result
+  // From the answer the panel shows, so a drag does not rebuild the explanation on every move.
+  const explainFacts = useExplainFacts({ input: drag ? drag.input : input, result: panelResult, costs: input ? costs : null })
 
   const onDragging = (active: boolean) => {
     if (active === (drag !== null)) return
-    setDrag(active ? { ring, result } : null)
+    setDrag(active ? { ring, result, input } : null)
   }
 
   const defaults = useMemo(
@@ -284,6 +287,12 @@ export default function App() {
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
         <Summary gate={gate} result={panelResult} costs={input ? costs : null} blocked={zone.blocked} zoneLabel={zone.label} design={selected} />
+        {explainFacts && (
+          <details className="explain-disclosure">
+            <summary>Explain this result</summary>
+            <ExplainPanel facts={explainFacts} showDesigns={tab === 'designs'} headless />
+          </details>
+        )}
         <Inputs
           mode={mode}
           mapReady={mapReady}

@@ -6,7 +6,7 @@ import type { Costs } from './engineBridge'
 import type { Gate } from './App'
 import { edgeName } from './theme'
 import { fmt, prose } from './format'
-import { STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
+import { shortName, STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
 type Analysed = Exclude<EngineResult, { status: 'invalid' }>
@@ -161,13 +161,17 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
         .filter((c) => c.floorAreaDeltaM2 > 0)
         .sort((x, y) => Number(y.unbounded) - Number(x.unbounded) || y.floorAreaDeltaM2 - x.floorAreaDeltaM2)[0]
   const limitIds = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
+  // P1 and M33-5 are both a floor area ratio; when both bind they say the same thing, so name it once.
+  const bothFar = limitIds.includes('P1') && limitIds.includes('M33-5')
+  const otherIds = bothFar ? limitIds.filter((id) => id !== 'P1' && id !== 'M33-5') : limitIds
+  const farBoth = `Floor area ratio ${fmt(r.zone.far, 0)} : 1 (zone plan, P1; also MR 33, M33-5)`
   // The engine's storey limit is a model limit, not a legal height: say so wherever a height reaches it.
   const maxStoreys = r.assumptions.maxStoreys
   const capHeightM = r.assumptions.groundFloorHeightM + (maxStoreys - 1) * r.assumptions.typicalFloorHeightM
   const atStoreyLimit = (h: number) => Math.abs(h - capHeightM) < 0.05
   const limitedBy =
     limitIds.length > 0
-      ? limitIds.map((id) => `${RULES[id].label} (${id})`).join('; ')
+      ? [...(bothFar ? [farBoth] : []), ...otherIds.map((id) => `${shortName(id, RULES[id].label)} (${id})`)].join('; ')
       : capBinds ? 'the plan’s floor-area cap' : 'the setbacks and height plane'
   const copy = () => {
     const text = summaryText({
@@ -213,11 +217,14 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
           <dt>Limited by</dt>
           <dd>
             {limitIds.length > 0
-              ? limitIds.map((id) => (
-                  <span key={id} className="limit-rule">
-                    <span className="rid">{id}</span> {RULES[id].label}
+              ? [
+                  ...(bothFar ? [<span key="far" className="limit-rule">{farBoth}</span>] : []),
+                  ...otherIds.map((id) => (
+                  <span key={id} className="limit-rule" title={RULES[id].label}>
+                    {shortName(id, RULES[id].label)} ({id})
                   </span>
-                ))
+                  )),
+                ]
               : capBinds
                 ? 'the plan’s floor-area cap'
                 : costs ? 'the setbacks and height plane' : 'measuring…'}
@@ -225,7 +232,13 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
         </div>
       </dl>
       <p className="aside">
-        Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>. Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
+        {uncapped ? (
+          <>Both floor-area rules are switched off, so only the setbacks and the height plane limit the building.</>
+        ) : b.gfaBindingRuleIds.includes('M33-2') ? (
+          <>Allowed is capped by road access (M33-2) at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>; the <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
+        ) : (
+          <>Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
+        )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
         <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built: {uncapped ? 'with no floor-area cap, only the setbacks and height plane limit it.' : capBinds ? 'the envelope holds more than the plan allows.' : 'the setbacks and height plane leave less than the plan allows.'}
         {r.stoppedBy === 'max-storeys' && ` No rule limits the height here: the envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
       </p>

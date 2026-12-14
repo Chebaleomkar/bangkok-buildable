@@ -51,7 +51,17 @@ function parse(md: string): Block[] {
   return blocks
 }
 
-const BLOCKS = parse(glossaryRaw)
+/** Definitions first: the "Sources used below" paragraph and its list move to the end of the panel. */
+function sourcesLast(blocks: Block[]): Block[] {
+  const i = blocks.findIndex((b) => b.kind === 'p' && b.lines[0].startsWith('Sources used below'))
+  if (i < 0) return blocks
+  const n = blocks[i + 1]?.kind === 'ul' ? 2 : 1
+  const moved = blocks.slice(i, i + n)
+  const rest = [...blocks.slice(0, i), ...blocks.slice(i + n)]
+  return [...rest, { kind: 'hr', lines: [] }, ...moved]
+}
+
+const BLOCKS = sourcesLast(parse(glossaryRaw))
 
 
 export function GlossaryProvider({ children }: { children: ReactNode }) {
