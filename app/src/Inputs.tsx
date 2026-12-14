@@ -170,9 +170,13 @@ export function Inputs(p: Props) {
 
       <section>
         <h2>Zone</h2>
-        <p className="zone-label">
-          {p.zone.sourceUrl ? <a href={p.zone.sourceUrl} target="_blank" rel="noreferrer">{p.zone.label}</a> : p.zone.label}
-        </p>
+        {!p.ring ? (
+          <p className="hint">Read from the 2013 zone map once the plot is drawn.</p>
+        ) : (
+          <p className="zone-label">
+            {p.zone.sourceUrl ? <a href={p.zone.sourceUrl} target="_blank" rel="noreferrer">{p.zone.label}</a> : p.zone.label}
+          </p>
+        )}
         {p.zone.blocked && <p className="banner">{p.zone.blocked}</p>}
         {p.zone.warning && <p className="alert">{p.zone.warning}</p>}
       </section>
