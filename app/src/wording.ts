@@ -20,7 +20,7 @@ export const STATUS_WORDS: Record<'CONFIRMED' | 'SINGLE-SOURCE' | 'UNVERIFIED' |
  * hover title. No numbers here: any figure comes from the engine.
  */
 const SHORT_NAMES: Partial<Record<RuleId, string>> = {
-  P1: 'the zone’s floor area ratio',
+  P1: "the zone's floor area ratio",
   P2: 'the open space ratio',
   P2b: 'the planted-ground share',
   P4: 'the permitted-use table',
@@ -37,7 +37,7 @@ const SHORT_NAMES: Partial<Record<RuleId, string>> = {
   'M33-2': 'road access',
   'M33-3': 'the fire road',
   'M33-4': 'the high-rise setback',
-  'M33-5': 'the plot’s floor area ratio cap',
+  'M33-5': "the plot's floor area ratio cap",
   'M33-6': 'the vacant-land share',
   PK2: 'parking',
   PK3: 'parking for large buildings',

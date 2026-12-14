@@ -5,7 +5,7 @@ import { capital } from '../wording'
 
 const DEFINITIONS = {
   plot: 'Land area inside the plot boundary as drawn.',
-  far: 'Floor area ratio: gross floor area divided by plot area. It is a ceiling, not a target. Setbacks, the height plane and open space often stop a design first.',
+  far: 'Floor area ratio: gross floor area divided by plot area. It is the most a design may build. Setbacks, the height plane and open space often stop a design below it.',
   gfa: 'Gross floor area: the floor area that counts toward the FAR limit. Every roofed floor above ground counts, parking floors included; the tool takes no exemptions.',
   builtUp: 'Built-up area: all floor area of every storey, measured to the outside walls, including parts that do not count toward GFA, such as a basement car park.',
   coverage: 'Ground coverage: the building footprint on the ground divided by plot area.',

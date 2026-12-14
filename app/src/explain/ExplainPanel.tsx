@@ -69,11 +69,11 @@ export function ExplainPanel({ facts, showDesigns = false, headless = false }: P
       {waiting && <p className="aside">Writing the AI wording… The plain explanation is shown meanwhile.</p>}
       {current?.kind === 'withheld' && (
         <p className="explain-note" title={`Not in the engine's figures: ${current.ungrounded.join(', ')}`}>
-          AI explanation withheld: it used a number the engine didn’t produce. The plain explanation is shown.
+          AI explanation withheld. It used a number the engine didn't produce. The plain explanation is shown.
         </p>
       )}
       {current?.kind === 'failed' && <p className="explain-note">AI wording unavailable ({current.message}). The plain explanation is shown.</p>}
-      {current?.kind === 'ready' && <p className="aside">AI wording. Every number in it was checked against the engine’s figures.</p>}
+      {current?.kind === 'ready' && <p className="aside">AI wording. Every number in it was checked against the engine's figures.</p>}
       {doc.sections.map((s) => (
         <div key={`${s.id}-${s.title}`} className="explain-section">
           <h3>{s.title}</h3>

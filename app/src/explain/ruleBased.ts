@@ -33,7 +33,7 @@ const rules = (rs: RuleRef[]) => {
   // P1 and M33-5 are both a floor area ratio: when both bind, name the ratio once.
   const far = rs.some((r) => r.id === 'P1') && rs.some((r) => r.id === 'M33-5')
   const rest = far ? rs.filter((r) => r.id !== 'P1' && r.id !== 'M33-5') : rs
-  return [...(far ? ['the zone’s floor area ratio (P1; also M33-5)'] : []), ...rest.map(rule)].join(' and ')
+  return [...(far ? ["the zone's floor area ratio (P1; also M33-5)"] : []), ...rest.map(rule)].join(' and ')
 }
 /** "M33-2: …" from the engine becomes "Road access (M33-2): …". */
 const named = (line: string) => line.replace(/^([A-Z][A-Za-z0-9()/+-]*): /, (_, id: string) => `${capital(shortName(id as RuleRef['id'], id))} (${id}): `)
@@ -48,21 +48,21 @@ function build(f: ExplainFacts): string[] {
   const allowed = !f.allowed.maxGfaM2
     ? 'both floor-area rules are switched off, so there is no floor-area cap.'
     : byAccess
-      ? `road access (${f.allowed.bindingRules.map((r) => r.id).join(', ')}) allows ${f.allowed.maxGfaM2.text} of floor area; the zone’s floor area ratio alone would allow ${f.allowed.farCapM2.text}.`
+      ? `road access (${f.allowed.bindingRules.map((r) => r.id).join(', ')}) allows ${f.allowed.maxGfaM2.text} of floor area; the zone's floor area ratio alone would allow ${f.allowed.farCapM2.text}.`
       : `the plan allows ${f.allowed.maxGfaM2.text} of floor area, set by ${rules(f.allowed.bindingRules)}.`
   const fits = `The envelope, the largest building the setbacks and height rules allow, holds ${f.fits.envelopeAreaM2.text} in ${f.fits.storeys.text}, up to ${f.fits.heightM.text}.`
   const limit =
     f.limitedBy === 'floor-area-cap'
-      ? `So ${f.fits.achievableGfaM2.text} can be built, and the floor-area cap is what limits it: the envelope holds more than ${byAccess ? 'road access' : 'the plan'} allows.`
+      ? `So ${f.fits.achievableGfaM2.text} can be built, and the floor-area cap limits it, because the envelope holds more than ${byAccess ? 'road access' : 'the plan'} allows.`
       : f.limitedBy === 'envelope'
-        ? `So ${f.fits.achievableGfaM2.text} can be built, and the setbacks and height plane are what limit it: they leave less than ${byAccess ? 'road access' : 'the plan'} allows.`
+        ? `So ${f.fits.achievableGfaM2.text} can be built, and the setbacks and height plane limit it, because they leave less than ${byAccess ? 'road access' : 'the plan'} allows.`
         : `So ${f.fits.achievableGfaM2.text} can be built, limited only by the setbacks and height plane.`
   // The engine's class sentence already embeds the access note on a low-rise-only plot.
   const regime = f.access ? f.sizeRegime.replace(f.access.note, '').trim() : f.sizeRegime
   const out = [`On this ${f.plot.areaM2.text} plot in ${f.zone}, for a ${f.buildingType}, ${allowed} ${fits} ${limit}`]
   if (f.access) out.push(`${f.access.kind === 'low-rise-only' ? 'Low-rise only' : 'Capped by road access'}: ${sentence(f.access.note)}`)
   if (regime) out.push(sentence(regime))
-  if (f.fits.stoppedByStoreyLimit) out.push('No switched-on rule limits the height, so the envelope stops at the model’s storey limit.')
+  if (f.fits.stoppedByStoreyLimit) out.push("No switched-on rule limits the height, so the envelope stops at the model's storey limit.")
   return out
 }
 
@@ -81,7 +81,7 @@ function levers(f: ExplainFacts): string[] {
   const a = f.access
   if (a?.ifRoadM && (a.gfaIfRoadM2 || a.heightIfRoadM)) {
     const what = [a.gfaIfRoadM2 && `${a.gfaIfRoadM2.text} of floor area`, a.heightIfRoadM && `up to ${a.heightIfRoadM.text} high`].filter(Boolean).join(', ')
-    out.push(`A road of ${a.ifRoadM.text} or more along a long enough plot side would lift the access limit (${a.rule.id}): the plot would then hold ${what}.`)
+    out.push(`A road of ${a.ifRoadM.text} or more along a long enough plot side would lift the access limit (${a.rule.id}). The plot would then hold ${what}.`)
   }
   for (const s of f.shapers) {
     const atLeast = s.atLeast ? 'at least ' : ''
@@ -91,7 +91,7 @@ function levers(f: ExplainFacts): string[] {
         : `adds ${atLeast}${s.floorAreaM2.text} to the envelope but no buildable floor area, because the floor-area cap still binds`
     out.push(`Switching off ${rule(s.rule)}, which only a variance could do, ${gain}.`)
   }
-  if (f.limitedBy === 'floor-area-cap') out.push('The floor-area cap binds, so a bigger envelope adds nothing on its own. The FAR bonus (P6) is the lever there; the tool names it but does not apply it.')
+  if (f.limitedBy === 'floor-area-cap') out.push('The floor-area cap binds, so a bigger envelope adds nothing on its own. The FAR bonus (P6) could raise the cap; the tool names it but does not apply it.')
   out.push(`To keep the open space required (${f.openSpace.requiredM2.text}, set by ${rules(f.openSpace.bindingRules)}), ground coverage can be at most ${f.openSpace.maxGroundCoverageM2.text}.`)
   return out
 }

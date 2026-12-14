@@ -116,7 +116,7 @@ export const Summary = memo(function Summary({ gate, result, costs, blocked, zon
 
 const STEPS = [
   { title: 'Plot', todo: 'Draw it on the map, or load the demo plot near Asok.', done: 'Plot drawn.' },
-  { title: 'Road', todo: 'Mark the edges that face a public road and enter each road’s width.', done: 'Road edges and widths set.' },
+  { title: 'Road', todo: "Mark the edges that face a public road and enter each road's width.", done: 'Road edges and widths set.' },
   { title: 'Building type', todo: 'Condominium, hotel or office. Condominium is selected; change it any time.', done: '' },
 ] as const
 
@@ -175,7 +175,7 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
   const limitedBy =
     limitIds.length > 0
       ? [...(bothFar ? [farBoth] : []), ...otherIds.map((id) => `${capital(shortName(id, RULES[id].label))} (${id})`)].join('; ')
-      : capBinds ? 'the plan’s floor-area cap' : 'the setbacks and height plane'
+      : capBinds ? "the plan's floor-area cap" : 'the setbacks and height plane'
   const copy = () => {
     const text = summaryText({
       zoneLabel,
@@ -229,7 +229,7 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
                   )),
                 ]
               : capBinds
-                ? 'the plan’s floor-area cap'
+                ? "the plan's floor-area cap"
                 : costs ? 'the setbacks and height plane' : 'measuring…'}
           </dd>
         </div>
@@ -240,7 +240,7 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
         ) : byAccess ? (
           <>Allowed is capped by road access (M33-2) at {m2(b.maxGfaM2)} of <Term term="gfa">gross floor area (GFA)</Term>; the <Term term="far">floor area ratio (FAR)</Term> alone would allow {m2(b.farCapM2)}.</>
         ) : (
-          <>Allowed is the plan’s cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
+          <>Allowed is the plan's cap on <Term term="gfa">gross floor area (GFA)</Term>, set by the <Term term="far">floor area ratio (FAR)</Term>.</>
         )}{' '}Fits is what the <Term term="envelope">envelope</Term>, the largest building the setbacks and height rules allow, can hold.{' '}
         <strong>{m2(b.achievableGfaM2)}</strong> of floor area can be built{uncapped ? '.' : capBinds ? `: the envelope holds more than ${capSetter} allows.` : `: the setbacks and height plane leave less than ${capSetter} allows.`}
         {r.stoppedBy === 'max-storeys' && ` No rule limits the height here: the envelope stops where the tool stops, at ${maxStoreys} storeys, so Fits is a lower bound.`}
@@ -254,7 +254,7 @@ function Headline({ r, costs, zoneLabel, design }: { r: Analysed; costs: Costs |
             ? `Copied: the headline${design && design.volumes.length > 0 ? ` and the ${design.name} area statement` : ''}, as plain text.`
             : copied === 'failed'
               ? 'The browser blocked copying. Try again after clicking the page.'
-              : !costs ? 'Available once the rule costs are measured.' : design ? null : 'Open the Designs tab first to include a design’s area statement.'}
+              : !costs ? 'Available once the rule costs are measured.' : design ? null : "Open the Designs tab first to include a design's area statement."}
         </span>
       </p>
     </section>
