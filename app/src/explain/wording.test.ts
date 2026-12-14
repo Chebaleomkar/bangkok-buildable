@@ -73,13 +73,20 @@ describe('the wording check', () => {
 
   it('withholds a leak in the panel with the reason, after the numbers pass', () => {
     const r = checkReply(`${english(source)}\nThe cap (farCapM2) binds.`, facts, source)
-    expect(r).toEqual({ kind: 'failed', message: 'the AI reply changed more than the wording: field name or code: farCapM2' })
+    expect(r).toEqual({ kind: 'failed', message: 'the AI reply changed more than the wording' })
+  })
+
+  it('shows the user a message with none of the banned tokens from the reply', () => {
+    const r = checkReply(`${english(source)}\nUnder B49 in พ.5, 3 × 10 m.`, facts, source)
+    expect(r.kind).toBe('failed')
+    if (r.kind === 'failed') expect(r.message).not.toMatch(/[\u0E00-\u0E7F≤≥÷×]|\b(?:P\d|M\d{2}-\d+|B\d{2}|MR ?\d+)\b/)
   })
 })
 
 describe('a reply with non-breaking hyphens', () => {
   it('reads "M33‑4" as M33-4, so a code cannot hide behind U+2011, and accepts "floor‑area"', () => {
-    expect(checkReply(`${english(source)}\nM33‑9 applies.`, facts, source)).toEqual({ kind: 'failed', message: 'the AI reply changed more than the wording: rule code: M33-9' })
+    expect(checkReply(`${english(source)}\nM33‑9 applies.`, facts, source)).toEqual({ kind: 'failed', message: 'the AI reply changed more than the wording' })
+    expect(wordingProblems(`${english(source)}\nM33‑9 applies.`.replace(/\u2011/g, '-'), source)).toEqual(['rule code: M33-9'])
     expect(checkReply(english(source).replace(/floor area/g, 'floor‑area'), facts, source).kind).toBe('ready')
   })
 })

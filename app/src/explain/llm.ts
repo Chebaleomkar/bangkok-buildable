@@ -56,8 +56,8 @@ export function checkReply(reply: string, facts: ExplainFacts, source: string): 
   const text = reply.replace(/[\u2010\u2011]/g, '-')
   const g = ground(text, facts)
   if (!g.ok) return { kind: 'withheld', ungrounded: g.ungrounded }
-  const problems = wordingProblems(text, source)
-  if (problems.length) return { kind: 'failed', message: `the AI reply changed more than the wording: ${problems.join('; ')}` }
+  // The panel prints this message, so it names no rule code, Thai text or symbol from the reply.
+  if (wordingProblems(text, source).length) return { kind: 'failed', message: 'the AI reply changed more than the wording' }
   return { kind: 'ready', doc: parseSections(text) }
 }
 

@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runnerImport } from 'vite'
 import { readProvider, rewrite } from '../../api/explain.ts'
+import { wordingProblems } from '../src/explain/ground.ts'
 
 const path = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 const vite = { configFile: false as const, resolve: { alias: { '@engine': path('../../engine/src/index.ts') } } }
@@ -51,7 +52,7 @@ function score(text: string | null, c: (typeof inputs)[number]) {
   const verdict = text ? checkReply(text, c.facts, c.source) : null
   return {
     numbers: !verdict ? '-' : verdict.kind === 'withheld' ? verdict.ungrounded.join(', ') : 'ok',
-    wording: !verdict || verdict.kind === 'withheld' ? '-' : verdict.kind === 'failed' ? verdict.message : 'ok',
+    wording: !text || verdict?.kind === 'withheld' ? '-' : wordingProblems(text.replace(/[\u2010\u2011]/g, '-'), c.source).join('; ') || 'ok',
     gfaMisread: !!text && /ground floor area|gross floor area/i.test(text),
     pass: verdict?.kind === 'ready',
   }
