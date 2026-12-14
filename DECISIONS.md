@@ -59,3 +59,6 @@ One line per call: **what we chose** — why — what we'd do with more time.
 - **MR 33 rows are now CONFIRMED against the Thai text (through MR 69, 2021). Extra-large = total floor area OR any one floor ≥ 10,000 m²** — the researcher found the Thai text — n/a.
 - **The B50 small-building exemption applies only to bands (1)–(3), never to the 3 m centre-line rule on roads under 6 m** — that's what the bylaw art. 50 Thai text says — n/a.
 - **M33-8 (fire-engine and ambulance bays, 10×10 m roof area) is listed as not modelled** — layout detail beyond concept stage — add it as a site-plan check.
+- **Shadows are our own projected polygons (solar position computed in-app), not deck.gl's built-in sun shadows** — deck.gl's shadows greyed out the whole scene depending on camera bearing (evidence in reports/07-deckgl-shadow-*.jpg on branch design-ui) — shadows that fall on neighbouring buildings too.
+- **Findings carry a structured location from the checker (`where`), not parsed note text** — pins must land on the exact failing spot, and parsing notes was fragile — n/a.
+- **The default sun study is 21 Dec, 15:00 Bangkok time** — the lowest sun gives the longest afternoon shadows, so it's the worst case a neighbour would raise — a full-day animation.
