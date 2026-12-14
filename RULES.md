@@ -33,7 +33,7 @@ Rule IDs are meant to be used as-is in code (`P2`, `B50`, `M33-4`), in the UI an
 
 ## 1. Plan layer (2013 plan, zone table)
 
-Source for every row in this section: the BMA summary table of the Ministerial Regulation (`สรุปข้อกำหนดการใช้ประโยชน์ที่ดิน`), https://www.feasyonline.com/assets/documents/landuse/1001.pdf (copy of BMA's table, which says the gazette governs if they differ), and the gazette itself at the BMA link above. I read the table. I did **not** re-read the per-type annex clauses.
+Source for every row in this section: the BMA summary table of the Ministerial Regulation (`สรุปข้อกำหนดการใช้ประโยชน์ที่ดิน`), read earlier from a copy at feasyonline.com that has since gone offline (HTTP 404 on 14 Dec 2026), and the gazette itself. Every number used here is also in the gazette clauses, so each rule now links to its gazette page: https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF (archived: https://web.archive.org/web/20211229144443/http://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF); gazette page number = PDF page number. Page map: definitions p. 1–2 (ข้อ ๔); ข้อ ๗ p. 4; ย.๑๐ (ข้อ ๑๗) p. 35–37; พ.๕ (ข้อ ๒๒) p. 48–50, FAR/OSR on p. 50; ข้อ ๓๖–๓๗ p. 72–73; bonus (ข้อ ๕๑–๕๗) p. 77–79. I did **not** re-read the per-type annex clauses.
 
 ### P1 / P2: FAR and OSR by zone
 
@@ -85,7 +85,7 @@ Thai source for the legend: `1 = เงื่อนไขตั้งอยู�
 
 **Why this zone.** The official BMA 1:15,000 sheets put the Asok core in the red block พ.๕-๓ (and พ.๕-๔ south of Sukhumvit), not in ย.10 (see `research/zone.geojson`, `research/corrections.md`). Zone map sheets: Watthana https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1039.pdf and Khlong Toei https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1033.pdf. Purpose clause (ข้อ ๗ (๔)(จ)): `ที่ดินประเภท พ. ๕ มีวัตถุประสงค์เพื่อให้ใช้ประโยชน์เป็นศูนย์พาณิชยกรรมหลัก … จำแนกเป็นบริเวณ พ. ๕ - ๑ ถึง พ. ๕ - ๗` (main commercial centre; blocks พ.5-1 to พ.5-7).
 
-Source for P5 (clean Thai text of the gazette, read in full): https://www.feasyonline.com/assets/documents/landuse/1001.pdf (copy of Royal Gazette vol. 130 part 41ก, 16 May 2013, pages 48–50), and the summary table in the same file. The clause lists what is **prohibited**, then the exceptions. Anything not listed is allowed.
+Source for P5 (Thai text of the gazette, read in full): the Royal Gazette file https://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF (vol. 130 part 41ก, 16 May 2013, pages 48–50; archived copy https://web.archive.org/web/20211229144443/http://www.ratchakitcha.soc.go.th/DATA/PDF/2556/A/041/1.PDF). The clause lists what is **prohibited**, then the exceptions. Anything not listed is allowed.
 
 | Use in พ.5 | Allowed? | Gazette text (ข้อ ๒๒) | Table code | Status |
 |---|---|---|---|---|
