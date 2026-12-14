@@ -1,4 +1,4 @@
-import { fmtArea, fmtBahtRange, fmtFarAllowed, fmtInt, fmtRatio, prose } from './format'
+import { fmtArea, fmtBahtRange, fmtFarAllowed, fmtInt, fmtRatio, POOR_FIT, prose, withoutPoorFit } from './format'
 import type { DesignView } from './types'
 
 type Props = {
@@ -76,7 +76,7 @@ export function DesignCards({ designs, selectedId, onSelect }: Props) {
                   </span>
                   {/* The engine's what-if note: the user switched off a floor-area cap, so the Fail is expected. */}
                   {whatIfOf(d) && <span className="dui-whatif">{prose(whatIfOf(d)!)}</span>}
-                  {!d.fits && d.notes[0] && <span className="dui-poorfit">{placed ? `Doesn't fit this plot well: ${prose(d.notes[0])}` : prose(d.notes[0])}</span>}
+                  {!d.fits && d.notes[0] && <span className="dui-poorfit">{placed ? `${POOR_FIT}: ${prose(withoutPoorFit(d.notes[0]))}` : prose(d.notes[0])}</span>}
                   {placed && (
                     <span className="dui-figs">
                       {figures.map((f) => (
