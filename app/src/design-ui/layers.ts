@@ -5,16 +5,18 @@ import type { DesignView, Pin, ViewVolume } from './types'
 
 const INK: [number, number, number] = [28, 27, 26]
 const PAPER: [number, number, number] = [250, 249, 246]
-/** deck.gl reads `shadowEnabled` at runtime (shadow-pass.js) but leaves it out of the layer prop types. */
-const NO_SHADOW: object = { shadowEnabled: false }
 
 /** Pins for FAIL lines and lines at their limit, labelled by rule ID. The focused one is enlarged. */
-export function findingPins(design: DesignView, selectedFindingId: string | null): Layer[] {
+/** `layerProps` is spread into every layer, for MapView's `beforeId` placement. */
+export type LayerPlacement = { beforeId?: string }
+
+export function findingPins(design: DesignView, selectedFindingId: string | null, layerProps: LayerPlacement = {}): Layer[] {
   const colour = (p: Pin): [number, number, number] => (p.kind === 'fail' ? ACCENT_RGB : INK)
   const focused = (p: Pin) => p.lineId === selectedFindingId
   return [
     new ScatterplotLayer<Pin>({
       id: `design-pins-${design.id}`,
+      ...layerProps,
       data: design.pins,
       getPosition: (p) => [...p.position],
       radiusUnits: 'pixels',
@@ -26,12 +28,12 @@ export function findingPins(design: DesignView, selectedFindingId: string | null
       lineWidthUnits: 'pixels',
       getLineWidth: 2,
       billboard: true,
-      ...NO_SHADOW,
       parameters: { depthCompare: 'always' },
       updateTriggers: { getRadius: selectedFindingId, getFillColor: selectedFindingId },
     }),
     new TextLayer<Pin>({
       id: `design-pin-labels-${design.id}`,
+      ...layerProps,
       data: design.pins,
       getPosition: (p) => [...p.position],
       getText: (p) => p.ruleId,
@@ -45,7 +47,6 @@ export function findingPins(design: DesignView, selectedFindingId: string | null
       backgroundPadding: [4, 2],
       characterSet: 'auto',
       billboard: true,
-      ...NO_SHADOW,
       parameters: { depthCompare: 'always' },
       updateTriggers: { getSize: selectedFindingId },
     }),
@@ -53,10 +54,11 @@ export function findingPins(design: DesignView, selectedFindingId: string | null
 }
 
 /** The design's volumes, solid in the accent colour, plus its finding pins. */
-export function designLayers(design: DesignView, selectedFindingId: string | null = null): Layer[] {
+export function designLayers(design: DesignView, selectedFindingId: string | null = null, layerProps: LayerPlacement = {}): Layer[] {
   return [
     new PolygonLayer<ViewVolume>({
       id: `design-volumes-${design.id}`,
+      ...layerProps,
       data: design.volumes,
       getPolygon: (v) => v.polygon.map((p) => [p[0], p[1], v.baseZ]),
       getElevation: (v) => v.topZ - v.baseZ,
@@ -67,6 +69,6 @@ export function designLayers(design: DesignView, selectedFindingId: string | nul
       lineWidthMinPixels: 1,
       material: { ambient: 0.5, diffuse: 0.6, shininess: 8, specularColor: [60, 60, 60] },
     }),
-    ...findingPins(design, selectedFindingId),
+    ...findingPins(design, selectedFindingId, layerProps),
   ]
 }

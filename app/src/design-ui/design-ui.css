@@ -21,7 +21,7 @@
 .dui :focus-visible { outline: 2px solid var(--dui-accent); outline-offset: 1px; }
 
 /* Comparison sheet */
-.dui-sheet-wrap { overflow-x: auto; flex-shrink: 0; }
+.dui-sheet-wrap, .dui-scroll { overflow-x: auto; flex-shrink: 0; }
 .dui-sheet { min-width: 100%; }
 .dui-sheet thead th { padding: 0; border-bottom: 1px solid var(--dui-ink); vertical-align: bottom; }
 .dui-sheet-corner { padding: 0 12px 8px 0 !important; width: 9.5em; }
@@ -70,7 +70,7 @@
 .dui-term-wrap:hover .dui-def, .dui-term:focus + .dui-def { visibility: visible; opacity: 1; }
 
 .dui-badge { display: inline-block; margin-left: 4px; padding: 0 5px; font-size: 10.5px; line-height: 16px; border: 1px solid var(--dui-rule); color: var(--dui-muted); white-space: nowrap; vertical-align: 1px; }
-.dui-badge-assumption { border-style: dashed; border-color: var(--dui-muted); }
+.dui-badge-assumption { display: table; margin: 3px 0 0; border-style: dashed; border-color: var(--dui-muted); }
 .dui-pending { color: var(--dui-muted); font-style: italic; }
 
 .dui-assumptions { margin-top: 10px; }

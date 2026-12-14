@@ -31,6 +31,7 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
   const pinned = new Set(design.pins.map((p) => p.lineId))
   return (
     <section className="dui dui-checklist" aria-label={`Rule check for ${design.name}`}>
+      <div className="dui-scroll">
       <table className="dui-ledger dui-rules">
         <caption>
           {c.passCount} of {c.testedCount} measured checks pass
@@ -91,6 +92,7 @@ export function Checklist({ design, focusedLineId, onFocusFinding }: Props) {
           })}
         </tbody>
       </table>
+      </div>
     </section>
   )
 }

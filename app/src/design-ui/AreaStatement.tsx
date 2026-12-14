@@ -5,8 +5,8 @@ import type { Assumption, DesignView } from './types'
 const DEFINITIONS = {
   plot: 'Land area inside the plot boundary as drawn.',
   far: 'Floor area ratio: gross floor area divided by plot area. It is a ceiling, not a target. Setbacks, the height plane and open space often stop a design first.',
-  gfa: 'Gross floor area: the floor area that counts toward the FAR limit. Every floor counts here, parking included, because the parking exemption (P3b) is unverified.',
-  builtUp: 'Built-up area: all floor area of every storey, measured to the outside walls, including parts the law leaves out of GFA. Equal to GFA here because nothing is exempted.',
+  gfa: 'Gross floor area: the floor area that counts toward the FAR limit, after any exemptions the rules allow.',
+  builtUp: 'Built-up area: all floor area of every storey, measured to the outside walls, including parts that do not count toward GFA, such as exempt parking.',
   coverage: 'Ground coverage: the building footprint on the ground divided by plot area.',
   saleable: 'Saleable area: the floor area buyers pay for. It is GFA times an efficiency assumption. Cores, corridors, walls and plant rooms make up the difference.',
 } as const
@@ -40,6 +40,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
   const anyPending = a.assumptions.some((x) => x.source === null)
   return (
     <section className="dui dui-area" aria-label={`Area statement for ${design.name}`}>
+      <div className="dui-scroll">
       <table className="dui-ledger">
         <thead>
           <tr>
@@ -109,6 +110,7 @@ export function AreaStatement({ design }: { design: DesignView }) {
           </tr>
         </tbody>
       </table>
+      </div>
       <details className="dui-assumptions">
         <summary>
           {a.assumptions.length} market assumptions{anyPending ? ', sources pending' : ''}
