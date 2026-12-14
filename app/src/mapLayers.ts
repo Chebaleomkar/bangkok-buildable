@@ -1,4 +1,5 @@
-import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import stationsRaw from '../../research/site/stations.geojson?raw'
 import type { PickingInfo } from '@deck.gl/core'
 import type { Pt } from './geo'
 import type { SolidSlab } from './engineBridge'
@@ -178,6 +179,46 @@ export function crossingLayers(crossing: Pt | null) {
       getColor: [255, 255, 255, 255],
       getBackgroundColor: [192, 40, 31, 255],
       getPixelOffset: [0, -24],
+    }),
+  ]
+}
+
+type Platform = { polygon: Pt[]; name: string; line: string; centre: Pt }
+
+/** Every BTS and MRT platform in the research snapshot, as green slabs with an English name. Static data. */
+const PLATFORMS: Platform[] = (JSON.parse(stationsRaw) as { features: { geometry: { coordinates: Pt[][] }; properties: { name_en: string; line: string } }[] }).features.map((f) => {
+  const ring = f.geometry.coordinates[0]
+  return {
+    polygon: ring,
+    name: f.properties.name_en,
+    line: f.properties.line,
+    centre: [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length],
+  }
+})
+const TRANSIT_RGB: [number, number, number] = [31, 158, 87]
+
+/** The station platforms; drawn once, they never change with the plot. */
+export function transitLayers(at: Placement) {
+  return [
+    new PolygonLayer<Platform>({
+      id: 'transit-platforms',
+      ...at,
+      data: PLATFORMS,
+      getPolygon: (p) => p.polygon,
+      getFillColor: [...TRANSIT_RGB, 170],
+      getLineColor: [255, 255, 255, 220],
+      lineWidthMinPixels: 1,
+      stroked: true,
+    }),
+    new TextLayer<Platform>({
+      id: 'transit-names',
+      ...LABEL,
+      data: PLATFORMS.filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i),
+      getPosition: (p) => p.centre,
+      getText: (p) => `${p.line.startsWith('MRT') ? 'MRT' : 'BTS'} ${p.name}`,
+      getColor: [255, 255, 255, 255],
+      getBackgroundColor: [...TRANSIT_RGB, 235],
+      getSize: 11,
     }),
   ]
 }
