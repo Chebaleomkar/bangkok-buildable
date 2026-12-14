@@ -125,9 +125,9 @@ Each item stays UNVERIFIED in `RULES.md` until it is closed.
 |---|---|---|---|
 | 1 | ~~Zone polygon, and the real 2013 zone at Asok~~ **Closed 14 Dec.** พ.5, traced from the official sheets (`research/zone.geojson`, ±20 m) | | Optional: compare with the BMA layer if someone can reach it |
 | 2 | ~~Clean copy of bylaw articles 52–55~~ **Closed 14 Dec.** Read in full from the ASA copy; B52, B53, B55 confirmed, B54 corrected from 8 m to 9 m | | Optional: cross-check against the BMA-hosted PDF |
-| 3 | Thai text of MR 33, and whether later amendments exist after 2008 | Only an English translation read; M33-2 to M33-6 drive every high-rise result | Royal Gazette or Council of State text |
+| 3 | ~~Thai text of MR 33~~ **Closed (R3):** read, amended through MR 69 (2021); M33-1 to M33-7 confirmed | Only an English translation read; M33-2 to M33-6 drive every high-rise result | Royal Gazette or Council of State text |
 | 4 | Is "road width" in B49, B50 and M33-2 the right of way or the carriageway? | Changes setbacks and the height slope | Thai wording plus BMA permit practice |
-| 5 | ~~How the 500 m station condition is measured~~ **Answered (single source):** from the platform boundary (BMA manual). Which stations count is still open | | RULES P5 "Station measure" |
+| 5 | ~~How the 500 m station condition is measured~~ **Closed:** from the platform boundary, gazette ข้อ ๓๗. Which stations count is open but moot at Asok. The road condition itself is wider than ROW (RULES P7) | | RULES P5 "Station measure" |
 | 6 | What counts toward FAR (parking, balconies, basements, stair cores) | Changes every floor-area total | **Narrowed:** the plan lists no exemptions; no source found that exempts parking or basements (RULES P3b). Needs a BMA permit officer or a worked permit example |
 | 7 | Extension basis for the 2013 plan (RULES L3) | Legal status only; no numbers change | Extension gazettes |
 | 8 | ~~Bylaw parking ratio~~ **Closed.** Read bylaw art. 83–85 (RULES PK1–PK3). Stall and ramp standards (art. 92–107) not read | | |
