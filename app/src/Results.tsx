@@ -35,7 +35,7 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
   if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') {
     return (
       <div className="results">
-        <FirstRun gate={gate} />
+        <p className="empty">The rules, the envelope and the floor-by-floor table appear here once the plot and its road are set. The steps are at the top of this panel.</p>
       </div>
     )
   }
@@ -79,7 +79,6 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
           ))}
         </section>
       )}
-      {result.status === 'ok' && <Headline r={result} costs={costs} />}
       <Outcome r={result} onToggleRule={onToggleRule} />
       <Budget r={result} />
       <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
@@ -87,6 +86,16 @@ export const Results = memo(function Results({ gate, result, error, defaults, co
       <Eligibility r={result} />
     </div>
   )
+})
+
+/**
+ * The top of the side panel, above the inputs: the three first-run steps until the inputs are complete,
+ * then the headline answer. On both tabs, so the answer is never below the fold.
+ */
+export const Summary = memo(function Summary({ gate, result, costs }: { gate: Gate; result: EngineResult | null; costs: Costs | null }) {
+  if (gate === 'no-plot' || gate === 'no-road' || gate === 'no-width') return <FirstRun gate={gate} />
+  if (gate !== 'ready' || !result || result.status !== 'ok') return null
+  return <Headline r={result} costs={costs} />
 })
 
 const STEPS = [
@@ -225,7 +234,6 @@ function Budget({ r }: { r: Analysed }) {
   const b = r.budgets
   const uncapped = !Number.isFinite(b.maxGfaM2)
   const scale = Math.max(uncapped ? 0 : b.maxGfaM2, b.envelopeAreaM2, 1)
-  const capBinds = !uncapped && b.envelopeAreaM2 > b.maxGfaM2
   const os = b.openSpace
   return (
     <section>
@@ -234,14 +242,6 @@ function Budget({ r }: { r: Analysed }) {
         {!uncapped && <Bar label="Allowed" sub={`set by ${b.gfaBindingRuleIds.map((id) => `${id} (${RULES[id].label})`).join(' and ')}`} value={b.maxGfaM2} scale={scale} kind="cap" />}
         <Bar label="Fits in envelope" sub={`${r.slabs.length} storeys of floor plate`} value={b.envelopeAreaM2} scale={scale} kind="envelope" />
       </div>
-      <p className="verdict">
-        <strong>{m2(b.achievableGfaM2)}</strong> buildable.{' '}
-        {uncapped
-          ? 'Both floor-area rules are switched off, so there is no cap: the envelope alone limits the floor area.'
-          : capBinds
-          ? `The floor-area cap binds: the envelope holds more than the plan allows${b.storeyReachingCap ? `, and the cap is reached at storey ${b.storeyReachingCap}` : ''}.`
-          : 'The envelope binds: setbacks and the height plane leave less than the floor-area cap.'}
-      </p>
       <p className="aside">{FLOOR_AREA_BASIS_NOTE} {FAR_BONUS_NOTE}</p>
       <dl className="ledger">
         <div><dt>Plot area</dt><dd>{m2(b.plotAreaM2)}</dd></div>

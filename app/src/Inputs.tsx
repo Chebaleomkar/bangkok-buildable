@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { DEFAULT_ASSUMPTIONS, RULES, type Assumptions, type BuildingType } from '@engine'
 import type { DrawMode } from './MapView'
 import type { RoadMark } from './plotModel'
@@ -64,6 +65,9 @@ function edgeLength(ring: Pt[], i: number) {
 }
 
 export function Inputs(p: Props) {
+  // Once a road is marked, only road edges are listed; the rest are a click away (or on the map).
+  const [showAllEdges, setShowAllEdges] = useState(false)
+  const collapsed = !showAllEdges && p.roads.size > 0
   const base = p.defaults ?? DEFAULT_ASSUMPTIONS
   const heights = p.heights ?? { groundFloorHeightM: base.groundFloorHeightM, typicalFloorHeightM: base.typicalFloorHeightM }
   const hasPlot = p.ring !== null
@@ -113,6 +117,7 @@ export function Inputs(p: Props) {
             <ul className="edges">
               {p.ring.map((_, i) => {
                 const road = p.roads.get(i)
+                if (collapsed && !road) return null
                 return (
                   <li key={i} className={road ? 'is-road' : undefined}>
                     <label className="edge-pick">
@@ -141,6 +146,11 @@ export function Inputs(p: Props) {
                 )
               })}
             </ul>
+            {p.roads.size > 0 && (
+              <button type="button" className="link edges-more" onClick={() => setShowAllEdges(!showAllEdges)}>
+                {collapsed ? `Show all ${p.ring.length} edges` : 'Show only the road edges'}
+              </button>
+            )}
             <StationToggle near={p.nearStation} station={p.station} overridden={p.stationOverride !== null} onChange={p.onNearStation} />
           </>
         )}

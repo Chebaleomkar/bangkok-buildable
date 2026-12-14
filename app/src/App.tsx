@@ -9,7 +9,7 @@ import type { Analysis, Costs, Job, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer } from './plotModel'
 import { readZone } from './zone'
 import { Inputs } from './Inputs'
-import { Results } from './Results'
+import { Results, Summary } from './Results'
 import { DesignsPane } from './DesignsPane'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
@@ -228,6 +228,7 @@ export default function App() {
           </div>
           <p>What the 2013 Bangkok plan and building law allow on one plot, measured storey by storey.</p>
         </header>
+        <Summary gate={gate} result={result} costs={input ? costs : null} />
         <Inputs
           mode={mode}
           mapReady={mapReady}
