@@ -559,3 +559,5 @@ button.clean-exit:hover, button.clean-exit:focus-visible { opacity: 1; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 8px 0 10px; font-size: 12px; color: var(--muted); }
 .crumbs span + span::before { content: '·'; margin: 0 7px; color: var(--faint); }
 .crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+.place-none { margin: 0; padding: 12px 14px; color: var(--muted); font-size: 13.5px; }
+.answer-note { margin: 0 18px 12px; }

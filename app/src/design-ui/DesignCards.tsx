@@ -52,7 +52,7 @@ export const DesignCards = memo(function DesignCards({ designs, selectedId, onSe
     { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parking.spaces) },
     { label: 'Construction cost (estimate)', cell: (d) => orNone(fmtCost(d.area.costThb)) },
   ]
-  const figures = compact ? allFigures.filter((f) => f.label === 'Gross floor area' || f.label === 'Height') : allFigures
+  const figures = compact ? allFigures.filter((f) => f.label === 'Gross floor area' || f.label === 'Height' || f.label === 'FAR used / allowed') : allFigures
   // Unmeasured parts every placed option shares are said once, below the cards.
   const lists = designs.map(unmeasuredOf)
   const placedLists = lists.filter((_, i) => designs[i].volumes.length > 0)

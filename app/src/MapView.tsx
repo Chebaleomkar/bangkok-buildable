@@ -267,7 +267,7 @@ export function MapView(props: Props) {
       const marker = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 4, layerIds: ['rule-labels'] })
       if (marker?.object) return cb.current.onMarkerClick((marker.object as RulePrimitive).ruleId)
       if (cb.current.mode !== 'roads') return
-      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges', 'edge-labels'] })
+      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 10, layerIds: ['plot-edges', 'edge-labels'] })
       if (hit?.object) cb.current.onEdgeClick((hit.object as Edge).index)
     })
 

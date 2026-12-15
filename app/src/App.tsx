@@ -9,6 +9,7 @@ import type { Analysis, Costs, Job, ShownResult, SolidSlab } from './engineBridg
 import { EMPTY_PLOT, matchRoad, plotReducer, type RoadHint } from './plotModel'
 import { readZone } from './zone'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
+import { MOVE_TEXT } from './moveText'
 import { Results } from './Results'
 import { Reasons, Summary } from './Summary'
 import { DesignsPane } from './DesignsPane'
@@ -392,11 +393,12 @@ export default function App() {
   const designsState = input ? costs?.designs ?? null : null
   // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
   const designViews = useMemo(
-    // Designs that don't suit the plot go last, so the default pick is one that does.
-    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)).sort((a, b) => Number(b.fits) - Number(a.fits)) : []),
+    // One fixed order (the engine's), so the cards don't move when an input changes.
+    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)) : []),
     [designsState],
   )
-  const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
+  // The design in the details when none is picked: the first that suits the plot.
+  const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews.find((d) => d.fits) ?? designViews[0] ?? null
   const focusedLine = focus && focus.of === designsState ? focus.lineId : null
   const onFocusLine = useCallback(
     (id: string) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState }),
@@ -904,14 +906,15 @@ export default function App() {
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  {panelResult?.status !== 'ok' && (
+                  {mark && <p className="alert answer-note" role="alert">{MOVE_TEXT[mark.note]}</p>}
+                  {panelResult?.status !== 'ok' && gate !== 'unmodelled-zone' && (
                     // No number yet (a width or a road side to set, or still measuring): the inputs, with a light
                     // placeholder of the number and the cards to come.
                     <section className="headline is-waiting" aria-busy={gate === 'ready'}>
                       <p className="answer-kicker">You can build</p>
                       <span className="skeleton skeleton-figure" aria-hidden="true" />
                       {inputsLine}
-                      {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
+                      {gate !== 'ready' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
                     </section>
                   )}
                   <Summary onDownloadModel={downloadModel} onCopyLink={copyLink} onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
