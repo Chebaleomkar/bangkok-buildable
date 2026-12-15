@@ -69,6 +69,13 @@ type CostsJob = Job & { kind: 'costs' }
 type SelfIntersection = Extract<Extract<EngineResult, { status: 'invalid' }>['errors'][number], { code: 'self-intersection' }>
 
 /** Panel widths in index.css, so the camera can keep the plot clear of the panel. */
+/**
+ * QA only: with a build made with VITE_QA=1 and "?anyplot=1" in the address, the open-land check is off, so
+ * the checklist's synthetic plots (which sit on buildings) can be placed. In a normal build the condition is
+ * the constant false, and the bundler drops it and its text.
+ */
+const QA_ANY_PLOT = import.meta.env.VITE_QA === '1' && new URLSearchParams(window.location.search).get('anyplot') === '1'
+
 /** No open land until it has loaded. */
 const EMPTY_LAND: Pt[][] = []
 const PANEL_PX = { step: 408, answer: 480, wide: 680 }
@@ -112,6 +119,8 @@ export default function App() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   // The sun's date and hour for the shadows, from the View menu.
   const [sunOpen, setSunOpen] = useState(false)
+  // A new or changed plot closes the sun card, so it never sits over a plot the user has not looked at yet.
+  const [sunPlot, setSunPlot] = useState<Pt[] | null>(null)
   // The How it works page, over everything.
   const [aboutOpen, setAboutOpen] = useState(false)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
@@ -159,6 +168,10 @@ export default function App() {
    */
   const [drag, setDrag] = useState<{ ring: Pt[] | null; result: ShownResult | null; input: EngineInput | null } | null>(null)
   const slowRing = drag ? drag.ring : ring
+  if (slowRing !== sunPlot) {
+    setSunPlot(slowRing)
+    if (sunOpen) setSunOpen(false)
+  }
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
   const station = useMemo(() => (slowRing ? nearestStation(slowRing) : null), [slowRing])
@@ -510,7 +523,7 @@ export default function App() {
         showcase={step === 'welcome'}
         openLand={openLand ?? EMPTY_LAND}
         onPickAt={onPickAt}
-        refuse={isDemo ? null : refuse}
+        refuse={isDemo || QA_ANY_PLOT ? null : refuse}
         onRefuse={(at) => flag(at, refusedBy.current)}
         onSun={() => setSunOpen((open) => !open)}
         sunOpen={sunOpen}
@@ -561,6 +574,7 @@ export default function App() {
           </div>
         </div>
       )}
+      {QA_ANY_PLOT && <span className="qa-badge">QA: open-land check off</span>}
       {sunOpen && step !== 'welcome' && (
         <div className="sun-pop" role="dialog" aria-label="Sun and shadows" onKeyDown={(e) => e.key === 'Escape' && setSunOpen(false)}>
           <SunControl moment={moment} onChange={setMoment} />
