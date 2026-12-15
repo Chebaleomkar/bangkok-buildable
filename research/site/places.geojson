@@ -1,0 +1,3551 @@
+{
+ "type": "FeatureCollection",
+ "name": "places",
+ "metadata": {
+  "source": "OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). OSM API snapshot taken 2026-12-15.",
+  "bbox": [
+   100.548,
+   13.718,
+   100.57,
+   13.752
+  ],
+  "kinds": [
+   "district",
+   "embassy",
+   "hospital",
+   "hotel",
+   "landmark",
+   "mall",
+   "neighbourhood",
+   "park",
+   "road",
+   "soi",
+   "station",
+   "subdistrict",
+   "temple",
+   "university"
+  ],
+  "notes": [
+   "name is English only; features with no English name in OpenStreetMap are left out.",
+   "alt holds other English spellings people type (for example Asok and Asoke).",
+   "Roads and sois: one point at the middle of the stretch inside the bbox, on the road line. Districts and sub-districts: the label point from OpenStreetMap.",
+   "The point of an area (mall, park, hospital) is the middle of its outline."
+  ]
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Asok (BTS)",
+    "kind": "station",
+    "alt": [
+     "Asok",
+     "Asoke",
+     "BTS Asok",
+     "BTS Asoke",
+     "Asok station"
+    ],
+    "osm": "node/5391625873"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560357,
+     13.737043
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sukhumvit (MRT)",
+    "kind": "station",
+    "alt": [
+     "Sukhumvit",
+     "MRT Sukhumvit",
+     "Sukhumvit station"
+    ],
+    "osm": "node/5391691787"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561498,
+     13.737467
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nana (BTS)",
+    "kind": "station",
+    "alt": [
+     "Nana",
+     "BTS Nana",
+     "Nana station"
+    ],
+    "osm": "node/5391628766"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555429,
+     13.740536
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phrom Phong (BTS)",
+    "kind": "station",
+    "alt": [
+     "Phrom Phong",
+     "Promphong",
+     "Phrom Phong station",
+     "BTS Phrom Phong"
+    ],
+    "osm": "node/5391626093"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569713,
+     13.730434
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phloen Chit (BTS)",
+    "kind": "station",
+    "alt": [
+     "Phloen Chit",
+     "Ploenchit",
+     "Phloenchit",
+     "BTS Phloen Chit"
+    ],
+    "osm": "node/5391631777"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548976,
+     13.743068
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Makkasan (Airport Rail Link)",
+    "kind": "station",
+    "alt": [
+     "Makkasan",
+     "ARL Makkasan",
+     "Makkasan station",
+     "Airport Link Makkasan"
+    ],
+    "osm": "node/6711023184"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561143,
+     13.750909
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phetchaburi (MRT)",
+    "kind": "station",
+    "alt": [
+     "Phetchaburi",
+     "Phetburi",
+     "MRT Phetchaburi",
+     "Phetchaburi station"
+    ],
+    "osm": "node/12805950167"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563417,
+     13.749185
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Khlong Toei (MRT)",
+    "kind": "station",
+    "alt": [
+     "Khlong Toei",
+     "Klong Toei",
+     "MRT Khlong Toei"
+    ],
+    "osm": "node/280729450"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55437,
+     13.722126
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Queen Sirikit National Convention Centre (MRT)",
+    "kind": "station",
+    "alt": [
+     "QSNCC",
+     "Queen Sirikit Convention Centre",
+     "Queen Sirikit National Convention Center",
+     "MRT Queen Sirikit"
+    ],
+    "osm": "node/280179448"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559913,
+     13.722672
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chaloem Mahanakhon Expressway",
+    "kind": "road",
+    "alt": [
+     "Chalerm Mahanakorn Expressway",
+     "Expressway"
+    ],
+    "osm": "way/185059750"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551676,
+     13.73185
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Suwan Sawat",
+    "kind": "soi",
+    "osm": "way/25505554"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549585,
+     13.721609
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Si Bamphen",
+    "kind": "soi",
+    "osm": "way/25505561"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55067,
+     13.718432
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Saphan Kho",
+    "kind": "soi",
+    "osm": "way/41574014"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548727,
+     13.723557
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Mek Sawat",
+    "kind": "soi",
+    "osm": "way/41574015"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551303,
+     13.718178
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phraya Phiren",
+    "kind": "soi",
+    "osm": "way/53271857"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551358,
+     13.721691
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chuea Phloeng Road",
+    "kind": "road",
+    "osm": "way/156966567"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.552876,
+     13.72062
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rama IV Road",
+    "kind": "road",
+    "alt": [
+     "Rama 4 Road",
+     "Rama IV",
+     "Rama 4"
+    ],
+    "osm": "way/300803492"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550438,
+     13.72368
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Chuea Phloeng 2",
+    "kind": "soi",
+    "osm": "way/156966566"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55146,
+     13.720253
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sitthiprasat",
+    "kind": "soi",
+    "osm": "way/189773017"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549961,
+     13.720456
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruamchit Church",
+    "kind": "soi",
+    "osm": "way/189773018"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549995,
+     13.721097
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Jack Chia",
+    "kind": "soi",
+    "osm": "way/465431247"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.54966,
+     13.7184
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Krai Si",
+    "kind": "soi",
+    "osm": "way/685596675"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550145,
+     13.719332
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Yen Akat Road",
+    "kind": "road",
+    "osm": "way/891808572"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548625,
+     13.71872
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Duang Phithak Road",
+    "kind": "road",
+    "osm": "way/62218145"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551918,
+     13.732891
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Keha Bonkai Community 4",
+    "kind": "soi",
+    "osm": "way/145573672"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551122,
+     13.727887
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Pluk Jit",
+    "kind": "soi",
+    "osm": "way/145573674"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549497,
+     13.726368
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Pluk Chit",
+    "kind": "soi",
+    "osm": "way/145573675"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550249,
+     13.729416
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ngam Du Phli",
+    "kind": "soi",
+    "osm": "way/154773997"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548322,
+     13.724247
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Pluk Chit 3",
+    "kind": "soi",
+    "osm": "way/687317128"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550793,
+     13.727154
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Pho Ka Rong",
+    "kind": "soi",
+    "osm": "way/931342154"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.54894,
+     13.726834
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Kulap Daeng",
+    "kind": "soi",
+    "osm": "way/931342865"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549566,
+     13.727024
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Lad",
+    "kind": "soi",
+    "osm": "way/931393944"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551202,
+     13.728323
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Keha Bonkai Community 5",
+    "kind": "soi",
+    "osm": "way/145573669"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551115,
+     13.728322
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo 4",
+    "kind": "soi",
+    "osm": "way/145573670"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548964,
+     13.733215
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sanam Khi",
+    "kind": "soi",
+    "osm": "way/145575467"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549409,
+     13.732492
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo 2",
+    "kind": "soi",
+    "osm": "way/146616785"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548207,
+     13.733226
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo 5",
+    "kind": "soi",
+    "osm": "way/579832297"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549293,
+     13.733235
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo 6",
+    "kind": "soi",
+    "osm": "way/579832437"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550217,
+     13.733127
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo 3",
+    "kind": "soi",
+    "osm": "way/867230804"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548584,
+     13.732874
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Keha Bonkai Community 6",
+    "kind": "soi",
+    "osm": "way/890540785"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55113,
+     13.72876
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo 7",
+    "kind": "soi",
+    "osm": "way/931359651"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550391,
+     13.733044
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Keha Bonkai Community 7",
+    "kind": "soi",
+    "osm": "way/1336879462"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551142,
+     13.729157
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 4",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 4",
+     "Sukhumvit 4"
+    ],
+    "osm": "way/156261379"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553075,
+     13.738053
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sama Han",
+    "kind": "soi",
+    "osm": "way/62229184"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554252,
+     13.736031
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ulit",
+    "kind": "soi",
+    "osm": "way/62229188"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551946,
+     13.73492
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruam Rudi 5",
+    "kind": "soi",
+    "osm": "way/122194160"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549567,
+     13.734938
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruam Rudi",
+    "kind": "soi",
+    "osm": "way/145575048"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549105,
+     13.738703
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 2",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 2",
+     "Sukhumvit 2"
+    ],
+    "osm": "way/146616741"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551878,
+     13.739604
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruam Rudi 2",
+    "kind": "soi",
+    "osm": "way/146616744"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550724,
+     13.737311
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruam Rudi 3",
+    "kind": "soi",
+    "osm": "way/341256470"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549822,
+     13.7369
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruam Ruedi 4",
+    "kind": "soi",
+    "osm": "way/867230808"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549461,
+     13.736109
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sawan",
+    "kind": "soi",
+    "osm": "way/1306114564"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553431,
+     13.736621
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 3/1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 3/1",
+     "Sukhumvit 3/1"
+    ],
+    "osm": "way/25743982"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553659,
+     13.743071
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phloen Chit Road",
+    "kind": "road",
+    "alt": [
+     "Ploenchit Road"
+    ],
+    "osm": "way/33058798"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549486,
+     13.742894
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 1",
+     "Sukhumvit 1"
+    ],
+    "osm": "way/156261373"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551394,
+     13.745452
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sukhumvit Road",
+    "kind": "road",
+    "alt": [
+     "Sukhumvit",
+     "Sukhumvit Rd"
+    ],
+    "osm": "way/156985385"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.558559,
+     13.7384
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 6",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 6",
+     "Sukhumvit 6"
+    ],
+    "osm": "way/156261455"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553965,
+     13.739115
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 3",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 3",
+     "Sukhumvit 3"
+    ],
+    "osm": "way/221227397"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553527,
+     13.745115
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Ruam Rudi 1",
+    "kind": "soi",
+    "osm": "way/341248934"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549999,
+     13.739425
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 1/1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 1/1",
+     "Sukhumvit 1/1"
+    ],
+    "osm": "way/25655848"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.552142,
+     13.746564
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Witthayu Road",
+    "kind": "road",
+    "alt": [
+     "Wireless Road",
+     "Withayu Road",
+     "Wittayu Road"
+    ],
+    "osm": "way/156261477"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548174,
+     13.746835
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Nai Lert",
+    "kind": "soi",
+    "osm": "way/159390012"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549356,
+     13.745286
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Panjapol",
+    "kind": "soi",
+    "osm": "way/1148107376"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.54961,
+     13.745479
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 37",
+    "kind": "soi",
+    "osm": "way/164568640"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548703,
+     13.750389
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phetchaburi Road",
+    "kind": "road",
+    "alt": [
+     "Petchaburi Road",
+     "Phetburi Road",
+     "New Phetchaburi Road"
+    ],
+    "osm": "way/156261343"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563109,
+     13.748976
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rama III Road",
+    "kind": "road",
+    "alt": [
+     "Rama 3 Road",
+     "Rama III",
+     "Rama 3"
+    ],
+    "osm": "way/153225685"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559416,
+     13.721067
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sunthon Kosa Road",
+    "kind": "road",
+    "alt": [
+     "Sunthorn Kosa Road"
+    ],
+    "osm": "way/25047974"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.557735,
+     13.719518
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ratchadaphisek Road",
+    "kind": "road",
+    "alt": [
+     "Ratchadapisek Road",
+     "Rachadapisek Road"
+    ],
+    "osm": "way/453680009"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559898,
+     13.730074
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Thepprathan",
+    "kind": "soi",
+    "osm": "way/295213513"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555511,
+     13.72247
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Chumchon Thepprathan",
+    "kind": "soi",
+    "osm": "way/459492908"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.5558,
+     13.722341
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Rong Ngan Ya Sub",
+    "kind": "soi",
+    "osm": "way/1306033211"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554544,
+     13.724233
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi San Chao",
+    "kind": "soi",
+    "osm": "way/890536672"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55658,
+     13.723127
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sama Han Yaek 4",
+    "kind": "soi",
+    "osm": "way/62229175"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554749,
+     13.735289
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 12",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 12",
+     "Sukhumvit 12"
+    ],
+    "osm": "way/156261410"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.557991,
+     13.736219
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sama Han Yaek 1",
+    "kind": "soi",
+    "osm": "way/62229185"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554351,
+     13.736984
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 8",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 8",
+     "Sukhumvit 8"
+    ],
+    "osm": "way/156261458"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55587,
+     13.737211
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sama Han Yaek 6",
+    "kind": "soi",
+    "osm": "way/1288634255"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555418,
+     13.7353
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sama Han Yaek 2",
+    "kind": "soi",
+    "osm": "way/1288634256"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554337,
+     13.735239
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sama Han Yaek 3",
+    "kind": "soi",
+    "osm": "way/1304777438"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.5551,
+     13.737105
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 10",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 10",
+     "Sukhumvit 10"
+    ],
+    "osm": "way/1306983192"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.557016,
+     13.736524
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Suk Chai",
+    "kind": "soi",
+    "osm": "way/1357569327"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55888,
+     13.735305
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 21",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 21",
+     "Sukhumvit 21"
+    ],
+    "osm": "way/859643380"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561113,
+     13.740557
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 11/1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 11/1",
+     "Sukhumvit 11/1"
+    ],
+    "osm": "way/26004040"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.556619,
+     13.740511
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 13",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 13",
+     "Sukhumvit 13"
+    ],
+    "osm": "way/156261375"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.557647,
+     13.741835
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 7",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 7",
+     "Sukhumvit 7"
+    ],
+    "osm": "way/156261387"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555203,
+     13.742837
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 7/1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 7/1",
+     "Sukhumvit 7/1"
+    ],
+    "osm": "way/156261390"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55567,
+     13.741075
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 11",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 11",
+     "Sukhumvit 11"
+    ],
+    "osm": "way/156261409"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.556525,
+     13.742552
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 15",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 15",
+     "Sukhumvit 15"
+    ],
+    "osm": "way/453704362"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559011,
+     13.746725
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 9",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 9",
+     "Sukhumvit 9"
+    ],
+    "osm": "way/168854014"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555865,
+     13.740986
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Newton",
+    "kind": "soi",
+    "osm": "way/249746616"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555009,
+     13.738948
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 5",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 5",
+     "Sukhumvit 5"
+    ],
+    "osm": "way/263469895"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554435,
+     13.743621
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Prida",
+    "kind": "soi",
+    "osm": "way/1347031491"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.556252,
+     13.738534
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kamphaeng Phet 7 Road",
+    "kind": "road",
+    "osm": "way/453672142"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559172,
+     13.751066
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 39",
+    "kind": "soi",
+    "osm": "way/453685552"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.556574,
+     13.750436
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 36",
+    "kind": "soi",
+    "osm": "way/453686497"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555375,
+     13.749097
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nikhom Makkasan Road",
+    "kind": "road",
+    "osm": "way/453706740"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554731,
+     13.751435
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 43/1",
+    "kind": "soi",
+    "osm": "way/623341166"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.558703,
+     13.749994
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 43",
+    "kind": "soi",
+    "osm": "way/623341169"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.558408,
+     13.750312
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 41",
+    "kind": "soi",
+    "osm": "way/1018237664"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.557092,
+     13.75035
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Thang Rotfai Sai Kao Pak Nam Road",
+    "kind": "road",
+    "osm": "way/25053183"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563177,
+     13.718466
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Setthi Thawi Sap 2",
+    "kind": "soi",
+    "osm": "way/25505423"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562825,
+     13.723834
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Chok Di",
+    "kind": "soi",
+    "osm": "way/156261354"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56424,
+     13.719976
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phai Sing To",
+    "kind": "soi",
+    "osm": "way/156261361"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560307,
+     13.721616
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Charoen Suk",
+    "kind": "soi",
+    "osm": "way/384643705"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562225,
+     13.720034
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Yek Phai Sing To",
+    "kind": "soi",
+    "osm": "way/415179424"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561399,
+     13.722723
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sai Nam Thip 2",
+    "kind": "soi",
+    "osm": "way/156261366"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.564065,
+     13.726318
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 16",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 16",
+     "Sukhumvit 16"
+    ],
+    "osm": "way/156261414"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561078,
+     13.730228
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Setthi Thawi Sap 2 Yak 2",
+    "kind": "soi",
+    "osm": "way/384643708"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562708,
+     13.724401
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Setthi Thawi Sap 1",
+    "kind": "soi",
+    "osm": "way/609934253"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563268,
+     13.724375
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sai Nam Thip 1",
+    "kind": "soi",
+    "osm": "way/156261363"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.564551,
+     13.728925
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 18",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 18",
+     "Sukhumvit 18"
+    ],
+    "osm": "way/156261417"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562717,
+     13.732843
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Yagsoisammitr",
+    "kind": "soi",
+    "osm": "way/162623318"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561709,
+     13.730288
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 20",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 20",
+     "Sukhumvit 20"
+    ],
+    "osm": "way/258200370"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563911,
+     13.731659
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 14",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 14",
+     "Sukhumvit 14"
+    ],
+    "osm": "way/156261412"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559952,
+     13.735507
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 19",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 19",
+     "Sukhumvit 19"
+    ],
+    "osm": "way/156261418"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560003,
+     13.739102
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 23",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 23",
+     "Sukhumvit 23"
+    ],
+    "osm": "way/156261426"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563141,
+     13.739531
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 27",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 27",
+     "Sukhumvit 27"
+    ],
+    "osm": "way/156261430"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.564458,
+     13.736256
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 25",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 25",
+     "Sukhumvit 25"
+    ],
+    "osm": "way/223087318"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563549,
+     13.736022
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Asok Montri Road",
+    "kind": "road",
+    "alt": [
+     "Asoke Montri Road",
+     "Soi Sukhumvit 21",
+     "Sukhumvit 21",
+     "Asoke Road"
+    ],
+    "osm": "way/689884689"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562552,
+     13.744988
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 20/1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 20/1",
+     "Sukhumvit 20/1"
+    ],
+    "osm": "way/451641520"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563535,
+     13.73409
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Connex",
+    "kind": "soi",
+    "osm": "way/1421511177"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560691,
+     13.735911
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 17",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 17",
+     "Sukhumvit 17"
+    ],
+    "osm": "way/156261416"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.559173,
+     13.738845
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi 100 Pi Sayam Samakhom",
+    "kind": "soi",
+    "osm": "way/374417560"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563787,
+     13.740145
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Rojana",
+    "kind": "soi",
+    "osm": "way/449281046"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562145,
+     13.747015
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Asok-Din Daeng Road",
+    "kind": "road",
+    "alt": [
+     "Asoke Din Daeng Road"
+    ],
+    "osm": "way/25972392"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563887,
+     13.750889
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phetchaburi 45",
+    "kind": "soi",
+    "osm": "way/325260971"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563076,
+     13.749769
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Atthakrawi 3",
+    "kind": "soi",
+    "osm": "way/27702346"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569179,
+     13.719454
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Atthakrawi 1",
+    "kind": "soi",
+    "osm": "way/76510937"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569314,
+     13.721478
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 22",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 22",
+     "Sukhumvit 22"
+    ],
+    "osm": "way/156261422"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.565118,
+     13.726975
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Atthakrawi",
+    "kind": "soi",
+    "osm": "way/170065517"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569784,
+     13.718414
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kasem Rat Road",
+    "kind": "road",
+    "osm": "way/321845933"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56695,
+     13.718549
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 26",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 26",
+     "Sukhumvit 26"
+    ],
+    "osm": "way/693832668"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569178,
+     13.722184
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Atthakawi",
+    "kind": "soi",
+    "osm": "way/836466787"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.565488,
+     13.720302
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phlaphongphanich Road",
+    "kind": "road",
+    "osm": "way/973299120"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.566495,
+     13.722984
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Pichai Ranarong Songkhram",
+    "kind": "soi",
+    "osm": "way/25053099"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56899,
+     13.723735
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Methi Niwet",
+    "kind": "soi",
+    "osm": "way/156261358"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.567151,
+     13.728471
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 24",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 24",
+     "Sukhumvit 24"
+    ],
+    "osm": "way/328942767"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.568513,
+     13.72775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sai Nam Thip 3",
+    "kind": "soi",
+    "osm": "way/693832666"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.564644,
+     13.725905
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 33",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 33",
+     "Sukhumvit 33"
+    ],
+    "osm": "way/156261441"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56764,
+     13.734957
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 33/1",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 33/1",
+     "Sukhumvit 33/1"
+    ],
+    "osm": "way/156261443"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56833,
+     13.73221
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 35",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 35",
+     "Sukhumvit 35"
+    ],
+    "osm": "way/156261444"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569716,
+     13.733659
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Phrom Chit",
+    "kind": "soi",
+    "osm": "way/24910882"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.568993,
+     13.737447
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 29",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 29",
+     "Sukhumvit 29"
+    ],
+    "osm": "way/156261436"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.565428,
+     13.735515
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Sukhumvit 31",
+    "kind": "soi",
+    "alt": [
+     "Sukhumvit Soi 31",
+     "Sukhumvit 31"
+    ],
+    "osm": "way/156261439"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.567496,
+     13.740719
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phet Uthai Road",
+    "kind": "road",
+    "osm": "way/705020372"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569018,
+     13.750465
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chaturathit Road",
+    "kind": "road",
+    "osm": "way/210643823"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.567411,
+     13.751682
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Khlong Toei",
+    "kind": "district",
+    "alt": [
+     "Khlong Toei District"
+    ],
+    "osm": "relation/2938033"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560172,
+     13.718731
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lumphini",
+    "kind": "subdistrict",
+    "alt": [
+     "Lumphini Subdistrict"
+    ],
+    "osm": "relation/3320984"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.54509,
+     13.72934
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Khlong Toei",
+    "kind": "subdistrict",
+    "alt": [
+     "Khlong Toei Subdistrict"
+    ],
+    "osm": "relation/11497362"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560459,
+     13.718624
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Vadhana",
+    "kind": "district",
+    "alt": [
+     "Vadhana District"
+    ],
+    "osm": "relation/2938036"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560501,
+     13.742793
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Khlong Toei Nuea",
+    "kind": "subdistrict",
+    "alt": [
+     "Khlong Toei Nuea Subdistrict"
+    ],
+    "osm": "relation/11497359"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561906,
+     13.740386
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Makkasan",
+    "kind": "subdistrict",
+    "alt": [
+     "Makkasan Subdistrict"
+    ],
+    "osm": "relation/11487351"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.547782,
+     13.753308
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bang Kapi",
+    "kind": "subdistrict",
+    "alt": [
+     "Bang Kapi Subdistrict"
+    ],
+    "osm": "relation/11497357"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569422,
+     13.748165
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Khlong Tan",
+    "kind": "subdistrict",
+    "alt": [
+     "Khlong Tan Subdistrict"
+    ],
+    "osm": "relation/11497363"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.571744,
+     13.72544
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bon Kai",
+    "kind": "neighbourhood",
+    "osm": "node/10072990381"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.551247,
+     13.724751
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Polo",
+    "kind": "neighbourhood",
+    "osm": "node/10892641648"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549193,
+     13.732599
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pluk Chit",
+    "kind": "neighbourhood",
+    "osm": "node/11311457794"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550246,
+     13.728781
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ruam Rudi",
+    "kind": "neighbourhood",
+    "osm": "node/12153071901"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.54998,
+     13.73786
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sama Han",
+    "kind": "neighbourhood",
+    "osm": "node/12487787803"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554616,
+     13.736319
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Asok",
+    "kind": "neighbourhood",
+    "osm": "node/2313566422"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561445,
+     13.736649
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sukhumvit",
+    "kind": "neighbourhood",
+    "osm": "node/2203974487"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.565073,
+     13.73384
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Sweden",
+    "kind": "embassy",
+    "osm": "node/1792870189"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554236,
+     13.740227
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Israel",
+    "kind": "embassy",
+    "osm": "node/3397685410"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561091,
+     13.742903
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Norway",
+    "kind": "embassy",
+    "osm": "node/3397998876"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.567595,
+     13.732821
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Peru",
+    "kind": "embassy",
+    "osm": "node/3397998877"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563209,
+     13.735353
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Spain",
+    "kind": "embassy",
+    "osm": "node/3397998878"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560452,
+     13.731063
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Argentina",
+    "kind": "embassy",
+    "osm": "node/3398023805"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563318,
+     13.73601
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Chile",
+    "kind": "embassy",
+    "osm": "node/3398023806"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560631,
+     13.731063
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Brazil",
+    "kind": "embassy",
+    "osm": "node/3399568723"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549263,
+     13.723153
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Panama",
+    "kind": "embassy",
+    "osm": "node/4362374789"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549503,
+     13.723702
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kamthieng House Museum",
+    "kind": "landmark",
+    "osm": "node/4590299089"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56132,
+     13.739153
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nana Plaza",
+    "kind": "landmark",
+    "alt": [
+     "Nana Entertainment Plaza"
+    ],
+    "osm": "node/4973143821"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553034,
+     13.741484
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Poland",
+    "kind": "embassy",
+    "osm": "node/6992673705"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548811,
+     13.740933
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Finland",
+    "kind": "embassy",
+    "osm": "node/6992673706"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548602,
+     13.740971
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Conrad Bangkok Residences",
+    "kind": "hotel",
+    "osm": "node/7791651369"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548621,
+     13.738771
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of Colombia",
+    "kind": "embassy",
+    "osm": "node/9484258864"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548725,
+     13.741022
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Indonesia Mosque",
+    "kind": "temple",
+    "osm": "way/1020587718"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549207,
+     13.733728
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Queen Sirikit National Convention Center",
+    "kind": "landmark",
+    "alt": [
+     "QSNCC",
+     "Queen Sirikit National Convention Centre"
+    ],
+    "osm": "way/1085353819"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.558681,
+     13.724491
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Phloen Chit Park",
+    "kind": "park",
+    "osm": "way/1154797570"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.552126,
+     13.730394
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "MedPark Hospital",
+    "kind": "hospital",
+    "osm": "way/1186854016"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.556691,
+     13.721773
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Soi Cowboy",
+    "kind": "landmark",
+    "osm": "way/1220585394"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562169,
+     13.736963
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bangkok Marriott Marquis Queen’s Park",
+    "kind": "hotel",
+    "osm": "way/1230362491"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.565614,
+     13.73037
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Grand 5 Shopping Mall",
+    "kind": "mall",
+    "osm": "way/1274783724"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554454,
+     13.741789
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Benjakitti Park",
+    "kind": "park",
+    "alt": [
+     "Benchakitti Park",
+     "Benjakiti Park",
+     "Benjakitti"
+    ],
+    "osm": "way/1306732424"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.5586,
+     13.728924
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "EM TOWER at EMSPHERE",
+    "kind": "mall",
+    "osm": "way/1324084977"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.566575,
+     13.731336
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of the Czech Republic",
+    "kind": "embassy",
+    "osm": "way/1333746808"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55088,
+     13.737504
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Korean Town",
+    "kind": "mall",
+    "osm": "way/1346389305"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.557972,
+     13.738067
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "KROMO Bangkok, Curio Collection by Hilton",
+    "kind": "hotel",
+    "osm": "way/1436669305"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.565407,
+     13.734091
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bangkok Thailand Temple",
+    "kind": "temple",
+    "osm": "way/1560093903"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.562438,
+     13.74967
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Terminal 21",
+    "kind": "mall",
+    "alt": [
+     "T21",
+     "Terminal 21 Asok"
+    ],
+    "osm": "way/157656710"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.560362,
+     13.737656
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "The Siam Society",
+    "kind": "landmark",
+    "osm": "way/210310633"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56131,
+     13.739176
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Benchasiri Park",
+    "kind": "park",
+    "alt": [
+     "Benjasiri Park",
+     "Benjasiri"
+    ],
+    "osm": "way/23487144"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.56737,
+     13.730507
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Emporium",
+    "kind": "mall",
+    "alt": [
+     "The Emporium"
+    ],
+    "osm": "way/25505429"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.568894,
+     13.730395
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Robinson",
+    "kind": "mall",
+    "alt": [
+     "Robinson Asok",
+     "Robinson Department Store"
+    ],
+    "osm": "way/25829369"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55945,
+     13.738414
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Conrad Bangkok",
+    "kind": "hotel",
+    "osm": "way/25829599"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.548366,
+     13.738663
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "MedAsia Healthcare Complex",
+    "kind": "mall",
+    "osm": "way/263469894"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.554659,
+     13.743958
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "EmQuartier",
+    "kind": "mall",
+    "osm": "way/318785712"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569433,
+     13.731604
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rutnin Eye Hospital",
+    "kind": "hospital",
+    "osm": "way/329745925"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563087,
+     13.746494
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Srinakharinwirot University Prasarnmit Campus",
+    "kind": "university",
+    "osm": "way/329745926"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.564785,
+     13.744661
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nana Square",
+    "kind": "mall",
+    "osm": "way/330244577"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.552647,
+     13.742534
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Benchakitti Park Hospital",
+    "kind": "hospital",
+    "osm": "way/331962412"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.553947,
+     13.724535
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Asoke Skin Hospital",
+    "kind": "hospital",
+    "osm": "way/331967740"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.564313,
+     13.750822
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Midtown Asoke",
+    "kind": "mall",
+    "alt": [
+     "Midtown Asok"
+    ],
+    "osm": "way/332191998"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.561982,
+     13.743839
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Urbis",
+    "kind": "mall",
+    "osm": "way/332655881"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.549084,
+     13.7377
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Wat Dit Hongsaram",
+    "kind": "temple",
+    "osm": "way/333177939"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.550803,
+     13.748912
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embassy of India",
+    "kind": "embassy",
+    "osm": "way/334209903"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.563825,
+     13.742157
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Warehouse 26",
+    "kind": "mall",
+    "osm": "way/386222340"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.568099,
+     13.721775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "EMSPHERE",
+    "kind": "mall",
+    "osm": "way/405853851"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.566046,
+     13.731999
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "A Square",
+    "kind": "mall",
+    "osm": "way/500230827"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.567168,
+     13.720017
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "The Twenty Six",
+    "kind": "mall",
+    "osm": "way/520943039"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569101,
+     13.725693
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rosewood Bangkok",
+    "kind": "hotel",
+    "osm": "way/579376348"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.54896,
+     13.743496
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ploenchit Center",
+    "kind": "mall",
+    "osm": "way/62216205"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.55142,
+     13.741723
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hilton Sukhumvit Bangkok",
+    "kind": "hotel",
+    "osm": "way/76510931"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.569316,
+     13.728372
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Benchakitti Forest Park",
+    "kind": "park",
+    "alt": [
+     "Benjakitti Forest Park"
+    ],
+    "osm": "way/864170465"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.555819,
+     13.731481
+    ]
+   }
+  }
+ ]
+}

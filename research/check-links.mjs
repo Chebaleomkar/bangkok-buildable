@@ -237,6 +237,10 @@ async function main() {
     if (r.kind !== "archive" || !r.res) continue;
     const m = /^https:\/\/web\.archive\.org\/web\/(\d{4,14})(?:[a-z]{2}_)?\/(https?:\/\/.+)$/i.exec(stripFragment(r.url));
     if (!m) { r.flags.push("not a web.archive.org/web/<timestamp>/<address> link"); continue; }
+    try {
+      const fin = new URL(r.res.finalUrl);
+      if (fin.hostname !== "web.archive.org" || !fin.pathname.startsWith("/web/")) r.flags.push(`archive link lands off archive.org (${fin.hostname}); it is not a backup`);
+    } catch { r.flags.push("archive link has no final address"); }
     const sib = (byRule.get(r.rule) ?? []).find((x) => x.kind !== "archive" && x.url && sameAddress(x.url, m[2]));
     if (!sib) { r.flags.push("archives an address that no other link in this rule uses"); continue; }
     if (sib.res?.pages && r.res.pages && sib.res.pages !== r.res.pages) r.flags.push(`page count differs from the live copy (${r.res.pages} vs ${sib.res.pages})`);
@@ -260,6 +264,8 @@ async function main() {
     "- The address must answer 200 (or 206), as a PDF or a web page. A PDF must start with `%PDF-`. Redirects are followed; a redirect to a homepage or a login page, or a Cloudflare challenge page, is a flag.",
     "- `#page=N` must not be past the last page of the PDF (pages counted from the file itself, best effort).",
     "- `#:~:text=…` (a clause pointer for web pages) must match text that is really on the page.",
+    "- The `#:~:text=` links (Regulation No. 33) scroll to and highlight the clause only when opened by a real click in a browser that supports text fragments. The script can check that the phrase is on the page, not that the browser scrolls to it; opened by a script, a pasted address or an embedded view they open the top of the page.",
+    "- An archive link must stay on `web.archive.org` after redirects (a redirect to the live site is a FAIL), and should use the `id_` form (`/web/<timestamp>id_/<address>`), which serves the archived file itself.",
     "- An archive link must be a `web.archive.org/web/<timestamp>/` copy of the address used by another link in the same rule, with the same `#page`/clause pointer, and the same page count as the live copy.",
     "- Government sites (`*.go.th`) that refuse this network show as BLOCKED. They count as acceptable only when that rule's archive link passed. The page numbers for these were taken from the archived copy of the same file.", "");
   L.push("| Rule | Kind | Link | Status | Type | Pages | Result |", "|---|---|---|---|---|---|---|");
