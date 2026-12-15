@@ -32,10 +32,13 @@ import { ACCENT, ACCENT_RGB } from './theme'
 const ASOK: Pt = [100.5604, 13.7378]
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 
-export type DrawMode = 'idle' | 'drawing' | 'roads' | 'editing'
+/** 'picking': choosing an open-land area with a click, before any outline exists. */
+export type DrawMode = 'idle' | 'picking' | 'drawing' | 'roads' | 'editing'
 
 export type MapHandle = {
   startDrawing(): void
+  /** Show the open-land areas and wait for a click on one (see onPickAt). */
+  startPicking(): void
   clear(): void
   /** False when Terra Draw refuses the outline. */
   loadPlot(ring: Pt[]): boolean
@@ -51,8 +54,20 @@ type Props = {
   replaced: ReadonlySet<number>
   /** The landing page: the city turns slowly behind the hero (not under reduced motion). */
   showcase: boolean
+  /** Open land (city blocks minus buildings): drawn and hoverable while picking or drawing. */
+  openLand: readonly Pt[][]
+  /** A click on the map while picking, at this ground point. */
+  onPickAt: (at: Pt) => void
+  /** Where a drawn or reshaped outline reaches onto a building, or null when it may stand. null: no check. */
+  refuse: ((ring: Pt[]) => Pt | null) | null
+  /** A drawn outline was refused at this point; the drawing starts again. */
+  onRefuse: (at: Pt) => void
+  /** The View menu's "Sun and shadows". */
+  onSun: () => void
   solids: SolidSlab[]
   crossing: Pt | null
+  /** The words on the crossing marker. */
+  crossingLabel: string
   /** The selected concept design: drawn in 3D, and the envelope dims behind it. */
   design: DesignView | null
   focusedLineId: string | null
@@ -191,6 +206,7 @@ export function MapView(props: Props) {
 
     // deck's layer onClick does not fire in interleaved mode here, so pick the edge on MapLibre's click.
     map.on('click', (e) => {
+      if (cb.current.mode === 'picking') return cb.current.onPickAt([e.lngLat.lng, e.lngLat.lat])
       if (cb.current.mode !== 'roads') return
       const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges', 'edge-labels'] })
       if (hit?.object) cb.current.onEdgeClick((hit.object as Edge).index)
@@ -204,7 +220,7 @@ export function MapView(props: Props) {
     /** After a reshape: keep a sound outline as the new lastGood, or put a degenerate one back. Idempotent. */
     const settle = () => {
       if (!draw || plotId === null || cb.current.mode !== 'editing') return
-      const s = settleOutline(draw, plotId, lastGood)
+      const s = settleOutline(draw, plotId, lastGood, cb.current.refuse)
       if (s.kind === 'sound') lastGood = s.ring
       else if (s.kind === 'reverted') {
         plotId = s.id
@@ -248,7 +264,7 @@ export function MapView(props: Props) {
       const view = new ViewControl(plotCentre, {
         isTop: () => viewRef.current === 'top',
         toggle: () => setChoice({ mode: cb.current.mode, view: viewRef.current === 'top' ? '3d' : 'top' }),
-      })
+      }, () => cb.current.onSun())
       viewControl.current = view
       map.addControl(view, 'top-right')
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
@@ -307,6 +323,15 @@ export function MapView(props: Props) {
           return
         }
         if (ctx.mode !== 'polygon' || ctx.action !== 'draw') return
+        // Plots must be on open land: an outline onto a building is removed, and drawing starts again.
+        const drawn = ringOf(draw!.getSnapshotFeature(id))
+        const refusedAt = drawn ? cb.current.refuse?.(drawn) : null
+        if (refusedAt) {
+          draw!.removeFeatures([id])
+          cb.current.onDrawCorners(null)
+          cb.current.onRefuse(refusedAt)
+          return
+        }
         plotId = id
         fitPending.current = true
         cb.current.onDrawCorners(null)
@@ -341,6 +366,11 @@ export function MapView(props: Props) {
           reset()
           draw!.setMode('polygon')
           cb.current.onMode('drawing')
+        },
+        startPicking() {
+          reset()
+          draw!.setMode('static')
+          cb.current.onMode('picking')
         },
         clear() {
           reset()
@@ -507,21 +537,29 @@ export function MapView(props: Props) {
   useLayoutEffect(() => {
     fitEnvelopeRef.current = () => {
       const map = mapRef.current
-      if (!map || solids.length === 0) return
-      const points = solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
+      const ring = cb.current.plot
+      if (!map || !ring?.length) return
+      // The plot's centre goes to the middle of the free map (beside the panel, above the sheet), and the
+      // camera zooms out (never in) until every slab's top ring, or the plot itself, fits there.
+      const points = solids.length
+        ? solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
+        : ring.map(([x, y]) => [x, y, 0] as [number, number, number])
+      const centre: Pt = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
       const { clientWidth: width, clientHeight: height } = map.getContainer()
       const { left, bottom } = cb.current.inset
-      const c = map.getCenter()
+      const offset: [number, number] = [left / 2, -bottom / 2]
       const inside = (zoom: number) => {
-        const vp = new WebMercatorViewport({ width, height, longitude: c.lng, latitude: c.lat, zoom, pitch: map.getPitch(), bearing: map.getBearing() })
+        const vp = new WebMercatorViewport({ width, height, longitude: centre[0], latitude: centre[1], zoom, pitch: map.getPitch(), bearing: map.getBearing() })
         return points.every((p) => {
-          const [x, y] = vp.project(p)
+          const [px, py] = vp.project(p)
+          const x = px + offset[0]
+          const y = py + offset[1]
           return x >= left + FIT_MARGIN_PX && x <= width - FIT_MARGIN_PX && y >= FIT_MARGIN_PX && y <= height - bottom - FIT_MARGIN_PX
         })
       }
       let zoom = map.getZoom()
       while (!inside(zoom) && zoom > FIT_MIN_ZOOM) zoom -= 0.25
-      if (zoom < map.getZoom()) map.easeTo({ zoom, duration: 700 })
+      map.easeTo({ center: centre, offset, zoom: Math.min(zoom, map.getZoom()), duration: 600 })
     }
   })
 
@@ -533,13 +571,8 @@ export function MapView(props: Props) {
     const map = mapRef.current
     const before = lastInset.current
     lastInset.current = props.inset
-    const ring = cb.current.plot
-    if (!map || !ring?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
-    const { clientWidth: width, clientHeight: height } = map.getContainer()
-    const p = map.project([ring.reduce((s, q) => s + q[0], 0) / ring.length, ring.reduce((s, q) => s + q[1], 0) / ring.length])
-    const target = { x: (props.inset.left + width) / 2, y: (height - props.inset.bottom) / 2 }
-    map.easeTo({ center: map.unproject([width / 2 + p.x - target.x, height / 2 + p.y - target.y]), duration: 250 })
-    map.once('moveend', () => fitEnvelopeRef.current())
+    if (!map || !cb.current.plot?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
+    fitEnvelopeRef.current()
   }, [props.inset])
 
   // The landing page's slow turn of the city. Started once the map is ready; stopped when the hero goes.
@@ -551,6 +584,29 @@ export function MapView(props: Props) {
     return () => orbit.stop()
   }, [props.showcase, mapReady])
 
+  // Open land while a plot is picked or drawn: faint sand blocks, the one under the pointer lit in the accent.
+  const shaping = mode === 'picking' || mode === 'drawing'
+  const openLandLayer = useMemo(
+    () =>
+      shaping && props.openLand.length
+        ? new PolygonLayer<Pt[]>({
+            id: 'open-land',
+            ...at,
+            data: props.openLand as Pt[][],
+            getPolygon: (r) => r,
+            getFillColor: [...ACCENT_RGB, mode === 'picking' ? 28 : 14],
+            getLineColor: [...ACCENT_RGB, mode === 'picking' ? 120 : 60],
+            lineWidthMinPixels: 1,
+            stroked: true,
+            pickable: mode === 'picking',
+            autoHighlight: mode === 'picking',
+            highlightColor: [...ACCENT_RGB, 110],
+            updateTriggers: { getFillColor: mode, getLineColor: mode },
+          })
+        : null,
+    [shaping, mode, props.openLand, at],
+  )
+
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 
   const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at), [edges, mode, at])
@@ -558,7 +614,7 @@ export function MapView(props: Props) {
   const stationLayerList = useMemo(() => stationLayers(station, at), [station, at])
   const transitLayerList = useMemo(() => transitLayers(at), [at])
 
-  const crossingLayerList = useMemo(() => crossingLayers(crossing), [crossing])
+  const crossingLayerList = useMemo(() => crossingLayers(crossing, props.crossingLabel), [crossing, props.crossingLabel])
 
   useEffect(() => {
     const map = mapRef.current
@@ -583,9 +639,9 @@ export function MapView(props: Props) {
 
   useEffect(() => {
     overlay.current?.setProps({
-      layers: [...shadowLayers, ...transitLayerList, ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+      layers: [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
     })
-  }, [shadowLayers, transitLayerList, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

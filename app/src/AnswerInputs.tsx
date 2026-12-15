@@ -32,7 +32,8 @@ type Props = {
  * no width shows "Road width?" and the quick picks; the answer waits until it is set.
  */
 export function AnswerInputs(p: Props) {
-  const [editing, setEditing] = useState<number | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const groups = groupRoads(p.roads)
   return (
     <section className="answer-inputs" aria-label="Your plot">
       <div className="segmented chips" role="radiogroup" aria-label="Building type">
@@ -46,48 +47,50 @@ export function AnswerInputs(p: Props) {
         })}
       </div>
       <ul className="road-chips" aria-label="Road sides">
-        {p.roads.map(([edge, r]) => {
-          const name = r.hint?.name ?? 'Road'
-          const open = r.widthM === null || editing === edge
+        {groups.map((g) => {
+          const edges = g.edges.map(edgeName).join(', ')
+          const open = g.widthM === null || editing === g.key
           return (
-            <li key={edge} className={r.widthM === null ? 'road-chip is-missing' : 'road-chip'}>
+            <li key={g.key} className={g.widthM === null ? 'road-chip is-missing' : 'road-chip'}>
               <span className="road-chip-head">
-                <span className="edge-badge" aria-hidden="true">{edgeName(edge)}</span>
-                <span className="road-chip-name">{name}</span>
-                {r.widthM === null ? (
+                {g.edges.map((e) => (
+                  <span key={e} className="edge-badge" aria-hidden="true">{edgeName(e)}</span>
+                ))}
+                <span className="road-chip-name">{g.name}</span>
+                {g.widthM === null ? (
                   <strong className="road-chip-ask">Road width?</strong>
                 ) : (
                   <button
                     type="button"
                     className="road-chip-width"
-                    aria-expanded={editing === edge}
-                    aria-label={`Edge ${edgeName(edge)}, ${name}: ${fmt(r.widthM, 1)} m wide. Change the width`}
-                    title={r.origin === 'sourced' && r.hint?.source ? `${fmt(r.widthM, 0)} m from the ${r.hint.source.citation}` : undefined}
-                    onClick={() => setEditing(editing === edge ? null : edge)}
+                    aria-expanded={editing === g.key}
+                    aria-label={`${g.name} (edge ${edges}): ${fmt(g.widthM, 1)} m wide. Change the width`}
+                    title={g.citation ? `${fmt(g.widthM, 0)} m from the ${g.citation}` : undefined}
+                    onClick={() => setEditing(editing === g.key ? null : g.key)}
                   >
-                    {fmt(r.widthM, r.widthM % 1 ? 1 : 0)} m
+                    {fmt(g.widthM, g.widthM % 1 ? 1 : 0)} m
                   </button>
                 )}
-                <button type="button" className="road-chip-remove" aria-label={`Edge ${edgeName(edge)} does not face a road`} title="Not a road side" onClick={() => p.onToggleRoad(edge)}>
+                <button type="button" className="road-chip-remove" aria-label={`Remove ${g.name} (edge ${edges}) from road sides`} title="Remove from road sides" onClick={() => g.edges.forEach(p.onToggleRoad)}>
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                 </button>
               </span>
               {open && (
-                <span className="quick-widths" role="group" aria-label={`Width of the road at edge ${edgeName(edge)}`}>
+                <span className="quick-widths" role="group" aria-label={`Width of ${g.name}`}>
                   {QUICK_WIDTHS_M.map((w) => (
                     <button
                       key={w}
                       type="button"
-                      aria-pressed={r.widthM === w}
+                      aria-pressed={g.widthM === w}
                       onClick={() => {
-                        p.onWidth(edge, w)
+                        g.edges.forEach((e) => p.onWidth(e, w))
                         setEditing(null)
                       }}
                     >
                       {w} m
                     </button>
                   ))}
-                  <OtherWidth onCommit={(w) => { p.onWidth(edge, w); setEditing(null) }} />
+                  <OtherWidth onCommit={(w) => { g.edges.forEach((e) => p.onWidth(e, w)); setEditing(null) }} />
                 </span>
               )}
             </li>
@@ -110,6 +113,29 @@ export function AnswerInputs(p: Props) {
       </p>
     </section>
   )
+}
+
+type RoadGroup = { key: string; name: string; edges: number[]; widthM: number | null; citation: string | null }
+
+/**
+ * Road sides grouped by the road they face, so one answer sets the width of every edge on the same road; the
+ * unnamed ones share one chip (Settings sets an edge on its own). A group's width is its edges' width while
+ * they agree, else null (asked again).
+ */
+function groupRoads(roads: readonly (readonly [number, RoadMark])[]): RoadGroup[] {
+  const byKey = new Map<string, { name: string; marks: [number, RoadMark][] }>()
+  for (const [edge, r] of roads) {
+    const name = r.hint?.name ?? null
+    const key = name ?? 'unnamed'
+    const g = byKey.get(key) ?? { name: name ?? 'Unnamed roads', marks: [] }
+    g.marks.push([edge, r])
+    byKey.set(key, g)
+  }
+  return [...byKey].map(([key, g]) => {
+    const widths = new Set(g.marks.map(([, r]) => r.widthM))
+    const widthM = widths.size === 1 ? g.marks[0][1].widthM : null
+    return { key, name: g.name, edges: g.marks.map(([e]) => e), widthM, citation: g.marks[0][1].hint?.source?.citation ?? null }
+  })
 }
 
 /** A width the quick picks don't cover, in metres; committed on Enter or when the field loses focus. */

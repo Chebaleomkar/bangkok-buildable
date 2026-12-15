@@ -1,5 +1,6 @@
 import { toUtm, type Pt } from './geo'
 import type { Highway } from './sites'
+import { sourcedRoad, type SourcedRoad } from '@engine'
 
 /** What OSM says about the road beside an edge. Never a compliance value: only a hint or a labelled estimate. */
 export type RoadHint = {
@@ -12,19 +13,9 @@ export type RoadHint = {
   source: SourcedRow | null
 }
 
-/** Road widths with a citation (RULES.md §4). Site data, not regulation; the user can always override. */
-type SourcedRow = { rowM: number; citation: string; url: string }
-const SOURCED_ROWS: { name: RegExp; row: SourcedRow }[] = [
-  {
-    name: /^(Sukhumvit Road|ถนนสุขุมวิท)$/i,
-    row: {
-      rowM: 31,
-      citation: 'Bangkok city road report 2023',
-      url: 'https://webportal.bangkok.go.th/public/user_files_editor/354/%E0%B8%B7study/67/3.%E0%B8%A3%E0%B8%B2%E0%B8%A2%E0%B8%87%E0%B8%B2%E0%B8%99%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%A8%E0%B8%B6%E0%B8%81%E0%B8%A9%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A2%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%96%E0%B8%99%E0%B8%99%E0%B9%83%E0%B8%99%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%99%E0%B8%84%E0%B8%A3%20.pdf',
-    },
-  },
-]
-const sourcedRow = (road: Highway) => SOURCED_ROWS.find((k) => road.name && k.name.test(road.name))?.row ?? null
+/** Road widths with a citation: the engine's one table (engine/src/land, SOURCED_ROADS). */
+type SourcedRow = SourcedRoad
+const sourcedRow = (road: Highway) => sourcedRoad(road.name)
 
 /** A plot edge the user marked as facing a public road. `widthM` null means the user still has to enter it. */
 export type RoadMark = { widthM: number | null; origin: 'typed' | 'estimate' | 'sourced' | 'empty'; hint: RoadHint | null }

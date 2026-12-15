@@ -40,7 +40,7 @@ test('stops on toggle, and on any user input', () => {
   expect(s.bearing()).toBe(170)
 })
 
-test('any key anywhere on the page stops it, except keys on the orbit button itself', () => {
+test('any key anywhere on the page stops it; on the orbit button, all but Enter and Space', () => {
   for (const key of ['Escape', 'a', 'ArrowLeft']) {
     const s = setup()
     s.orbit.start()
@@ -49,12 +49,26 @@ test('any key anywhere on the page stops it, except keys on the orbit button its
     s.page.dispatchEvent(e)
     expect(s.orbit.running(), key).toBe(false)
   }
-  const s = setup()
+  const onButton = (key: string) => {
+    const e = new Event('keydown')
+    Object.defineProperty(e, 'target', { value: button })
+    Object.assign(e, { key })
+    return e
+  }
   const button = new EventTarget()
-  s.orbit.ignoreKeysOn(button)
-  s.orbit.start()
-  const onButton = new Event('keydown')
-  Object.defineProperty(onButton, 'target', { value: button })
-  s.page.dispatchEvent(onButton)
-  expect(s.orbit.running()).toBe(true)
+  for (const key of ['Enter', ' ']) {
+    const s = setup()
+    s.orbit.ignoreKeysOn(button)
+    s.orbit.start()
+    s.page.dispatchEvent(onButton(key))
+    expect(s.orbit.running(), key).toBe(true)
+  }
+  // Focus stays on the button after clicking it: Escape, letters, arrows and Shift there still stop it.
+  for (const key of ['Escape', 'a', 'ArrowLeft', 'Shift']) {
+    const s = setup()
+    s.orbit.ignoreKeysOn(button)
+    s.orbit.start()
+    s.page.dispatchEvent(onButton(key))
+    expect(s.orbit.running(), key).toBe(false)
+  }
 })

@@ -26,10 +26,12 @@ export function createOrbit(
   let id: number | null = null
   let last: number | null = null
   const el = map.getCanvasContainer()
-  /** The orbit button's own keys toggle it through its click, so they are not "any key". */
+  /** Enter and Space on the orbit button toggle it through its click, so only those keys are not "any key". */
   let except: EventTarget | null = null
   const onKey = (e: Event) => {
-    if (e.target !== except) stop()
+    const key = (e as KeyboardEvent).key
+    if (e.target === except && (key === 'Enter' || key === ' ')) return
+    stop()
   }
 
   const tick = (t: number) => {
@@ -58,7 +60,7 @@ export function createOrbit(
     stop,
     toggle: () => (id === null ? start() : stop()),
     running: () => id !== null,
-    /** Keys pressed on this element (the orbit button) do not stop the orbit. */
+    /** Enter and Space on this element (the orbit button) toggle it rather than stop it. */
     ignoreKeysOn: (target: EventTarget) => {
       except = target
     },

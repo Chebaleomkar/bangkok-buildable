@@ -453,3 +453,6 @@ button.road-offer { min-height: 40px; padding: 6px 14px 6px 10px; border-radius:
 button.road-offer .edge-badge { background: var(--muted); }
 .answer-inputs .hint { margin-top: 10px; font-size: 12.5px; }
 .answer-blocked { margin: 0 18px 14px; }
+/* Sun and shadows: a small card under the map controls. */
+.sun-pop { position: absolute; z-index: 3; top: 16px; right: 64px; width: min(340px, calc(100vw - 96px)); padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); }
+.sun-pop .sun-close { position: absolute; top: 6px; right: 6px; }

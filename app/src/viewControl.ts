@@ -9,6 +9,7 @@ const ICONS = {
   model: '<path d="M10 2.5l6.5 3.5v8L10 17.5 3.5 14V6z"/><path d="M3.5 6L10 9.5 16.5 6M10 9.5v8"/>',
   menu: '<circle cx="5" cy="10" r="1.3" fill="currentColor"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/>',
   north: '<path d="M10 3l4 12-4-2.5L6 15z"/>',
+  sun: '<circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>',
   orbit: '<ellipse cx="10" cy="10" rx="7.5" ry="3.5"/><path d="M14.5 5.2l2.2 1.5-1.4 2.2"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/>',
 }
 
@@ -25,9 +26,12 @@ export class ViewControl implements maplibregl.IControl {
   private centre: () => Pt | null
   private view: { isTop(): boolean; toggle(): void }
 
-  constructor(centre: () => Pt | null, view: { isTop(): boolean; toggle(): void }) {
+  private onSun: () => void
+
+  constructor(centre: () => Pt | null, view: { isTop(): boolean; toggle(): void }, onSun: () => void) {
     this.centre = centre
     this.view = view
+    this.onSun = onSun
   }
 
   onAdd(map: maplibregl.Map) {
@@ -92,6 +96,7 @@ export class ViewControl implements maplibregl.IControl {
     item(ICONS.right, 'Turn 45° right', () => turn(45))
     // North only: the tilt stays.
     item(ICONS.north, 'Face north', () => map.resetNorth())
+    item(ICONS.sun, 'Sun and shadows', () => this.onSun())
     menu.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return
       setOpen(false)

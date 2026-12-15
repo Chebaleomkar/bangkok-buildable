@@ -70,3 +70,30 @@ Brief 19 renames the app Plotwise and makes it friendlier: warm colours, a landi
   - the answer waits until a width is picked; with Soi 17 at 10 m it is 13,404 m², and removing it gives 24,918 m² again;
   - the lanes estimate is no longer used as a width anywhere.
 - **Details:** station and floor heights moved to a fourth tab, Settings, beside Why, Rules and Design checks.
+
+## Checkpoint C: open land, and QA's fixes
+
+![Picking: open land in the accent, the area under the pointer lit](19-c-picking.jpg)
+
+![An outline onto a building is refused, with the point marked](19-c-refused.jpg)
+
+![Sun and shadows from the View menu](19-c-sun.jpg)
+
+![Phone, 390 wide: the plot centred above the sheet](19-c-fit-390.jpg)
+
+- **Picking:**
+  - "Pick a plot" shows open land, which gm-optimizer works out as city blocks minus buildings and bakes for the extract;
+  - the area under the pointer lights up, and a click makes it the plot; the road sides are marked and the answer opens;
+  - "Draw it yourself" is still there.
+- **Open land only:** an outline drawn or reshaped onto a building is refused with "Plots must be on open land", and the point is marked "On a building". The example is a building footprint, so it skips the check.
+- **Road chips:**
+  - grouped by road: one width for every edge on the same road, and one chip for all unnamed roads;
+  - the remove buttons say what they do ("Remove … from road sides");
+  - the sourced widths come from the engine's single table.
+- **QA's fixes:**
+  - while its button has focus, the 360° turn now stops on any key except Enter or Space (which toggle it);
+  - "Details" opens above the design cards and moves focus to its first tab;
+  - the plot is centred in the free map, above the phone sheet too;
+  - "Sun and shadows" is back, in the View menu.
+
+Open: some open-land pieces are thin strips along the roads, such as verges and the station median. I've asked gm-optimizer to drop pieces narrower than about 8 m.

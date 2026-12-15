@@ -16,12 +16,13 @@ const same = (a: Pt[] | null, b: Pt[]) => !!a && a.length === b.length && a.ever
 
 /**
  * After a reshape ends, check the stored outline. A degenerate one (a corner on another edge, which Terra Draw's
- * clamped drag can leave behind) is replaced by `lastGood`. Idempotent: on a sound outline it does nothing.
+ * clamped drag can leave behind), or one `refuse` names a point for (it reaches onto a building), is replaced
+ * by `lastGood`. Idempotent: on a sound outline it does nothing.
  */
-export function settleOutline(draw: TerraDraw, id: string | number, lastGood: Pt[] | null): Settled {
+export function settleOutline(draw: TerraDraw, id: string | number, lastGood: Pt[] | null, refuse: ((ring: Pt[]) => Pt | null) | null = null): Settled {
   const ring = ringOf(draw.getSnapshotFeature(id))
   if (!ring) return { kind: 'none' }
-  const at = degenerateCorner(ring)
+  const at = degenerateCorner(ring) ?? refuse?.(ring) ?? null
   if (!at) return { kind: 'sound', ring }
   if (!lastGood) return { kind: 'stuck', at }
   const geometry = { type: 'Polygon' as const, coordinates: [[...lastGood, lastGood[0]]] }

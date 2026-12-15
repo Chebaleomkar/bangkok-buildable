@@ -153,7 +153,7 @@ export function stationLayers(station: StationMatch | null, at: Placement) {
 }
 
 /** Where a rejected outline crosses itself, or the corner a reshape left on another edge. */
-export function crossingLayers(crossing: Pt | null) {
+export function crossingLayers(crossing: Pt | null, label = 'Edges cross here') {
   if (!crossing) return []
   return [
     new ScatterplotLayer<Pt>({
@@ -175,7 +175,8 @@ export function crossingLayers(crossing: Pt | null) {
       ...LABEL,
       data: [crossing],
       getPosition: (p) => p,
-      getText: () => 'Edges cross here',
+      getText: () => label,
+      updateTriggers: { getText: label },
       getColor: [255, 255, 255, 255],
       getBackgroundColor: [192, 40, 31, 255],
       getPixelOffset: [0, -24],
