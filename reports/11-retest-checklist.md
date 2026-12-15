@@ -62,7 +62,8 @@ Then open the preview with `?anyplot=1` in the address. A "QA: open-land check o
 12. Drawing:
     - A bow-tie is refused.
     - Clicking the same corner twice drops the duplicate (4 corners).
-    - A 120-corner circle of radius 40 gives 5,024.3 m², simplified to 27 corners once A–G are marked; budgets use 5,024.3; with A–G marked at 30 m, Allowed is 50,243 (14.7 m frontage passes).
+    - Circle (QA build with `?anyplot=1`): a 120-corner circle of radius 40 centred at UTM 668100,1519100, which is zone Y.10 (floor area ratio 8), gives 5,024.3 m², and budgets use 5,024.3.
+    - Mark edges A–G at 30 m through Details › Settings, "Show all 120 edges", not by tapping the 2 m edges on the map. The outline simplifies from 120 to 27 corners; Allowed is 40,194 m² (8 × 5,024.3), with 62 storeys and 199.7 m; the 14.7 m frontage passes. (50,243 m² is the figure for the same circle in P.5, at a ratio of 10: in general, Allowed = floor area ratio × plot area.)
     - Deleting corners stops at 3; a further delete is refused.
 13. Reshape:
     - On the 40×60 plot, drag (40,60)→(20,−30): the plot is "put back", and really reads 2,400.0 m² / 38 storeys.
