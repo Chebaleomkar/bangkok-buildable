@@ -7,5 +7,10 @@
       "main": true,
       "*": false
     }
+  },
+  "functions": {
+    "api/explain.ts": {
+      "maxDuration": 30
+    }
   }
 }
