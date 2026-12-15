@@ -1,6 +1,6 @@
 # Re-test checklist (from gm-QA-tester)
 
-Run this on every production deploy. It takes about 30 minutes by hand. Expected values are from c515a60 and 2ce854a. Screen wording follows the final Plotwise build on design-ui (7c682e1). If a number moves, treat it as a regression unless a commit says why. The QA harness scripts live outside the repo, in the tester's own folder.
+Run this on every production deploy. It takes about 30 minutes by hand. Expected values are from c515a60 and 2ce854a. Screen wording follows the release candidate on design-ui (c51e45d), brief 20 included. If a number moves, treat it as a regression unless a commit says why. The QA harness scripts live outside the repo, in the tester's own folder.
 
 The screens:
 - a landing page over the turning city, with **Pick a plot**, **Try an example** and **How it works**;
@@ -66,7 +66,7 @@ Then open the preview with `?anyplot=1` in the address. A "QA: open-land check o
     - Mark edges A–G at 30 m through Details › Settings, "Show all 120 edges", not by tapping the 2 m edges on the map. The outline simplifies from 120 to 27 corners; Allowed is 40,194 m² (8 × 5,024.3), with 62 storeys and 199.7 m; the 14.7 m frontage passes. (50,243 m² is the figure for the same circle in P.5, at a ratio of 10: in general, Allowed = floor area ratio × plot area.)
     - Deleting corners stops at 3; a further delete is refused.
 13. Reshape:
-    - On the 40×60 plot, drag (40,60)→(20,−30): the plot is "put back", and really reads 2,400.0 m² / 38 storeys.
+    - On the 40×60 plot, drag (40,60)→(20,−30): the message reads "That move would make edges cross, so the plot was put back as it was.", on the answer screen too, and the plot really reads 2,400.0 m² / 38 storeys (never a silent 854 m²).
     - A normal drag (40,60)→(45,65) gives 2,650.0 m².
     - Drag a demo corner and return it to exactly where it was: the result is identical to step 3.
     - From the answer: press the plot part of the input line ("2,492 m² plot"). The camera goes top-down with corner handles, all edge letters show, and a "Done editing the outline" pill appears on the map. The answer updates on each release. Press the pill: the answer screen returns with the new outline, and the road sides and building type are kept.
@@ -88,7 +88,7 @@ Then open the preview with `?anyplot=1` in the address. A "QA: open-land check o
     - The designs list is one card per row and doesn't scroll sideways; names fit on one line.
     - The panel is 408 px on the plot screen and 480 px on the answer; the wide option in the ⋯ menu makes it 680 px.
     - The help sheet opens from "?" with the right entry found by its search box.
-21. Public build: no AI switch.
+21. Public build: no AI switch. Unsettled rules read "not yet confirmed" in quiet grey, never "UNVERIFIED" and never as a pass.
 22. Map controls (one column of 40 px buttons, each with an accent focus ring and a tooltip):
     - Zoom in and out; the 3D/top switch and the 360° turn; then turn 45° left, turn 45° right, face north and sun and shadows.
     - Face north is a needle that turns with the map, and it keeps the tilt.
@@ -126,3 +126,30 @@ Then open the preview with `?anyplot=1` in the address. A "QA: open-land check o
 30. How it works: opens from the landing page and the ⋯ menu as a full page; "Back to the map" and Escape close it; every link opens in a new tab.
 31. Help: a term with a dotted underline shows its first sentence on hover and on keyboard focus.
 32. Phone, 390 wide: the landing page fits, with a full-width button; the answer is a bottom sheet with large touch targets; the plot sits centred above the sheet; the header fits on one line, with the city tag hidden under 420 px.
+33. Rule markers (demo, Sukhumvit 31 m):
+    - Only the binding rules' markers show by default, each with an English label (for example "6 m clearance"), never a rule code.
+    - In Details › Rules, **Show on the model** on another rule lights its marker and frames it; it fades again when no longer shown.
+    - A 6 m clearance line lies 6 m from the plot boundary (measure it against the outline). The road height plane rises from the far side of the road at 2:1.
+    - Clicking a marker's label opens that rule in Details.
+34. Shareable link:
+    - On the answer screen the address ends in `#/1/...`. Share › **Copy link** says "Link copied: it opens this same answer on any device."
+    - Open the copied link in a new private window and on a phone: the same plot, road sides and widths, type, design and floor, and the same numbers.
+    - The example's link holds `/x/1` and no outline. Edit the address to add a different outline after `/x/1`: the demo plot still opens.
+    - A link whose outline sits on a building (draw one in the QA build, copy its link, open it in the normal build): the landing page says "This link's plot is not on open land."
+    - Damage the link (cut it short, change `/t/condo` to `/t/castle`, change a width to 500, change `/1/` to `/2/`): the landing page says why, starting "This link could not be opened", within about 2 s of the page loading.
+    - The address holds no names, times or identifiers.
+35. View from a floor:
+    - **View from a floor** among the chips: the card reads "Looking out from floor N (H m)", facing the widest marked road; − and + change the floor, and the height follows the floor heights in Settings.
+    - Dragging turns the view in place (no panning); the 45° and 360° buttons turn in place too.
+    - Labels, markers and the envelope are hidden; the floating **New plot** hides under the card.
+    - **Exit** restores the exact camera from before. A changed plot leaves the floor view.
+    - Copy the link while in the floor view: it holds `/f/N`, and opening it lands in the same floor view.
+36. Download 3D model: Share › **Download 3D model (.glb)** saves Plotwise-model-YYYY-MM-DD.glb. It opens in Blender (or any glTF viewer) in metres, Y up, with nodes named for the envelope, the design (for example "design: Tower on podium"), the plot and the buildings within 150 m.
+37. Loader: on a cold load the loader draws the plot, the streets and the blocks in a line before the app script runs; the bar never stops moving; the loader leaves as soon as the map is ready. Under reduced motion the drawing is still.
+38. Sun: the sun starts at the current Bangkok time (UTC+7), held between 07:00 and 18:00. **Back to now** returns to it after a preset. **Play the day** runs 07:00 to 18:00 in about 12 s, shadows sweeping west to east; with reduced motion turned on, Play the day is off.
+39. Clean view: **Hide the controls** leaves only the 3D model (no panel, buttons, search, labels or markers); Escape or **Show the controls** brings them back. **Full screen** toggles the browser's full screen and its button shows the state.
+40. Breadcrumb: under the logo it reads "Plot · Answer", then "· Design: <name>" once a design is picked and "· Floor N" in the floor view; it follows every change.
+41. Drawing-sheet voice: the number and headings are in Fraunces, the number in tangerine italic. The "Fig. 1" caption sits bottom left on a solid backing with "2,492 m² plot · Zone P.5 · up to 24,918 m² · 71 storeys" and the note "Indicative study from the 2013 plan and city bylaws. Not a permit review." It is hidden on phones.
+42. Building edges: neighbouring buildings show warm-ink roof outlines and vertical lines only at corners that turn by more than 20°; no wireframe. Design pins and their labels draw on top of the envelope and the edges (for example "The fire road" reads whole).
+43. Error backstop: in a development build, `?crash=1` shows "Something went wrong. Reload the plot." with **Reload**, which keeps the address. In the production build `?crash=1` does nothing.
+44. Popovers and help: Escape closes the help sheet and any open card from anywhere; a card closes when focus moves elsewhere; the road and type cards stay inside the panel from their first frame, even with a long road name.
