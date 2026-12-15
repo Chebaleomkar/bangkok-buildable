@@ -1,13 +1,13 @@
 # Re-test checklist (from gm-QA-tester)
 
-Run this on every production deploy. It takes about 30 minutes by hand. Expected values are from c515a60 and 2ce854a. Screen wording follows Plotwise checkpoint B on design-ui (34185b9). If a number moves, treat it as a regression unless a commit says why. The QA harness scripts live outside the repo, in the tester's own folder.
+Run this on every production deploy. It takes about 30 minutes by hand. Expected values are from c515a60 and 2ce854a. Screen wording follows the final Plotwise build on design-ui (7c682e1). If a number moves, treat it as a regression unless a commit says why. The QA harness scripts live outside the repo, in the tester's own folder.
 
 The screens:
-- a landing page over the turning city, with **Pick a plot** and **Try an example**;
-- the plot screen, with **See the answer**;
-- the answer screen: one number, height and storeys chips, building and road chips, the design cards, **Details** and **New plot**.
+- a landing page over the turning city, with **Pick a plot**, **Try an example** and **How it works**;
+- picking: open land in the accent colour, the block under the pointer lit, and **Draw it yourself**;
+- the answer screen: one number with height and storeys, one input line ("2,492 m² plot · Condo · Sukhumvit Road 31 m · + Soi Sukhumvit 17") whose parts open small cards, the design cards, **Details**, **Share** and, in the header, **New plot** and "?".
 
-Details has four tabs: Why (Allowed against Fits, the limiting rule, the explanation, the floor table), Rules, Design checks and Settings (station and floor heights). All text is in English, with no rule codes, Thai text or maths signs. The zone reads "Commercial zone P.5 (2013 plan)", and a source reads, for example, "Bangkok Building Control Bylaw 2001, section 49". Road sides are filled in from the map's roads, and a width comes only from a source: any other side asks "Road width?".
+Details opens above the cards with four tabs: Why (Allowed against Fits, the limiting rule, the explanation, the floor table), Rules, Design checks and Settings (station and floor heights). All text is in English, with no rule codes, Thai text or maths signs. The zone reads "Commercial zone P.5 (2013 plan)", and a source reads, for example, "Bangkok Building Control Bylaw 2001, section 49". Road sides are filled in from the map's roads, and a width comes only from a source. Any other side asks "Road width?".
 
 0. Identity: the URL is bangkok-buildable-delta.vercel.app, never bangkok-buildable.vercel.app. /site/buildings.geojson returns 200. Note the assets/index-*.js hash. The tab title starts "Plotwise · Bangkok". Keep the tab in front: a hidden tab gives a blank map, which is not a bug.
 1. First run:
@@ -18,9 +18,9 @@ Details has four tabs: Why (Allowed against Fits, the limiting rule, the explana
 2. **Try an example**:
    - The demo plot loads: 2,491.8 m², 277.1 m, 13 corners.
    - The Sukhumvit Road side is marked at 31 m and Condo is assumed. 24,918 m² shows about 2 s after the click, with no other input.
-   - A "+" chip offers Soi Sukhumvit 17, unmarked and with no width.
+   - The input line ends with "+ Soi Sukhumvit 17", unmarked and with no width.
 3. Demo with Sukhumvit Road at 31 m (the example's default):
-   - The answer screen shows 24,918 m², with the height and storeys chips.
+   - The answer screen shows 24,918 m², with the height and storeys under it.
    - Details, Why: Allowed 24,918, Fits 50,128, 71 storeys, 228.5 m, cap reached at storey 25.
    - "Limited by" names the floor area ratio of 10, in words, with no rule code.
    - Details, Rules: the road height plane costs 51,597 m² / 92.8 m; the high-rise setback costs 32,733 m² / 9.6 m.
@@ -60,6 +60,8 @@ Details has four tabs: Why (Allowed against Fits, the limiting rule, the explana
     - On the 40×60 plot, drag (40,60)→(20,−30): the plot is "put back", and really reads 2,400.0 m² / 38 storeys.
     - A normal drag (40,60)→(45,65) gives 2,650.0 m².
     - Drag a demo corner and return it to exactly where it was: the result is identical to step 3.
+    - From the answer: press the plot part of the input line ("2,492 m² plot"). The camera goes top-down with corner handles, all edge letters show, and a "Done editing the outline" pill appears on the map. The answer updates on each release. Press the pill: the answer screen returns with the new outline, and the road sides and building type are kept.
+    - While editing from the answer, dragging a corner onto a building is refused and put back, with the point marked "On a building". Dragging it across a road is refused with "That outline crosses a road".
 14. Zones:
     - A plot in ส (UTM 668300,1518700): the plot screen shows "Zone not modelled"; **See the answer** is disabled with "This zone is not modelled, so there is no answer for this plot."; no explanation and no station block.
     - A plot straddling Y.10 and another zone shows a warning.
@@ -73,37 +75,45 @@ Details has four tabs: Why (Allowed against Fits, the limiting rule, the explana
     - Road to envelope < 0.5 s; designs < 1.5 s.
     - Heap is a sawtooth with no growth over 5 minutes.
 20. Layout at 1366×768:
-    - The headline is above the fold.
-    - The station label fits on one line.
-    - The designs list doesn't scroll sideways.
-    - The panel is 408 px on the plot screen and 480 px on the answer; the wide toggle makes it 680 px.
-    - The number, the chips and the first design card are above the fold.
-    - The glossary opens with the right entry highlighted.
-21. Public build: no AI switch. Copy summary carries the date and the rule sources.
-22. Map controls:
-    - Visible: zoom in and out, the 3D/top switch and the 360° button. Nothing else.
-    - The View menu (⋯) holds turn 45° left, turn 45° right and face north. Face north keeps the tilt.
-    - The 360° button turns the camera slowly round the plot; any click or key stops it.
-    - Right-drag, or Ctrl + drag, and two-finger twist on touch still turn the view.
-23. Top-down drawing:
-    - **Pick a plot**, **New plot**, or reshaping a plot, eases the camera to straight down, with buildings laid flat.
-    - Closing an outline goes straight to the answer.
-    - A corner lands exactly where the click is.
-    - The view button switches between top-down and 3D, and back.
-24. Collapsible panel:
-    - The header chevron and the `[` key hide and show the panel.
-    - `[` typed in a text field does nothing to the panel.
-    - When hidden, a pill shows the step and the headline, and the map pans to use the freed space.
-    - The state is kept when moving between the plot and answer screens.
+    - The number, the input line and the first design card are above the fold.
+    - The designs list is one card per row and doesn't scroll sideways; names fit on one line.
+    - The panel is 408 px on the plot screen and 480 px on the answer; the wide option in the ⋯ menu makes it 680 px.
+    - The help sheet opens from "?" with the right entry found by its search box.
+21. Public build: no AI switch.
+22. Map controls (one column of 40 px buttons, each with an accent focus ring and a tooltip):
+    - Zoom in and out; the 3D/top switch and the 360° turn; then turn 45° left, turn 45° right, face north and sun and shadows.
+    - Face north is a needle that turns with the map, and it keeps the tilt.
+    - Sun and shadows shows pressed while its card is open; presets 21 March, 21 June, 21 September and 21 December.
+    - The 360° turn goes slowly round the plot. Any click stops it, and any key except Enter or Space (which toggle it) while its button has focus.
+    - Right-drag, Ctrl + drag, and two-finger twist on touch still turn the view.
+23. Picking and drawing:
+    - **Pick a plot** shows open land in the accent colour; the block under the pointer lights up; a click makes it the plot, marks the road sides and opens the answer.
+    - No piece under 200 m², and no strip narrower than 8 m, is offered.
+    - **Draw it yourself** eases the camera to straight down, with buildings laid flat; a corner lands exactly where the click is; closing the outline opens the answer.
+    - A drawn outline onto a building is refused with "Plots must be on open land. That outline reaches onto a building, marked on the map.", and the point is marked "On a building".
+    - A drawn outline across a road is refused with "Plots must be on open land. That outline crosses a road, marked on the map."
+    - The example plot (a building footprint) is not refused.
+24. Panel:
+    - The header shows **New plot** and "?". The ⋯ menu hides and widens the panel, each with a name and tooltip.
+    - The `[` key hides and shows the panel; `[` typed in a text field does nothing to it.
+    - When hidden, a pill shows the headline, and the map pans to use the freed space.
+    - **New plot** also floats on the map (on a phone, only in the header, and only on the answer screen).
 25. Rule links:
-    - Each rule on the Rules tab and in each design's checklist (Details) links to its official source, plus a small "archived copy" link where the rule has one.
+    - Each rule on the Rules tab and in each design's checklist links to its official source, plus a small "archived copy" link where the rule has one.
     - Clicking a link in a checklist row opens it without toggling the row.
     - `node research/check-links.mjs` reports 0 fail.
-26. Road chips and widths:
-    - On the demo, add Soi 17 from its "+" chip: it shows "Road width?" with 6, 8, 10, 12, 18 and 30 m and "Other…". No number shows and the answer waits.
-    - Pick 10 m: the answer is 13,404 m². Remove the chip: 24,918 m² again.
-    - "Other…" accepts a typed width and refuses the inputs in step 11.
+26. Road widths:
+    - On the demo, press "+ Soi Sukhumvit 17": its card opens on the width row (6, 8, 10, 12, 18, 30 m and Other). No number shows; a light skeleton of the number and cards waits.
+    - Pick 10 m: 13,404 m², 62.1 m, 19 storeys. "Remove this road side": 24,918 m² again.
+    - Other opens a − / + stepper with "m" inside and no browser spinner arrows; typing and the arrow keys work, and it refuses the inputs in step 11.
+    - Edges on the same road share one width; unnamed roads read "Unnamed road".
     - No side ever gets a width that no source gives (a lanes count is not a width).
-    - Tapping a plot edge on the map adds or removes that road side.
-27. Building chips: Condo, Hotel and Office switch the answer live, with no stale numbers left from the previous type.
-28. Not on the site yet (checkpoints C and D): open-land picking, place search, the PDF report, the How it works page and the phone layout. Skip these until a commit says they shipped.
+    - Tapping a plot edge on the map adds or removes that road side. Only road sides carry edge letters, except while editing the outline.
+27. Building type: the Condo part of the line switches Condo, Hotel and Office, and the answer follows live, with no stale numbers.
+28. Share:
+    - **Copy summary** carries the date, the headline, the selected design's area statement and the rule sources.
+    - **Download PDF report** shows "Preparing the PDF…" and saves Plotwise-report-YYYY-MM-DD.pdf. It opens in a PDF viewer with: the Plotwise header and date, the map snapshot, the plot facts, 24,918 m² with Allowed / Fits / storeys / height, four designs marked Pass, the rules with source lines and working "Official source" and "Archived copy" links, what is not checked, and the disclaimer. No rule codes, Thai text or maths signs.
+29. Search: "Asok" flies to Asok; "Lumpini" finds Lumphini and "Prom Pong" finds Phrom Phong; each result shows its kind. No request goes to a geocoding service.
+30. How it works: opens from the landing page and the ⋯ menu as a full page; "Back to the map" and Escape close it; every link opens in a new tab.
+31. Help: a term with a dotted underline shows its first sentence on hover and on keyboard focus.
+32. Phone, 390 wide: the landing page fits, with a full-width button; the answer is a bottom sheet with large touch targets; the plot sits centred above the sheet; the header fits on one line, with the city tag hidden under 420 px.
