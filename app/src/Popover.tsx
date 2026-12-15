@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 type Props = {
   /** The trigger's content, and its accessible name when the content is an icon. */
@@ -24,6 +24,22 @@ export function Popover({ label, ariaLabel, title, className, align = 'start', d
   const id = useId()
   const box = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLSpanElement>(null)
+  // Shift the open card sideways so it stays inside the panel (or the window): it is clipped otherwise.
+  const [shift, setShift] = useState(0)
+  useLayoutEffect(() => {
+    if (!open || !card.current) return
+    const r = card.current.getBoundingClientRect()
+    const panel = card.current.closest('.panel')?.getBoundingClientRect()
+    const bounds = panel ?? { left: 0, right: window.innerWidth }
+    const margin = 8
+    const left = r.left - shift
+    const right = r.right - shift
+    const next = right > bounds.right - margin ? Math.max(bounds.left + margin - left, bounds.right - margin - right) : left < bounds.left + margin ? bounds.left + margin - left : 0
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a measurement, applied before paint
+    setShift(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measured once per opening
+  }, [open])
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => {
@@ -54,8 +70,10 @@ export function Popover({ label, ariaLabel, title, className, align = 'start', d
       </button>
       {open && (
         <span
+          ref={card}
           id={id}
           className={`popover-card align-${align}`}
+          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return
             e.stopPropagation()
