@@ -23,3 +23,5 @@ export { computeOpenLand, isOnOpenLand, MIN_OPEN_LAND_M2, MIN_OPEN_LAND_WIDTH_M,
 export type { Bbox, LandBuilding, LandContext, LandRoad, OpenLandCheck } from './land/openLand';
 export { roadSidesFor, SOURCED_ROADS, sourcedRoad } from './land/roadSides';
 export type { RoadSide, SourcedRoad } from './land/roadSides';
+export { ruleGeometry } from './ruleGeometry';
+export type { LonLatZ, RulePrimitive } from './ruleGeometry';
