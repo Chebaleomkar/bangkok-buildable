@@ -15,13 +15,14 @@ import { DesignsPane } from './DesignsPane'
 import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
-import { DesignCards, SunControl, toDesignView, WORST_CASE } from './design-ui'
+import { bangkokNow, DAY_END_H, DAY_START_H, DesignCards, SunControl, toDesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
 import { Logo } from './Logo'
 import { AnswerInputs } from './AnswerInputs'
 import { Popover } from './Popover'
+import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceSearchBox } from './PlaceSearchBox'
 import { downloadReport } from './report'
 import { facingRoad, floorView } from './floorView'
@@ -77,6 +78,15 @@ type SelfIntersection = Extract<Extract<EngineResult, { status: 'invalid' }>['er
  */
 const QA_ANY_PLOT = import.meta.env.VITE_QA === '1' && new URLSearchParams(window.location.search).get('anyplot') === '1'
 
+/** "Play the day": 07:00 to 18:00 in this many milliseconds. */
+const PLAY_DAY_MS = 12_000
+
+/** Development only: "?crash=1" throws inside the map, to see the error backstop. Absent from a build. */
+const DEV_CRASH = import.meta.env.DEV && new URLSearchParams(window.location.search).get('crash') === '1'
+function Crash(): never {
+  throw new Error('Test crash (?crash=1)')
+}
+
 /** No open land until it has loaded. */
 const EMPTY_LAND: Pt[][] = []
 const PANEL_PX = { step: 408, answer: 480, wide: 680 }
@@ -128,7 +138,27 @@ export default function App() {
   const [floor, setFloor] = useState<number | null>(null)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
-  const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
+  // The sun starts at the real Bangkok time; "Play the day" sweeps it from 07:00 to 18:00.
+  const [moment, setMoment] = useState<SunMoment>(() => bangkokNow())
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    if (!playing) return
+    const from = performance.now()
+    let id = 0
+    const tick = (t: number) => {
+      const hour = DAY_START_H + ((t - from) / PLAY_DAY_MS) * (DAY_END_H - DAY_START_H)
+      if (hour >= DAY_END_H) {
+        setMoment((m) => ({ ...m, hour: DAY_END_H }))
+        setPlaying(false)
+        return
+      }
+      setMoment((m) => ({ ...m, hour: Math.round(hour * 4) / 4 }))
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [playing])
+  const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
   const clients = useRef<{ analyze: EngineClient<AnalyzeJob>; costs: EngineClient<CostsJob> } | null>(null)
@@ -527,38 +557,41 @@ export default function App() {
 
   return (
     <div className={step === 'welcome' ? 'app is-landing' : 'app'}>
-      <MapView
-        mode={mode}
-        plot={ring}
-        roads={plot.roads}
-        buildings={site.buildings}
-        replaced={replaced}
-        showcase={step === 'welcome'}
-        openLand={openLand ?? EMPTY_LAND}
-        onPickAt={onPickAt}
-        refuse={isDemo || QA_ANY_PLOT ? null : refuse}
-        onRefuse={(at) => flag(at, refusedBy.current)}
-        onSun={() => setSunOpen((open) => !open)}
-        sunOpen={sunOpen}
-        floorView={shownFloor}
-        solids={input && analysis ? analysis.solids : NO_SOLIDS}
-        crossing={mark?.at ?? null}
-        crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
-        design={shown}
-        focusedLineId={focusedLine}
-        sun={moment}
-        station={stationOverride === null ? station : null}
-        inset={inset}
-        onPlot={onPlot}
-        onMode={setMode}
-        onReject={onReject}
-        onRevert={onRevert}
-        onDragging={onDragging}
-        onEdgeClick={toggleRoad}
-        onReady={() => setMapReady(true)}
-        onDrawCorners={setDrawCorners}
-        handleRef={handle}
-      />
+      <ErrorBoundary scope="map">
+        <MapView
+          mode={mode}
+          plot={ring}
+          roads={plot.roads}
+          buildings={site.buildings}
+          replaced={replaced}
+          showcase={step === 'welcome'}
+          openLand={openLand ?? EMPTY_LAND}
+          onPickAt={onPickAt}
+          refuse={isDemo || QA_ANY_PLOT ? null : refuse}
+          onRefuse={(at) => flag(at, refusedBy.current)}
+          onSun={() => setSunOpen((open) => !open)}
+          sunOpen={sunOpen}
+          floorView={shownFloor}
+          solids={input && analysis ? analysis.solids : NO_SOLIDS}
+          crossing={mark?.at ?? null}
+          crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
+          design={shown}
+          focusedLineId={focusedLine}
+          sun={moment}
+          station={stationOverride === null ? station : null}
+          inset={inset}
+          onPlot={onPlot}
+          onMode={setMode}
+          onReject={onReject}
+          onRevert={onRevert}
+          onDragging={onDragging}
+          onEdgeClick={toggleRoad}
+          onReady={() => setMapReady(true)}
+          onDrawCorners={setDrawCorners}
+          handleRef={handle}
+        />
+        {DEV_CRASH && <Crash />}
+      </ErrorBoundary>
       {step !== 'welcome' && (
         <div className="place-search-at" style={mobile ? undefined : { left: collapsed ? 260 : inset.left + 16 }}>
           <PlaceSearchBox onPlace={(place) => handle.current?.flyTo(place.at)} />
@@ -605,7 +638,19 @@ export default function App() {
       {QA_ANY_PLOT && <span className="qa-badge">QA: open-land check off</span>}
       {sunOpen && step !== 'welcome' && (
         <div className="sun-pop" role="dialog" aria-label="Sun and shadows" onKeyDown={(e) => e.key === 'Escape' && setSunOpen(false)}>
-          <SunControl moment={moment} onChange={setMoment} />
+          <SunControl
+            moment={moment}
+            onChange={(m) => {
+              setPlaying(false)
+              setMoment(m)
+            }}
+            onNow={() => {
+              setPlaying(false)
+              setMoment(bangkokNow())
+            }}
+            onPlay={reducedMotion ? undefined : () => setPlaying(!playing)}
+            playing={playing}
+          />
           <button type="button" className="ghost icon-button sun-close" aria-label="Close sun and shadows" autoFocus onClick={() => setSunOpen(false)}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>

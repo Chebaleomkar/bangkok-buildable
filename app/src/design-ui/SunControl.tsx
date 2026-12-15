@@ -11,7 +11,17 @@ const SOLSTICES: { label: string; moment: SunMoment }[] = [
 
 const fmtHour = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`
 
-export function SunControl({ moment, onChange }: { moment: SunMoment; onChange: (m: SunMoment) => void }) {
+type Props = {
+  moment: SunMoment
+  onChange: (m: SunMoment) => void
+  /** Back to the real Bangkok time. */
+  onNow?: () => void
+  /** Sweep the sun across the day; `playing` while it runs (the same button stops it). */
+  onPlay?: () => void
+  playing?: boolean
+}
+
+export function SunControl({ moment, onChange, onNow, onPlay, playing = false }: Props) {
   return (
     <fieldset className="dui dui-sun">
       <legend>Sun and shadow, Bangkok time</legend>
@@ -27,6 +37,16 @@ export function SunControl({ moment, onChange }: { moment: SunMoment; onChange: 
           <input type="range" min={7} max={18} step={0.25} value={moment.hour} onChange={(e) => onChange({ ...moment, hour: +e.target.value })} />
         </label>
       </div>
+      {(onNow || onPlay) && (
+        <div className="dui-sun-presets">
+          {onNow && <button type="button" onClick={onNow}>Back to now</button>}
+          {onPlay && (
+            <button type="button" onClick={onPlay} aria-pressed={playing}>
+              {playing ? 'Stop' : 'Play the day'}
+            </button>
+          )}
+        </div>
+      )}
       <div className="dui-sun-presets">
         {SOLSTICES.map((s) => (
           <button key={s.label} type="button" onClick={() => onChange(s.moment)} aria-pressed={s.moment.month === moment.month && s.moment.hour === moment.hour}>

@@ -529,3 +529,10 @@ button.map-done:active:not(:disabled) { transform: translateX(-50%) scale(0.97);
 .floor-caption { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .floor-steps { display: inline-flex; gap: 4px; }
 @media (max-width: 760px) { .floor-card { bottom: auto; top: 64px; } }
+
+/* The error backstop: never a blank page. */
+.crash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--surface); }
+.crash-map { position: absolute; z-index: 1; }
+.crash-title { margin: 0; font-size: 20px; font-weight: 700; }
+.crash-note { margin: 0; color: var(--muted); max-width: 40ch; }
+.crash button { justify-self: center; }
