@@ -610,6 +610,8 @@ export function MapView(props: Props) {
   }, [solids, dim, at, camera.flat, props.floorView])
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
+  const designPins = useMemo(() => designLayerList.filter((l) => l.id.startsWith('design-pin')), [designLayerList])
+  const designSolids = useMemo(() => designLayerList.filter((l) => !l.id.startsWith('design-pin')), [designLayerList])
 
   // Cast shadows on the ground from every block and from the design, projected along the sun ray. The
   // city's shadows rebuild only when the sun or the buildings change, the design's only when the design
@@ -808,9 +810,14 @@ export function MapView(props: Props) {
       // Clean view and the floor view: no labels or markers on the model.
       layers: props.clean || props.floorView
         ? [...shadowLayers, buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers]
-        : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+        : [
+            ...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer,
+            ...(buildingEdges ? [buildingEdges] : []), ...designSolids, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList,
+            // The design's finding pins and their labels last, so nothing (the envelope, edges) paints over them.
+            ...designPins, ...crossingLayerList,
+          ],
     })
-  }, [props.clean, props.floorView, buildingEdges, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [props.clean, props.floorView, buildingEdges, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, designPins, designSolids, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

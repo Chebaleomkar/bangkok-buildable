@@ -576,3 +576,8 @@ dialog.glossary, .glossary-body { overflow-x: hidden; }
   .map-caption { display: none; }
   .brand-actions .glossary-open, .brand-actions .icon-button { width: 44px; height: 44px; min-height: 44px; }
 }
+
+/* The road and type cards hang from the whole input line (inside the panel from the first frame), not the chip. */
+.input-line { position: relative; }
+.input-line .popover { position: static; }
+.input-line .popover-card { left: 0; right: auto; max-width: 100%; }
