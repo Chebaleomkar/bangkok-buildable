@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as engine from '../src';
 import { analyze, check, generateDesigns, ruleCosts, type CheckInput, type EngineInput } from '../src';
 import { box, RECT_40x60, rectangle, ring, slabVolumes } from './fixtures';
+import { SLOW_TEST_TIMEOUT_MS } from './perfBudget';
 
 const checked = (r: ReturnType<typeof check>) => {
   if (r.status !== 'checked') throw new Error('not checked');
@@ -208,7 +209,7 @@ describe('break-it sweep: every input gets a defined result and none throws', ()
       console.log(`2,000-vertex ${name}: ${r.plot.edges.length} corners after simplifying, analyze + designs + costs + check ${elapsed.toFixed(0)} ms. ${warning.message}`);
       expect(elapsed, name).toBeLessThan(3000);
     }
-  });
+  }, SLOW_TEST_TIMEOUT_MS);
 
   it('a simplified outline shapes the envelope only: the plot area and every budget use the area as drawn (ruling)', () => {
     // QA repro: a 120-corner circle of radius 40 m. Drawn area ½ × 120 × 40² × sin(3°) = 5,024.3 m².

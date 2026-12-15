@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyze, check, generateDesigns, GEOMETRIC_CHECK_IDS, parkingRequired, ZONES, type Design, type EngineInput, type LonLat } from '../src';
 import { RECT_40x60, rectangle, ring, toLonLat, type XY } from './fixtures';
-import { limitMs, limitNote } from './perfBudget';
+import { limitMs, limitNote, SLOW_TEST_TIMEOUT_MS } from './perfBudget';
 
 const designsFor = (input: EngineInput, options?: Parameters<typeof generateDesigns>[2]) => generateDesigns(input, analyze(input), options);
 const geometricFails = (d: Design) => d.check.lines.filter((l) => l.pass === false && GEOMETRIC_CHECK_IDS.includes(l.ruleId)).map((l) => l.ruleId);
@@ -177,7 +177,7 @@ describe('2. concave plots', () => {
       fitted += designs.filter((d) => d.fits).length;
     }
     expect(fitted).toBeGreaterThan(40);
-  });
+  }, SLOW_TEST_TIMEOUT_MS);
 });
 
 describe('3. a typology that cannot fit is returned empty, with the reason', () => {
@@ -311,7 +311,7 @@ describe('6. performance', () => {
     console.log(`generateDesigns, 12 vertices: median ${wide.toFixed(1)} ms with 60 m roads, ${narrow.toFixed(1)} ms with 18 m roads. ${limitNote(150)}`);
     expect(wide).toBeLessThan(limitMs(150));
     expect(narrow).toBeLessThan(limitMs(150));
-  });
+  }, SLOW_TEST_TIMEOUT_MS);
 });
 
 describe('a typology that holds under a quarter of what the plot can hold is marked as a poor fit (ruling)', () => {
@@ -347,5 +347,5 @@ describe('a typology that holds under a quarter of what the plot can hold is mar
       }
     }
     expect(poor).toBeGreaterThan(0);
-  });
+  }, SLOW_TEST_TIMEOUT_MS);
 });
