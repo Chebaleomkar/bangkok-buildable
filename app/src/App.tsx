@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, RULE_IDS, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, parsePlot, RULE_IDS, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -142,6 +142,13 @@ export default function App() {
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
   const station = useMemo(() => (slowRing ? nearestStation(slowRing) : null), [slowRing])
+  // The plot's own warnings (tiny, thin), from the engine's plot check, so the plot step shows them before
+  // any road is marked.
+  const plotWarnings = useMemo(() => {
+    if (!slowRing) return []
+    const parsed = parsePlot(slowRing, [])
+    return parsed.ok ? parsed.warnings.filter((w) => w.code === 'tiny-plot' || w.code === 'sliver-plot') : []
+  }, [slowRing])
   const stationAuto = station ? station.distanceM <= RULES.P4.params.stationRadiusM : null
   // null only when neither the user nor the data says: the engine then gets false and the road step says so.
   const nearStation = stationOverride ?? stationAuto
@@ -326,14 +333,16 @@ export default function App() {
   // Focus follows the panel: to the pill when it collapses, back to the hide button when it opens.
   const pillRef = useRef<HTMLButtonElement>(null)
   const hideRef = useRef<HTMLButtonElement>(null)
-  const hidePanel = () => {
-    togglePanel()
-    requestAnimationFrame(() => pillRef.current?.focus())
-  }
-  const showPanel = () => {
-    togglePanel()
-    requestAnimationFrame(() => hideRef.current?.focus())
-  }
+  // Whatever hid or showed it (the chevron, the pill or "["), keyboard focus must not stay in the hidden
+  // panel or fall to the page: move it to the pill, and back to the hide button on reopening.
+  const panelSeen = useRef(collapsed)
+  useEffect(() => {
+    if (panelSeen.current === collapsed) return
+    panelSeen.current = collapsed
+    const active = document.activeElement
+    const lost = !active || active === document.body || !!document.getElementById('panel')?.contains(active)
+    if (lost) requestAnimationFrame(() => (collapsed ? pillRef : hideRef).current?.focus())
+  }, [collapsed])
   const panelPx = !current ? 0 : onAnswer ? (wide ? PANEL_PX.wide : PANEL_PX.answer) : PANEL_PX.step
   // Collapsed, the panel leaves only a slim pill (desktop) or bar (mobile), and the map takes the space.
   const inset = mobile
@@ -352,6 +361,7 @@ export default function App() {
     roads: plot.roads,
     isDemo,
     moveNote: mark?.note ?? null,
+    plotWarnings,
     gate,
     buildingType,
     zone,
@@ -394,7 +404,6 @@ export default function App() {
         sun={moment}
         station={stationOverride === null ? station : null}
         inset={inset}
-        panelCollapsed={collapsed}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}
@@ -448,7 +457,7 @@ export default function App() {
         current && meta && (
           <>
           {collapsed && (
-            <button type="button" ref={pillRef} className="panel-pill" onClick={showPanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
+            <button type="button" ref={pillRef} className="panel-pill" onClick={togglePanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 5l5 5-5 5" /></svg>
               <span className="n">{at + 1}</span>
               <span>{STEPS[at].label}{headline && ` · ${headline}`}</span>
@@ -459,7 +468,7 @@ export default function App() {
               <div className="brand">
                 <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
                 <div className="brand-actions">
-                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={hidePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
+                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
                     <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
                   </button>
                   {onAnswer && (

@@ -1,10 +1,8 @@
 import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { RULES, type RuleId } from '@engine'
 import type { DesignView } from './design-ui'
 import type { Costs, ShownResult } from './engineBridge'
-import { summaryText } from './summaryText'
+import { copySummaryText, limitParts } from './summaryText'
 import { fmt, prose } from './format'
-import { capital, shortName, splitFarPair } from './wording'
 import { Term } from './Glossary'
 
 type Analysed = Extract<ShownResult, { status: 'ok' }>
@@ -18,31 +16,11 @@ type SummaryProps = { result: ShownResult | null; costs: Costs | null; zoneLabel
  * that limits it, and the explanation and floor table the caller passes in. Every figure is the engine's.
  */
 export const Summary = memo(function Summary({ result, ...rest }: SummaryProps) {
-  if (!result || result.status !== 'ok') return null
+  // No figure to headline (still measuring, rejected, or no buildable area): the caller's content says why,
+  // in the open rather than behind "Why this answer?".
+  if (!result || result.status !== 'ok') return <>{rest.children}</>
   return <Headline r={result} {...rest} />
 })
-
-type LimitPart = { key: string; text: string; title?: string }
-
-/** What limits the buildable floor area, as parts the card lists and the copied summary joins. */
-function limitParts(r: Analysed, costs: Costs | null): { parts: LimitPart[]; fallback: string; capBinds: boolean } {
-  const b = r.budgets
-  const uncapped = !Number.isFinite(b.maxGfaM2)
-  const capBinds = !uncapped && b.envelopeAreaM2 > b.maxGfaM2
-  // Envelope-limited: the shaping rule whose removal gains the most floor area (an unbounded gain ranks first).
-  const shaper = capBinds
-    ? null
-    : Object.values(costs?.byRule ?? {})
-        .filter((c) => c.floorAreaDeltaM2 > 0)
-        .sort((x, y) => Number(y.unbounded) - Number(x.unbounded) || y.floorAreaDeltaM2 - x.floorAreaDeltaM2)[0]
-  const ids: RuleId[] = capBinds ? b.gfaBindingRuleIds : shaper ? [shaper.ruleId] : []
-  const { both, rest } = splitFarPair(ids, (id) => id)
-  const parts: LimitPart[] = [
-    ...(both ? [{ key: 'far', text: `Floor area limit: ${fmt(r.zone.far, 0)} times the plot area` }] : []),
-    ...rest.map((id) => ({ key: id, text: capital(shortName(id, RULES[id].label)), title: RULES[id].label })),
-  ]
-  return { parts, fallback: capBinds ? "the plan's floor-area cap" : 'the setbacks and height plane', capBinds }
-}
 
 function Headline({ r, costs, zoneLabel, design, children }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
   // Closed by default, and kept mounted closed so the explanation keeps its state.
@@ -65,22 +43,12 @@ function Headline({ r, costs, zoneLabel, design, children }: Omit<SummaryProps, 
   const maxStoreys = r.assumptions.maxStoreys
   const capHeightM = r.assumptions.groundFloorHeightM + (maxStoreys - 1) * r.assumptions.typicalFloorHeightM
   const atStoreyLimit = (h: number) => Math.abs(h - capHeightM) < 0.05
-  const limitedBy = parts.length > 0 ? parts.map((p) => p.text).join('; ') : fallback
   // One scale for the gauge: the larger of Allowed and Fits.
   const scale = Math.max(b.envelopeAreaM2, uncapped ? 0 : b.maxGfaM2, 1)
   const pct = (n: number) => `${Math.min(100, (n / scale) * 100)}%`
 
   const copy = () => {
-    const text = summaryText({
-      zoneLabel,
-      plotAreaM2: b.plotAreaM2,
-      allowedM2: uncapped ? null : b.maxGfaM2,
-      fitsM2: b.envelopeAreaM2,
-      buildableM2: b.achievableGfaM2,
-      limitedBy,
-      accessNote: cap ? prose(cap.note || cap.reason) : null,
-      design,
-    })
+    const text = copySummaryText(r, costs, zoneLabel, design)
     navigator.clipboard.writeText(text).then(
       () => setCopied('ok'),
       () => setCopied('failed'),
@@ -111,6 +79,15 @@ function Headline({ r, costs, zoneLabel, design, children }: Omit<SummaryProps, 
         <i className="g-build" style={{ width: pct(b.achievableGfaM2) }} />
         {!uncapped && <i className="g-cap" style={{ left: `calc(${pct(b.maxGfaM2)} - 1px)` }} />}
       </div>
+      {/* The answer at a glance while the reasons are closed: the cap, what fits, and the envelope. */}
+      <dl className="answer-row">
+        <div><dt>Allowed</dt><dd>{uncapped ? 'No cap' : m2(b.maxGfaM2)}</dd></div>
+        <div><dt>Fits</dt><dd>{m2(b.envelopeAreaM2)}</dd></div>
+        <div><dt>Storeys</dt><dd>{r.slabs.length}</dd></div>
+        <div><dt>Height</dt><dd>{fmt(r.envelopeHeightM, 1)} m</dd></div>
+      </dl>
+      {/* Plot warnings (tiny, thin, simplified) qualify the figure, so they sit with it, not behind the reasons. */}
+      {r.warnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
       <p className="headline-actions">
         <button type="button" className="primary" aria-expanded={open} aria-controls={whyId} onClick={() => setOpen(!open)}>
           {open ? 'Hide the reasons' : 'Why this answer?'}

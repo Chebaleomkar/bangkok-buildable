@@ -59,8 +59,6 @@ type Props = {
   station: StationMatch | null
   /** Pixels of the map covered by the floating panel, on the left (desktop) or at the bottom (mobile sheet). */
   inset: { left: number; bottom: number }
-  /** The panel is collapsed to its pill: the map pans to use the freed space. */
-  panelCollapsed: boolean
   onPlot: (ring: Pt[] | null) => void
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
@@ -131,12 +129,25 @@ export function MapView(props: Props) {
       pitch: 55,
       bearing: -20,
       maxPitch: 80,
+      // Right-drag turns the view at 0.5° per pixel, the same anywhere on the screen. (MapLibre reads
+      // rotateDegreesPerPixelMoved from the options but does not type it; its default is 0.8 and orbital.)
+      aroundCenter: false,
+      ...({ rotateDegreesPerPixelMoved: 0.5 } as object),
       attributionControl: { compact: true },
     })
     Object.assign(window, { __gm: { map } })
     mapRef.current = map
     map.on('error', (e) => console.error('map error', e.error?.message ?? e))
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+    // The compass resets north only and keeps the tilt; MapLibre's own click resets the tilt too.
+    map.getContainer().querySelector('.maplibregl-ctrl-compass')?.addEventListener(
+      'click',
+      (e) => {
+        e.stopImmediatePropagation()
+        map.resetNorth()
+      },
+      true,
+    )
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
 
     const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
@@ -493,21 +504,46 @@ export function MapView(props: Props) {
     mapRef.current?.easeTo({ pitch: PITCH[camera.view], duration: 600 })
   }, [camera.view])
 
-  // When the panel collapses or opens, pan by half the change in free width, so what was centred stays
-  // centred and moves with the panel's slide. Only on that flip: other inset changes (a new step's width)
-  // must not cancel the plot fit or the envelope zoom, and a camera move already running is left alone.
+  // Zoom out (never in) until every slab's top ring projects inside the free map with a margin. Kept in a
+  // ref, refreshed after each render, so effects and camera callbacks always fit the current envelope.
+  const fitEnvelopeRef = useRef(() => {})
+  useLayoutEffect(() => {
+    fitEnvelopeRef.current = () => {
+      const map = mapRef.current
+      if (!map || solids.length === 0) return
+      const points = solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
+      const { clientWidth: width, clientHeight: height } = map.getContainer()
+      const { left, bottom } = cb.current.inset
+      const c = map.getCenter()
+      const inside = (zoom: number) => {
+        const vp = new WebMercatorViewport({ width, height, longitude: c.lng, latitude: c.lat, zoom, pitch: map.getPitch(), bearing: map.getBearing() })
+        return points.every((p) => {
+          const [x, y] = vp.project(p)
+          return x >= left + FIT_MARGIN_PX && x <= width - FIT_MARGIN_PX && y >= FIT_MARGIN_PX && y <= height - bottom - FIT_MARGIN_PX
+        })
+      }
+      let zoom = map.getZoom()
+      while (!inside(zoom) && zoom > FIT_MIN_ZOOM) zoom -= 0.25
+      if (zoom < map.getZoom()) map.easeTo({ zoom, duration: 700 })
+    }
+  })
+
+  // When the free map area changes (the panel hidden or shown, Wider, the mobile sheet), bring the plot back
+  // to the middle of the free area, then zoom out if the envelope no longer fits. Not while another camera
+  // move runs (a plot fit or the envelope zoom), so this never cancels one.
   const lastInset = useRef(props.inset)
   useEffect(() => {
     const map = mapRef.current
     const before = lastInset.current
-    const dx = (before.left - props.inset.left) / 2
-    const dy = (props.inset.bottom - before.bottom) / 2
-    if (map && !map.isMoving() && (dx || dy)) map.panBy([dx, dy], { duration: 200 })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the inset is read at the flip, not tracked
-  }, [props.panelCollapsed])
-  useEffect(() => {
     lastInset.current = props.inset
-  })
+    const ring = cb.current.plot
+    if (!map || !ring?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
+    const { clientWidth: width, clientHeight: height } = map.getContainer()
+    const p = map.project([ring.reduce((s, q) => s + q[0], 0) / ring.length, ring.reduce((s, q) => s + q[1], 0) / ring.length])
+    const target = { x: (props.inset.left + width) / 2, y: (height - props.inset.bottom) / 2 }
+    map.easeTo({ center: map.unproject([width / 2 + p.x - target.x, height / 2 + p.y - target.y]), duration: 250 })
+    map.once('moveend', () => fitEnvelopeRef.current())
+  }, [props.inset])
 
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 
@@ -530,22 +566,7 @@ export function MapView(props: Props) {
     const map = mapRef.current
     if (!map || !fitPending.current || solids.length === 0) return
     fitPending.current = false
-    const points = solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
-    const fit = () => {
-      const { clientWidth: width, clientHeight: height } = map.getContainer()
-      const { left, bottom } = cb.current.inset
-      const c = map.getCenter()
-      const inside = (zoom: number) => {
-        const vp = new WebMercatorViewport({ width, height, longitude: c.lng, latitude: c.lat, zoom, pitch: map.getPitch(), bearing: map.getBearing() })
-        return points.every((p) => {
-          const [x, y] = vp.project(p)
-          return x >= left + FIT_MARGIN_PX && x <= width - FIT_MARGIN_PX && y >= FIT_MARGIN_PX && y <= height - bottom - FIT_MARGIN_PX
-        })
-      }
-      let zoom = map.getZoom()
-      while (!inside(zoom) && zoom > FIT_MIN_ZOOM) zoom -= 0.25
-      if (zoom < map.getZoom()) map.easeTo({ zoom, duration: 700 })
-    }
+    const fit = () => fitEnvelopeRef.current()
     if (!map.isMoving()) return fit()
     // A later plot or a cleared one must not run this fit when the current move ends.
     map.once('moveend', fit)

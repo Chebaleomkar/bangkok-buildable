@@ -400,3 +400,8 @@ button.link.edges-more { margin-top: 10px; font-size: 12.5px; }
   pointer-events: none;
   background: radial-gradient(ellipse 75% 70% at 60% 50%, transparent 55%, rgba(60, 56, 50, 0.12) 100%);
 }
+
+/* The answer at a glance under the gauge: four small figures in one row. */
+.answer-row { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 22px; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
+.answer-row dt { font-size: 12px; color: var(--muted); }
+.answer-row dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }

@@ -108,7 +108,8 @@ function Outcome({ r, onToggleRule }: { r: Analysed; onToggleRule(id: RuleId): v
       {r.stoppedBy === 'max-storeys' && r.slabs.length > 0 && (
         <p className="alert">No switched-on rule limits the height, so the envelope stops at the {r.assumptions.maxStoreys}-storey model limit.</p>
       )}
-      {r.warnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
+      {/* With a headline, the answer card shows the warnings; with no buildable area, they show here. */}
+      {r.status !== 'ok' && r.warnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
       <p className="aside">{prose(r.sizeRegime.explanation)}</p>
     </section>
   )

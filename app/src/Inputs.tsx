@@ -25,6 +25,7 @@ type Props = {
   suggestions: { edge: number; name: string; widthM: number | null }[]
   onSuggest: () => void
   moveNote: MoveNote | null
+  plotWarnings: readonly { code: string; message: string }[]
   gate: Gate
   buildingType: BuildingType
   zone: ZoneReading
@@ -100,6 +101,7 @@ export function PlotStep(p: Props) {
           </p>
         )}
         {p.moveNote && <p className="alert">{MOVE_TEXT[p.moveNote]}</p>}
+        {hasPlot && p.plotWarnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
         {hasPlot && p.mode !== 'drawing' && p.replacedCount > 0 && (
           <p className="aside">Existing buildings inside your plot are shown faded; the tool assumes they will be replaced.</p>
         )}

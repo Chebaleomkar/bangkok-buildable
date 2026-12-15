@@ -6,6 +6,7 @@ export type { EligibilityLine } from './eligibility';
 export type { EdgeDemand, HeightClass } from './envelope/distances';
 export { GEOMETRIC_RULE_IDS, P4_TABLE, romanZone, RULE_IDS, RULES, zoneName, ZONES } from './rules';
 export { DEFAULT_ASSUMPTIONS, edgeName } from './types';
+export { parsePlot } from './plot';
 export type * from './types';
 export { DESIGN_ASSUMPTIONS, generateDesigns, GEOMETRIC_CHECK_IDS } from './designs';
 export type { Design, DesignId, DesignOptions, DesignVolume } from './designs';

@@ -13,7 +13,7 @@ import { GlossaryProvider } from './Glossary'
 import { AreaStatement, Checklist, DesignCards, toDesignView } from './design-ui'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
 import { readZone } from './zone'
-import { summaryText } from './summaryText'
+import { copySummaryText } from './summaryText'
 import { fromUtm, toUtm, type Pt } from './geo'
 import zoneRaw from '../../research/zone.geojson?raw'
 import glossaryRaw from './content/glossary.md?raw'
@@ -21,7 +21,8 @@ import { readFileSync } from 'node:fs'
 import { sourceLine } from './sources'
 
 const THAI = /[฀-๿]/
-const CODE = /\b(P\d+b?|PK\d|M\d{2}-\d+|B\d{2}(?:\(\d\))?)\b/
+// Rule ids, and the short forms of the laws: "MR 55", "art. 41", "BMA".
+const CODE = /\b(P\d+b?|PK\d|M\d{2}-\d+|B\d{2}(?:\(\d\))?|MR ?\d+|BMA)\b|\bart\. ?\d/
 const SYMBOL = /[≤≥÷×]/
 
 const rect = (w: number, h: number) => {
@@ -46,6 +47,8 @@ const CASES: Record<string, EngineInput> = {
   outsideMap: { ...DEMO_INPUT, plot: square([100.45, 13.9]), roads: [{ edgeIndex: 0, rowWidthM: 10 }] },
   lowRise: { plot: rect(26, 80), roads: [{ edgeIndex: 0, rowWidthM: 6 }], zone: 'ย.10', buildingType: 'condo', nearStation: false },
   noCap: { ...DEMO_INPUT, enabledRules: RULE_IDS.filter((id: RuleId) => id !== 'P1' && id !== 'M33-5') },
+  // QA's tiny plot: 6 m by 6 m in Y.10, edge A on a 12 m road. The answer must still say what happened.
+  tiny: { plot: [[0, 0], [6, 0], [6, 6], [0, 6]].map(([x, y]) => fromUtm([668100 + x, 1519100 + y])), roads: [{ edgeIndex: 0, rowWidthM: 12 }], zone: 'ย.10', buildingType: 'condo', nearStation: false },
 }
 
 /** Visible text and tooltips of rendered markup, one string per text run. */
@@ -69,9 +72,15 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
   const lines: string[] = []
   const render = (node: React.ReactNode) => lines.push(...visible(renderToStaticMarkup(<GlossaryProvider>{node}</GlossaryProvider>)))
 
-  render(<Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null} />)
-  for (const part of ['answer', 'rules'] as const)
-    render(<Results part={part} result={result} error={null} defaults={[]} costs={costs} enabled={new Set(input.enabledRules ?? RULE_IDS)} onToggleRule={noop} />)
+  // The answer tab as App mounts it: the Results answer part inside the Summary.
+  const answerTab = (
+    <Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null}>
+      <Results part="answer" result={result} error={null} defaults={[]} costs={costs} enabled={new Set(input.enabledRules ?? RULE_IDS)} onToggleRule={noop} />
+    </Summary>
+  )
+  const answerLines = visible(renderToStaticMarkup(<GlossaryProvider>{answerTab}</GlossaryProvider>))
+  lines.push(...answerLines)
+  render(<Results part="rules" result={result} error={null} defaults={[]} costs={costs} enabled={new Set(input.enabledRules ?? RULE_IDS)} onToggleRule={noop} />)
   render(<DesignCards designs={designs} selectedId={designs[0]?.id ?? null} onSelect={noop} />)
   for (const d of designs) {
     render(<AreaStatement design={d} />)
@@ -80,7 +89,7 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
   const stepProps = {
     mode: 'roads' as const, mapReady: true, drawCorners: null, metrics: { area: 1, perimeter: 1, corners: 4, edgeLengths: input.plot.map(() => 10) },
     ring: [...input.plot] as Pt[], roads: new Map(input.roads.map((r) => [r.edgeIndex, { widthM: r.rowWidthM, origin: 'typed' as const, hint: null }])),
-    isDemo: false, moveNote: null, gate: 'ready' as const, buildingType: input.buildingType, zone, heights: null, defaults: null,
+    isDemo: false, moveNote: null, plotWarnings: result && result.status !== 'invalid' ? result.warnings : [], gate: 'ready' as const, buildingType: input.buildingType, zone, heights: null, defaults: null,
     suggestions: [{ edge: 8, name: 'Sukhumvit Road', widthM: 31 }], onSuggest: noop,
     replacedCount: 2, siteStatus: { state: 'idle' as const }, buildingCount: 3, onDraw: noop, onDemo: noop, onClear: noop, onMode: noop,
     onToggleRoad: noop, onWidth: noop, onBuildingType: noop, onHeights: noop, station: null, stationOverride: null, nearStation: false, onNearStation: noop,
@@ -91,10 +100,7 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
 
   const facts = buildFacts({ input, result: analyze(input), costs })
   if (facts) lines.push(...ruleBased(facts, true).sections.flatMap((s) => [s.title, ...s.paragraphs]))
-  if (result?.status === 'ok') {
-    const b = result.budgets
-    lines.push(...summaryText({ zoneLabel: zone.label, plotAreaM2: b.plotAreaM2, allowedM2: b.maxGfaM2, fitsM2: b.envelopeAreaM2, buildableM2: b.achievableGfaM2, limitedBy: '', accessNote: null, design: designs[0] ?? null }).split('\n'))
-  }
+  if (result?.status === 'ok') lines.push(...copySummaryText(result, costs, zone.label, designs[0] ?? null).split('\n'))
 
   test('renders the case it is meant to', () => {
     const all = lines.join('\n')
@@ -102,6 +108,12 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
     if (name === 'publicLand') expect(all).toContain('Public and institutional land S (2013 plan) is not modelled')
     if (name === 'outsideMap') expect(all).toContain('outside the traced zone map')
     if (name === 'demo') expect(all).toContain('Bangkok Building Control Bylaw 2001, section 49')
+    if (name === 'tiny') {
+      // The answer tab is never blank: it shows the outcome and the tiny-plot warning.
+      const answer = answerLines.join('\n')
+      expect(answer).toMatch(/under 200 m²/)
+      expect(answer).toMatch(/You can build|no buildable|No buildable/i)
+    }
   })
 
   test('no Thai script, rule codes or maths symbols', () => {

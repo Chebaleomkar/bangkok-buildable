@@ -41,7 +41,8 @@ export class ViewControl implements maplibregl.IControl {
       box.append(b)
       return b
     }
-    const turn = (deg: number) => map.easeTo({ bearing: map.getBearing() + deg, duration: 450 })
+    // Turn round the plot, like the orbit: the plot keeps its place on screen while the view turns.
+    const turn = (deg: number) => map.easeTo({ bearing: map.getBearing() + deg, duration: 450, around: this.centre() ?? undefined })
     button(ICONS.left, 'Turn the view 45° left', () => turn(-45))
     button(ICONS.right, 'Turn the view 45° right', () => turn(45))
     const spin = button(ICONS.orbit, 'Turn the view all the way round the plot (any click or key stops it)', () => {
@@ -59,6 +60,7 @@ export class ViewControl implements maplibregl.IControl {
     })
     // The orbit button's own click must not count as the input that stops it.
     spin.addEventListener('pointerdown', (e) => e.stopPropagation(), true)
+    this.orbit.ignoreKeysOn(spin)
     this.viewButton = button('', '', () => this.view.toggle())
     this.showView()
     this.box = box
