@@ -536,3 +536,9 @@ button.map-done:active:not(:disabled) { transform: translateX(-50%) scale(0.97);
 .crash-title { margin: 0; font-size: 20px; font-weight: 700; }
 .crash-note { margin: 0; color: var(--muted); max-width: 40ch; }
 .crash button { justify-self: center; }
+
+/* Clean view: only the 3D model; a quiet pill (or Escape) brings the controls back. */
+.app.is-clean .panel, .app.is-clean .panel-pill, .app.is-clean .place-search-at, .app.is-clean .map-new-plot, .app.is-clean .floor-card,
+.app.is-clean .sun-pop, .app.is-clean .maplibregl-ctrl-top-right, .app.is-clean .maplibregl-ctrl-bottom-right, .app.is-clean .map::after { display: none !important; }
+button.clean-exit { position: absolute; z-index: 5; top: 16px; right: 16px; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: rgba(255, 253, 249, 0.85); box-shadow: var(--shadow-sm); font-weight: 600; opacity: 0.7; transition-property: opacity; transition-duration: 160ms; }
+button.clean-exit:hover, button.clean-exit:focus-visible { opacity: 1; }

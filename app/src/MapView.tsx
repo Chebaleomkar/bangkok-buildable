@@ -74,6 +74,9 @@ type Props = {
   sunOpen: boolean
   /** "View from floor N": the camera stands inside the envelope at that floor, or null for the normal view. */
   floorView: FloorView | null
+  /** "Hide the controls": the map labels go too, only the 3D stays. */
+  clean: boolean
+  onClean: () => void
   solids: SolidSlab[]
   crossing: Pt | null
   /** The words on the crossing marker. */
@@ -310,7 +313,7 @@ export function MapView(props: Props) {
       const view = new ViewControl(plotCentre, {
         isTop: () => viewRef.current === 'top',
         toggle: () => setChoice({ mode: cb.current.mode, view: viewRef.current === 'top' ? '3d' : 'top' }),
-      }, () => cb.current.onSun(), (bearing) => standAt(bearing))
+      }, () => cb.current.onSun(), (bearing) => standAt(bearing), () => cb.current.onClean())
       viewControl.current = view
       map.addControl(view, 'top-right')
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
@@ -712,9 +715,12 @@ export function MapView(props: Props) {
 
   useEffect(() => {
     overlay.current?.setProps({
-      layers: [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+      // Clean view: no labels or markers on the model.
+      layers: props.clean
+        ? [...shadowLayers, buildingLayer, ...designLayerList, ...envelopeLayers]
+        : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
     })
-  }, [shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [props.clean, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

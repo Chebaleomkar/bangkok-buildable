@@ -136,6 +136,14 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false)
   // "View from floor N": the storey looked out from, or null for the normal view.
   const [floor, setFloor] = useState<number | null>(null)
+  // "Hide the controls": only the 3D model stays on screen; Escape or the pill brings everything back.
+  const [clean, setClean] = useState(false)
+  useEffect(() => {
+    if (!clean) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setClean(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [clean])
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   // The sun starts at the real Bangkok time; "Play the day" sweeps it from 07:00 to 18:00.
@@ -562,7 +570,7 @@ export default function App() {
   }
 
   return (
-    <div className={step === 'welcome' ? 'app is-landing' : 'app'}>
+    <div className={`app${step === 'welcome' ? ' is-landing' : ''}${clean ? ' is-clean' : ''}`}>
       <ErrorBoundary scope="map">
         <MapView
           mode={mode}
@@ -578,6 +586,8 @@ export default function App() {
           onSun={() => setSunOpen((open) => !open)}
           sunOpen={sunOpen}
           floorView={shownFloor}
+        clean={clean}
+        onClean={() => setClean(true)}
           solids={input && analysis ? analysis.solids : NO_SOLIDS}
           crossing={mark?.at ?? null}
           crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
@@ -644,6 +654,11 @@ export default function App() {
           </span>
           <button type="button" className="primary" autoFocus onClick={() => setFloor(null)}>Exit</button>
         </div>
+      )}
+      {clean && (
+        <button type="button" className="clean-exit" autoFocus onClick={() => setClean(false)}>
+          Show the controls
+        </button>
       )}
       {QA_ANY_PLOT && <span className="qa-badge">QA: open-land check off</span>}
       {sunOpen && step !== 'welcome' && (
