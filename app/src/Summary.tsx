@@ -29,6 +29,8 @@ type SummaryProps = {
   inputs?: ReactNode
   /** Look out from a floor of the envelope (from the storey chips). */
   onFloorView?: (floor: number) => void
+  /** Copy a link that opens this same answer; resolves false if the browser refused. */
+  onCopyLink?: () => Promise<boolean>
 }
 
 /**
@@ -48,8 +50,9 @@ function storeyLimit(r: Analysed) {
   return { maxStoreys, at: (h: number) => Math.abs(h - capHeightM) < 0.05 }
 }
 
-function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs, onFloorView }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
+function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs, onFloorView, onCopyLink }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
   const [saving, setSaving] = useState<'busy' | 'failed' | null>(null)
+  const [linked, setLinked] = useState<'ok' | 'failed' | null>(null)
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
@@ -126,6 +129,17 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
               >
                 {saving === 'busy' ? 'Preparing the PDF…' : 'Download PDF report'}
               </button>
+              {onCopyLink && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setLinked((await onCopyLink()) ? 'ok' : 'failed')
+                    close()
+                  }}
+                >
+                  Copy link
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!costs}
@@ -140,7 +154,11 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
           )}
         </Popover>
         <span role="status" className="aside">
-          {copied === 'ok'
+          {linked === 'ok'
+            ? 'Link copied: it opens this same answer on any device.'
+            : linked === 'failed'
+              ? 'The browser blocked copying. Try again after clicking the page.'
+              : copied === 'ok'
             ? `Copied: the headline${design && design.volumes.length > 0 ? ` and the ${design.name} area statement` : ''}, as plain text.`
             : copied === 'failed'
               ? 'The browser blocked copying. Try again after clicking the page.'

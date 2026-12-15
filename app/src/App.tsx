@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, isOnOpenLand, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, isOnOpenLand, type DesignId, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -25,6 +25,7 @@ import { Popover } from './Popover'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceSearchBox } from './PlaceSearchBox'
 import { downloadReport } from './report'
+import { decodeState, encodeState, type LinkState } from './share/urlState'
 import { facingRoad, floorView } from './floorView'
 import { HowItWorks } from './about'
 import { fmt } from './format'
@@ -134,6 +135,9 @@ export default function App() {
   const [sunPlot, setSunPlot] = useState<Pt[] | null>(null)
   // The How it works page, over everything.
   const [aboutOpen, setAboutOpen] = useState(false)
+  // A shared link in the address is read once everything it needs has loaded; until then it is left alone.
+  const [linkReady, setLinkReady] = useState(() => !window.location.hash.startsWith('#/'))
+  const [linkNote, setLinkNote] = useState<string | null>(null)
   // "View from floor N": the storey looked out from, or null for the normal view.
   const [floor, setFloor] = useState<number | null>(null)
   // "Hide the controls": only the 3D model stays on screen; Escape or the pill brings everything back.
@@ -502,6 +506,77 @@ export default function App() {
     return floorView(solids, Math.min(floor, floorCount), facingRoad(ring, roads) ?? 0)
   }, [floor, onAnswer, ring, roads, solids, floorCount])
 
+  // The shareable link: the answer's state in the address (no personal data), kept current while the answer
+  // shows, and opened again on load.
+  const linkState = useMemo<LinkState | null>(
+    () =>
+      onAnswer && ring
+        ? {
+            example: isDemo,
+            ring,
+            roads: roads.map(([edge, r]) => ({ edge, widthM: r.widthM })),
+            buildingType,
+            design: (pickedDesign as DesignId | null) ?? null,
+            view: null,
+            floor,
+          }
+        : null,
+    [onAnswer, ring, isDemo, roads, buildingType, pickedDesign, floor],
+  )
+  useEffect(() => {
+    if (!linkReady) return
+    const hash = linkState ? encodeState(linkState) : ''
+    if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`)
+  }, [linkState, linkReady])
+  const copyLink = async () => {
+    if (!linkState) return false
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${encodeState(linkState)}`)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Opening a shared link, once the map, the site's roads and the open land are in. Until then the address is
+  // left alone (linkReady), so a link is never overwritten before it is read.
+  const openLink = () => {
+    if (!handle.current || linkReady) return
+    setLinkReady(true)
+    const decoded = decodeState(window.location.hash)
+    if (!decoded.ok) setLinkNote(decoded.reason)
+    else {
+      const st = decoded.state
+      const check = st.example ? null : isOnOpenLand(st.ring, landCtx)
+      if (check && !check.ok) setLinkNote("This link's plot is not on open land.")
+      else {
+        const plotRing = st.example ? DEMO : st.ring
+        const loaded = handle.current.loadPlot(plotRing)
+        if (!loaded) setLinkNote('This link could not be opened: its plot outline is not valid.')
+        else {
+          setIsDemo(st.example)
+          // Road names from the map; widths exactly as the link has them (none guessed).
+          const names = new Map(roadSidesFor(plotRing, site.highways).map((side) => [side.edgeIndex, side.roadName]))
+          for (const r of st.roads) {
+            dispatch({ type: 'toggle-road', edge: r.edge, hint: { name: names.get(r.edge) ?? null, lanes: null, oneway: false, offsetM: 0, estimateM: null, source: null } })
+            dispatch({ type: 'width', edge: r.edge, widthM: r.widthM })
+          }
+          setBuildingType(st.buildingType)
+          setPickedDesign(st.design)
+          setFloor(st.floor)
+          setStep('answer')
+        }
+      }
+    }
+  }
+  useEffect(() => {
+    if (linkReady || !mapReady || !bakedSite || !openLand || !handle.current) return
+    // Loading the link's plot drives the map (an external system); run it after this render.
+    queueMicrotask(openLink)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when everything a link needs is in
+  }, [linkReady, mapReady, bakedSite, openLand])
+
+
   // A design is on the map once its card is picked, or while its checks are open in the details.
   const shown = onAnswer && (pickedDesign !== null || (detailsOpen && tab === 'designs')) ? selected : null
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
@@ -691,6 +766,7 @@ export default function App() {
             </span>
           </div>
           <div className="hero-body">
+            {linkNote && <p className="alert hero-note" role="alert">{linkNote}</p>}
             <h1 id="hero-title">See what you can build on any Bangkok plot in 30 seconds.</h1>
             <p className="hero-sub">The 2013 city plan and the building law, applied to your plot in 3D.</p>
             <div className="hero-actions">
@@ -780,7 +856,7 @@ export default function App() {
                       {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
                     </section>
                   )}
-                  <Summary onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
+                  <Summary onCopyLink={copyLink} onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
                       setDetailsOpen(!detailsOpen)
                       // Opening: the details come in under the number, with focus on their current tab.
                       if (!detailsOpen) requestAnimationFrame(() => {
