@@ -99,7 +99,7 @@ type Props = {
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
   /** A reshape ended degenerate (a corner on another edge); `at` is the offending corner. `putBack` is true only once the store holds the earlier outline again. */
-  onRevert: (at: Pt, putBack: boolean) => void
+  onRevert: (at: Pt, putBack: boolean, cause?: 'crossing') => void
   /** A reshape drag (a corner or the whole outline) started (true) or ended (false). */
   onDragging: (active: boolean) => void
   onEdgeClick: (edge: number) => void
@@ -225,12 +225,20 @@ export function MapView(props: Props) {
     const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
     overlay.current = deck
     map.addControl(deck)
+    // In the floor view a drag turns round the eye: after MapLibre turns the view about its centre, the eye is
+    // put back where it stands, facing the new bearing.
+    map.on('rotate', (e) => {
+      if (floorRef.current && (e as { originalEvent?: unknown }).originalEvent) standAt(map.getBearing())
+    })
     // Terra Draw refuses a crossing corner drag on its own, before our validation sees it. Rebuild the
     // attempted outline from the pointer so the engine can still mark where it would cross.
     let dragged: number | null = null
+    /** Where the current drag tried to make edges cross, if it did. */
+    let crossedAt: Pt | null = null
     map.on('mousedown', (e) => {
       const ring = cb.current.plot
       dragged = null
+      crossedAt = null
       if (cb.current.mode !== 'editing' || !ring) return
       let best = 14
       ring.forEach((c, i) => {
@@ -262,7 +270,11 @@ export function MapView(props: Props) {
       if (dragged === null || !ring || e.originalEvent.buttons !== 1) return
       const attempt = ring.map((c, i): Pt => (i === dragged ? [roundCoord(e.lngLat.lng), roundCoord(e.lngLat.lat)] : c))
       const f = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...attempt, attempt[0]]] }, properties: {} } as GeoJSONStoreFeatures
-      if (!ValidateNotSelfIntersecting(f).valid) cb.current.onReject(attempt)
+      if (!ValidateNotSelfIntersecting(f).valid) {
+        // Terra Draw stops the corner at its last valid spot; remember it tried to cross, to put it back.
+        crossedAt = attempt[dragged]
+        cb.current.onReject(attempt)
+      }
     })
 
     // deck's layer onClick does not fire in interleaved mode here, so pick the edge on MapLibre's click.
@@ -283,13 +295,17 @@ export function MapView(props: Props) {
     /** After a reshape: keep a sound outline as the new lastGood, or put a degenerate one back. Idempotent. */
     const settle = () => {
       if (!draw || plotId === null || cb.current.mode !== 'editing') return
-      const s = settleOutline(draw, plotId, lastGood, cb.current.refuse)
+      // A drag that tried to cross edges is put back whole, not left clamped at a smaller outline.
+      const crossed = crossedAt
+      crossedAt = null
+      const s = settleOutline(draw, plotId, lastGood, crossed ? () => crossed : cb.current.refuse)
       if (s.kind === 'sound') lastGood = s.ring
       else if (s.kind === 'reverted') {
         plotId = s.id
         draw.selectFeature(plotId)
         emit()
-        if (s.refused) cb.current.onRefuse(s.at)
+        if (crossed) cb.current.onRevert(s.at, true, 'crossing')
+        else if (s.refused) cb.current.onRefuse(s.at)
         else cb.current.onRevert(s.at, true)
       } else if (s.kind === 'stuck') cb.current.onRevert(s.at, false)
     }
@@ -691,8 +707,11 @@ export function MapView(props: Props) {
       // Remember the normal view, to put it back exactly on leaving.
       if (!was) beforeFloor.current = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
       map.setMaxPitch(89)
+      // Dragging turns the view where the eye stands (re-placed on each turn); it does not walk.
+      map.dragPan.disable()
       standAt(was ? map.getBearing() : props.floorView.bearingDeg)
     } else if (was) {
+      map.dragPan.enable()
       map.setMaxPitch(80)
       if (beforeFloor.current) map.jumpTo(beforeFloor.current)
       else {

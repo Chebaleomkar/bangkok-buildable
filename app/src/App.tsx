@@ -35,7 +35,7 @@ import { useSiteContext } from './siteContext'
 
 type Tab = 'answer' | 'rules' | 'designs' | 'settings'
 
-export type MoveNote = 'crossing' | 'reverted' | 'stuck' | 'building' | 'road' | 'not-open'
+export type MoveNote = 'crossing' | 'crossed-back' | 'reverted' | 'stuck' | 'building' | 'road' | 'not-open'
 
 type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
 type WizardStep = Exclude<Step, 'welcome'>
@@ -141,8 +141,10 @@ export default function App() {
   // The How it works page, over everything.
   const [aboutOpen, setAboutOpen] = useState(false)
   // A shared link in the address is read once everything it needs has loaded; until then it is left alone.
-  const [linkReady, setLinkReady] = useState(() => !window.location.hash.startsWith('#/'))
-  const [linkNote, setLinkNote] = useState<string | null>(null)
+  // A damaged link is told at once, without waiting for the map and the site data a good link needs.
+  const [linkCheck] = useState(() => (window.location.hash.startsWith('#/') ? decodeState(window.location.hash) : null))
+  const [linkReady, setLinkReady] = useState(() => !linkCheck || !linkCheck.ok)
+  const [linkNote, setLinkNote] = useState<string | null>(() => (linkCheck && !linkCheck.ok ? linkCheck.reason : null))
   // "View from floor N": the storey looked out from, or null for the normal view.
   const [floor, setFloor] = useState<number | null>(null)
   // The rule shown on the model (from Rules, or a click on its marker).
@@ -317,10 +319,12 @@ export default function App() {
     if (hit) flag([hit.at[0], hit.at[1]], 'crossing')
   }
 
-  const onRevert = (at: Pt, putBack: boolean) => flag(at, putBack ? 'reverted' : 'stuck')
+  const onRevert = (at: Pt, putBack: boolean, cause?: 'crossing') => flag(at, cause === 'crossing' ? 'crossed-back' : putBack ? 'reverted' : 'stuck')
 
   const onPlot = (next: Pt[] | null) => {
     dispatch({ type: 'ring', ring: next })
+    // A new outline (from nothing) starts with no design picked; a reshape keeps it.
+    if (!ring || !next) setPickedDesign(null)
     if (!next) {
       setIsDemo(false)
       setStationOverride(null)
@@ -479,6 +483,7 @@ export default function App() {
 
   const newPlot = () => {
     setIsDemo(false)
+    setPickedDesign(null)
     setDetailsOpen(false)
     handle.current?.startPicking()
     go('plot')
@@ -742,7 +747,7 @@ export default function App() {
           Done editing the outline
         </button>
       )}
-      {onAnswer && !mobile && (
+      {onAnswer && !mobile && !shownFloor && (
         <button type="button" className="map-new-plot" onClick={newPlot} style={{ left: inset.left + 16 }}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
           New plot

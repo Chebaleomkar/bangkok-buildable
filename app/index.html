@@ -56,11 +56,20 @@
           shown += (target - shown) * 0.08
           bar.style.width = (shown * 100).toFixed(1) + '%'
           msg.textContent = steps[Math.min(steps.length - 1, Math.floor(shown * steps.length))]
-          if (finished && shown > 0.995) { el.classList.add('is-done'); setTimeout(function () { el.remove() }, 1300); return }
-          requestAnimationFrame(frame)
+          if (!finished) requestAnimationFrame(frame)
         }
         requestAnimationFrame(frame)
-        window.plotwiseBoot = { progress: function (p) { real = Math.max(real, p) }, done: function () { finished = true } }
+        // Done: fill the bar and fade at once, without waiting on animation frames (a background tab gets few).
+        window.plotwiseBoot = {
+          progress: function (p) { real = Math.max(real, p) },
+          done: function () {
+            if (finished) return
+            finished = true
+            bar.style.width = '100%'
+            el.classList.add('is-done')
+            setTimeout(function () { el.remove() }, 1300)
+          },
+        }
       })()
     </script>
     <div id="root"></div>

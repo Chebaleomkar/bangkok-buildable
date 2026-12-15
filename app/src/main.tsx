@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geist'
+// The drawing-sheet serif for the number and the headings (normal and italic).
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource/ibm-plex-sans-thai-looped/400.css'
 import '@fontsource/ibm-plex-sans-thai-looped/500.css'
 import './index.css'

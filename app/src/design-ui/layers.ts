@@ -52,7 +52,8 @@ export function findingPins(design: DesignView, selectedFindingId: string | null
       getText: (p) => p.label,
       getSize: (p) => (focused(p) ? 14 : 12),
       getColor: colour,
-      getPixelOffset: (p) => [0, -16 - 18 * p.stack],
+      // Well above the pin (and the edge labels round the plot), stacked when pins share a spot.
+      getPixelOffset: (p) => [0, -30 - 20 * p.stack],
       fontFamily: 'ui-sans-serif, system-ui, "Segoe UI", sans-serif',
       fontWeight: 600,
       background: true,

@@ -68,7 +68,7 @@ a:hover { text-decoration-color: currentColor; }
 .panel.is-answer { width: 480px; }
 .panel.is-wide { width: min(680px, calc(100vw - 120px)); }
 .panel-head { padding: 16px 18px 0; border-bottom: 1px solid var(--line); }
-.panel-body { flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
+.panel-body { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .panel-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--surface); }
 .panel-foot .why-not { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 
@@ -561,3 +561,9 @@ button.clean-exit:hover, button.clean-exit:focus-visible { opacity: 1; }
 .crumbs [aria-current] { color: var(--ink); font-weight: 600; }
 .place-none { margin: 0; padding: 12px 14px; color: var(--muted); font-size: 13.5px; }
 .answer-note { margin: 0 18px 12px; }
+.map-caption { padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(246, 242, 234, 0.88); box-shadow: var(--shadow-sm); }
+.fig-line, .fig-note { text-shadow: none; }
+/* The width card never outgrows the panel: its title and the width row wrap. */
+.width-card { width: min(360px, calc(100vw - 48px)); }
+.width-card-title { white-space: normal; overflow-wrap: anywhere; }
+.width-row .segmented.chips { flex-wrap: wrap; border-radius: 18px; }
