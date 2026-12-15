@@ -1,43 +1,57 @@
-# Bangkok Buildable
+# Plotwise · Bangkok
 
-A plot-feasibility tool for Bangkok. It applies the 2013 Bangkok Comprehensive Plan and the building law, with the demo at Asok (Commercial zone P.5). The user draws any plot shape on a map, marks which edges face a road and how wide each road is, and picks condominium, hotel or office. The tool then shows:
-- what can be built, as one floor-area figure, with the reasons one click away;
-- the rules that apply, each linked to its official source and an archived copy;
-- the allowed 3D envelope, storey by storey, among the real neighbouring buildings;
-- what each rule costs in floor area;
-- four concept designs, each with an area statement and an independent pass/fail checklist.
+Plotwise shows what can be built on a Bangkok plot. It applies the 2013 Bangkok Comprehensive Plan and the building law, with the demo at Asok (Commercial zone P.5). The user draws a plot on the map. Plotwise finds the road sides from the map's roads, assumes a condominium, and shows the answer at once:
+- one floor-area figure, with the envelope's height and storeys;
+- four concept designs as cards, each with a pass tick or a fail cross;
+- behind "Details", the reasons, the rules with links to their official sources and archived copies, each design's checklist, and the settings.
 
-Everything updates live, with no reload. Every number comes from a deterministic rule engine. The app is in English only. Rule names, sources and zone names are written out in words, with no rule codes, Thai text or maths signs.
+Road widths are never guessed. A road side with a sourced width (Sukhumvit Road, 31 m) is filled in. Any other side asks "Road width?" and the answer waits until a width is picked. Everything updates live, with no reload. Every number comes from a deterministic rule engine. The app is in English only. Rule names, sources and zone names are written out in words, with no rule codes, Thai text or maths signs.
+
+The repo and the live URL keep the project's first name, bangkok-buildable.
 
 **Live:** https://bangkok-buildable-delta.vercel.app
 
 ## Try it in 60 seconds
 
-1. Open the live link. A welcome card explains the three inputs. Its buttons stay grey until the map loads.
-2. Press **Try the demo**. This loads a real OSM footprint near Asok (2,492 m², 13 edges, concave, labelled illustrative) and opens the **Road** step. The stepper at the top of the panel shows the four steps: Plot, Road, Building, Answer. A step stays locked until the steps before it are done, so Road opens only once a plot exists.
-3. In **Road**, press the **Suggested** chip, click edge **I** on the map, or tick it in the list. The edge letters on the map are clickable. The width prefills to 31 m (Sukhumvit Road, from BMA road tables). The station distance fills in by itself as 58 m to BTS Asok, inside the plan's 500 m limit.
-4. In **Building**, pick **Condominium**. The **Answer** step shows the headline alone, 24,918 m² you can build.
-5. Press **Why this answer?**. It shows Allowed (24,918 m², from the floor area ratio of 10) against Fits (50,128 m² in the envelope, 71 storeys), what limits the answer, and the plain-English explanation.
-6. Open the **Rules** tab and switch off the road height plane (the 2:1 height-to-road rule). The envelope grows by the cost shown beside the rule. Switch it back on. Each rule links to its official source and an archived copy.
-7. Open the **Designs** tab. It shows four options, all passing the checks the tool measures, each with an area statement and pins on the 3D model.
-8. Try the buttons under the zoom controls: turn the view 45° left or right, or start a slow 360° turn round the plot (any click or key stops it). Hide the panel with the chevron or the `[` key. Try **Copy summary** (it includes the date and the rule sources) and the glossary.
+1. Open the live link. The landing page sits over the 3D city, which turns slowly behind it. It has one line, "See what you can build on any Bangkok plot in 30 seconds.", a big **Pick a plot** button and a small **Try an example**. Both stay grey until the map loads.
+2. Press **Try an example**. This loads a real OSM footprint near Asok (2,492 m², 13 edges, concave, labelled illustrative). It marks the side on Sukhumvit Road at its sourced 31 m and assumes a condominium. About 2 seconds later the answer shows 24,918 m² you can build.
+3. Look at the chips above the number. The building chip switches between Condo, Hotel and Office. The Sukhumvit Road chip shows its width and a remove button. A "+" chip offers Soi Sukhumvit 17, which the map shows but which has no sourced width.
+4. Add Soi 17. Its chip asks "Road width?" with quick picks of 6, 8, 10, 12, 18 and 30 m, plus "Other…". No number shows until a width is picked. At 10 m the answer is 13,404 m². Remove the chip and it is 24,918 m² again.
+5. Below the number, the four design cards all show a pass tick. Picking a card shows that design on the map, and picking it again takes it off.
+6. Open **Details**. It has four tabs.
+   - **Why** shows Allowed (24,918 m², from the floor area ratio of 10) against Fits (50,128 m² in the envelope, 71 storeys), what limits the answer, the explanation and the floor table.
+   - **Rules** lists each rule with its cost and links to its official source and an archived copy. Switch off the road height plane (the 2:1 height-to-road rule), and the envelope grows by the cost shown. Switch it back on.
+   - **Design checks** has each design's area statement and pass/fail checklist.
+   - **Settings** holds the station distance (58 m to BTS Asok, inside the plan's 500 m) and the floor heights.
+7. Try the map controls: zoom, the 3D/top switch and the 360° button. The **View** menu (⋯) holds turn 45° left, turn 45° right and face north. Try **Copy summary** (it includes the date and the rule sources) and the glossary.
+8. Press **New plot** and then **Pick a plot** to draw your own. Click each corner on the map; the camera looks straight down while drawing so a corner lands where the click is. Closing the outline goes straight to the answer.
 
 To break it, follow `reports/11-retest-checklist.md`, the QA tester's re-test with expected values.
 
 ## What the screen looks like
 
-- **Welcome, then four steps.** A welcome card offers **Try the demo** or **Draw my own plot**. After it, a stepper walks through Plot, Road, Building and Answer.
-- **A site model.** The ground looks like an architect's model in warm grey, with only major roads and districts labelled, in English. Neighbouring buildings are matte clay, lit by the sun for the chosen date and time, and they cast shadows. The plot outline is indigo, and the designs are a darker indigo.
-- **Top-down drawing.** Drawing or reshaping the plot eases the camera to look straight down, with the buildings laid flat, so a corner lands where the click is. A view button switches between top-down and 3D at any time.
-- **Answer first.** The Answer tab shows only the headline figure until **Why this answer?** is pressed. The Rules and Designs tabs hold the detail.
-- **Collapsible panel.** The panel is 408 px wide in the input steps and 480 px on the answer, and a toggle widens it to 680 px. The chevron or the `[` key hides it (not while typing in a field). A small pill then shows the step and the headline, and the map pans to use the freed space.
+- **Brand.** "Plotwise" with a small "Bangkok" tag. The mark is a plot outline with a block rising from it. It appears in the header, the browser tab, the favicon and the share image.
+- **Colour.** Warm sand and off-white surfaces, charcoal text and one tangerine accent: `#C2410C` for buttons and text (it passes AA with white text) and a brighter `#F26A1B` for the plot, envelope and road edges. The designs are a deep burnt orange. Tangerine was chosen over emerald because the rail lines and station pills are already green.
+- **A site model.** The ground looks like an architect's model in warm grey, with only major roads and districts labelled, in English. Neighbouring buildings are matte clay, lit by the sun for the chosen date and time, and they cast shadows.
+- **One number first.** The answer screen shows the figure, the height and storeys chips, and the design cards. Everything legal sits behind **Details**.
+- **Three map controls.** Zoom, the 3D/top switch and the 360° play button are visible. The View menu holds the turns and face north, which keeps the tilt. Mouse and touch still rotate freely.
+- **Collapsible panel.** The chevron or the `[` key hides the panel (not while typing in a field). A small pill then shows the headline, and the map pans to use the freed space.
+
+## Coming in the next checkpoints
+
+These are planned for checkpoints C and D (`briefs/19-plotwise.md`) and are not on the live site yet:
+- **Open-land picking (C).** Click an open block (a city block bounded by roads, minus existing buildings) to make it the plot, and refuse any outline that touches a building. The geometry is built and tested in `engine/src/land/` with `research/site/open-land.geojson`; the map does not use it yet.
+- **Place search (D).** Type a station, road or district and the map flies there, from an offline list of places.
+- **PDF report (D).** One click saves a client-ready PDF: the map, the number, the designs with pass or fail, the rules with sources, the date and a disclaimer. Built on branch `plotwise-report`.
+- **How it works page (D).** Data sources, method, accuracy, limits and credits. Built on branch `plotwise-report`.
+- **Phone layout (D).** A bottom sheet, large touch targets and the landing page on phones.
 
 ## Repo map
 
 | Path | What it is |
 |---|---|
-| `engine/` | The rule engine in TypeScript: plot checks, eligibility, road-access class, the envelope, rule costs, designs and the checker. It computes every number. |
-| `app/` | Vite + React app: MapLibre + Terra Draw for the map and drawing, deck.gl for 3D, the explanation and glossary panels. The engine runs in Web Workers, imported as source (`@engine` alias). |
+| `engine/` | The rule engine in TypeScript: plot checks, eligibility, road-access class, the envelope, rule costs, designs and the checker. It computes every number. `engine/src/land/` finds open land and the road sides of a plot. |
+| `app/` | The Plotwise front end, in Vite + React: MapLibre + Terra Draw for the map and drawing, deck.gl for 3D, the explanation and glossary panels. The engine runs in Web Workers, imported as source (`@engine` alias). |
 | `api/` | `explain.ts`: the optional AI wording for the explanation. It is off unless a key is set (see "AI wording"). |
 | `eval/` | An independent accuracy eval. Expected values were committed before the engine was run (`355036e`), and the eval never imports it. `RULINGS.md` lists checks that differ by a recorded legal ruling. |
 | `research/` | `rules.json` (each rule with its clause, links and status), `check-links.mjs` and its report `link-check.md`, `gaps.md` (what the tool doesn't model), `glossary.md`, `assumptions.md`, `corrections.md`, the traced zone, the demo plot, baked OSM data (`site/`). |
@@ -68,7 +82,7 @@ The last run (`research/link-check.md`) passed 66 of 75 links and failed none. T
 
 ## How correctness is checked
 
-- **Engine tests.** `cd engine && npx vitest run`: 230 tests in 11 files. **App tests.** `cd app && npx vitest run`: 89 tests.
+- **Engine tests.** `cd engine && npx vitest run`: 245 tests in 12 files. **App tests.** `cd app && npx vitest run`: 137 tests in 15 files.
 - **Checker isolation.** The pass/fail checker measures finished volumes from scratch. `engine/test/isolation.test.ts` asserts it never loads the envelope code, so a generator bug shows up as FAIL. A design's verdict is the checker's, not the generator's.
 - **Independent eval.** A separate agent on a different model wrote expected values from `RULES.md` alone and committed them before running the engine. Now 133 of 140 checks pass. The other 7 differ by a recorded legal ruling (`eval/RULINGS.md`), and none fail (`cd eval && npm test`).
 - **QA.** A tester session attacks the live app in a real browser and re-runs `reports/11-retest-checklist.md` on each deploy. Its findings drove the 2:1 fix on concave plots, input validation, the road-access classes and honest rule costs (see `DECISIONS.md`).
@@ -76,7 +90,7 @@ The last run (`research/link-check.md`) passed 66 of 75 links and failed none. T
 
 ## AI wording
 
-The explanation under **Why this answer?** is rule-based. It restates the engine's numbers and invents none. An optional AI path (`api/explain.ts`) can reword it. It is off by default, and off on the live site.
+The explanation on the **Why** tab under Details is rule-based. It restates the engine's numbers and invents none. An optional AI path (`api/explain.ts`) can reword it. It is off by default, and off on the live site.
 
 - **To turn it on,** set `EXPLAIN_PROVIDER=groq` and `EXPLAIN_API_KEY` (the provider key) on the server. `EXPLAIN_MODEL` changes the model, and `EXPLAIN_ALLOWED_ORIGINS` lists the sites allowed to call the endpoint. The key stays on the server and never reaches the browser.
 - **Checks on the reply.** The app shows the AI text only if every number in it is one the engine produced, and only if it changed the wording alone, in plain English. Otherwise it shows the plain text with a note.
