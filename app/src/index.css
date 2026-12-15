@@ -581,3 +581,9 @@ dialog.glossary, .glossary-body { overflow-x: hidden; }
 .input-line { position: relative; }
 .input-line .popover { position: static; }
 .input-line .popover-card { left: 0; right: auto; max-width: 100%; }
+
+/* Phone floor view: a compact card clear of the control column and the screen edges. */
+@media (max-width: 760px) {
+  .floor-card { left: max(12px, env(safe-area-inset-left)); right: 64px; transform: none; gap: 8px; padding: 6px 6px 6px 14px; }
+  .floor-caption { white-space: normal; font-size: 13px; line-height: 1.25; flex: 1; min-width: 0; }
+}

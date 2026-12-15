@@ -155,3 +155,7 @@
 .dui.is-compact .dui-figs { grid-template-columns: 1fr 1fr; }
 .dui-sun-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .dui-verdict { flex-shrink: 0; }
+/* The tick badge sits on the title's line inside the card's padding: long titles wrap, the badge never clips. */
+.dui.is-compact .dui-option-name { white-space: normal; overflow: visible; text-overflow: clip; display: flex; align-items: flex-start; gap: 8px; }
+.dui.is-compact .dui-option-name .dui-verdict { margin-left: 0; margin-top: 1px; }
+.dui.is-compact .dui-card-body { min-width: 0; }

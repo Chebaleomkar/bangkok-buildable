@@ -181,6 +181,8 @@ export function MapView(props: Props) {
   // The floor view: the camera at eye height on that floor, looking out level (pitch 88°). Returns false when
   // not in the floor view, so the turn buttons fall back to turning round the plot.
   const floorRef = useRef<FloorView | null>(null)
+  /** Jumps the camera to show the plot and envelope whole on the full canvas (3D); false when there is no plot. */
+  const frameForReportRef = useRef<() => boolean>(() => false)
   const beforeFloor = useRef<maplibregl.CameraOptions | null>(null)
   const standAt = (bearing: number): boolean => {
     const f = floorRef.current
@@ -450,7 +452,22 @@ export function MapView(props: Props) {
         flyTo(at) {
           map.flyTo({ center: at, zoom: 17, duration: 900, essential: true })
         },
-        snapshot: () => snapshotMap(map),
+        // The report's picture is the plot and its envelope, wherever the view has wandered: frame them on the
+        // whole canvas, wait for the map to settle, capture, then put the view back as it was.
+        snapshot: async () => {
+          const before = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
+          const framed = !floorRef.current && frameForReportRef.current()
+          if (framed) await new Promise<void>((done) => {
+            const timer = setTimeout(done, 4000)
+            map.once('idle', () => {
+              clearTimeout(timer)
+              done()
+            })
+          })
+          const image = await snapshotMap(map)
+          if (framed) map.jumpTo(before)
+          return image
+        },
         startPicking() {
           reset()
           draw!.setMode('static')
@@ -657,6 +674,30 @@ export function MapView(props: Props) {
   // ref, refreshed after each render, so effects and camera callbacks always fit the current envelope.
   const fitEnvelopeRef = useRef(() => {})
   useLayoutEffect(() => {
+    frameForReportRef.current = () => {
+      const map = mapRef.current
+      const ring = cb.current.plot
+      if (!map || !ring?.length) return false
+      const points = solids.length
+        ? solids.flatMap((s) => s.polygon[0].map(([x, y]) => [x, y, s.topZ] as [number, number, number]))
+        : ring.map(([x, y]) => [x, y, 0] as [number, number, number])
+      const centre: Pt = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
+      const { clientWidth: width, clientHeight: height } = map.getContainer()
+      const pitch = map.getPitch() > 5 ? map.getPitch() : PITCH['3d']
+      const bearing = map.getBearing()
+      const margin = 40
+      let zoom = 19
+      const fits = (z: number) => {
+        const vp = new WebMercatorViewport({ width, height, longitude: centre[0], latitude: centre[1], zoom: z, pitch, bearing })
+        return points.every((p) => {
+          const [x, y] = vp.project(p)
+          return x >= margin && x <= width - margin && y >= margin && y <= height - margin
+        })
+      }
+      while (!fits(zoom) && zoom > FIT_MIN_ZOOM) zoom -= 0.25
+      map.jumpTo({ center: centre, zoom, pitch, bearing })
+      return true
+    }
     fitEnvelopeRef.current = () => {
       const map = mapRef.current
       const ring = cb.current.plot
