@@ -24,6 +24,7 @@ import { AnswerInputs } from './AnswerInputs'
 import { Popover } from './Popover'
 import { PlaceSearchBox } from './PlaceSearchBox'
 import { downloadReport } from './report'
+import { facingRoad, floorView } from './floorView'
 import { HowItWorks } from './about'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
@@ -123,6 +124,8 @@ export default function App() {
   const [sunPlot, setSunPlot] = useState<Pt[] | null>(null)
   // The How it works page, over everything.
   const [aboutOpen, setAboutOpen] = useState(false)
+  // "View from floor N": the storey looked out from, or null for the normal view.
+  const [floor, setFloor] = useState<number | null>(null)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
@@ -171,6 +174,8 @@ export default function App() {
   if (slowRing !== sunPlot) {
     setSunPlot(slowRing)
     if (sunOpen) setSunOpen(false)
+    // A changed plot changes its floors: back to the normal view.
+    if (floor !== null) setFloor(null)
   }
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
@@ -445,6 +450,14 @@ export default function App() {
   }
 
   const onAnswer = current === 'answer'
+  // The floor view's camera: the chosen storey of the envelope, facing the widest road side. Only on the answer.
+  const solids = input && analysis ? analysis.solids : NO_SOLIDS
+  const floorCount = solids.length
+  const shownFloor = useMemo(() => {
+    if (floor === null || !onAnswer || !ring) return null
+    return floorView(solids, Math.min(floor, floorCount), facingRoad(ring, roads) ?? 0)
+  }, [floor, onAnswer, ring, roads, solids, floorCount])
+
   // A design is on the map once its card is picked, or while its checks are open in the details.
   const shown = onAnswer && (pickedDesign !== null || (detailsOpen && tab === 'designs')) ? selected : null
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
@@ -527,6 +540,7 @@ export default function App() {
         onRefuse={(at) => flag(at, refusedBy.current)}
         onSun={() => setSunOpen((open) => !open)}
         sunOpen={sunOpen}
+        floorView={shownFloor}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         crossing={mark?.at ?? null}
         crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
@@ -572,6 +586,20 @@ export default function App() {
           <div className="about-scroll">
             <HowItWorks />
           </div>
+        </div>
+      )}
+      {shownFloor && (
+        <div className="floor-card" role="group" aria-label="View from a floor">
+          <p className="floor-caption">Looking out from floor {shownFloor.floor} ({fmt(shownFloor.floorM, 0)} m)</p>
+          <span className="floor-steps">
+            <button type="button" className="stepper-btn" aria-label="One floor down" disabled={shownFloor.floor <= 1} onClick={() => setFloor(shownFloor.floor - 1)}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 8h9" /></svg>
+            </button>
+            <button type="button" className="stepper-btn" aria-label="One floor up" disabled={shownFloor.floor >= floorCount} onClick={() => setFloor(shownFloor.floor + 1)}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 8h9M8 3.5v9" /></svg>
+            </button>
+          </span>
+          <button type="button" className="primary" autoFocus onClick={() => setFloor(null)}>Exit</button>
         </div>
       )}
       {QA_ANY_PLOT && <span className="qa-badge">QA: open-land check off</span>}
@@ -682,7 +710,7 @@ export default function App() {
                       {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
                     </section>
                   )}
-                  <Summary inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
+                  <Summary onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
                       setDetailsOpen(!detailsOpen)
                       // Opening: the details come in under the number, with focus on their current tab.
                       if (!detailsOpen) requestAnimationFrame(() => {

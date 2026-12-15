@@ -28,11 +28,14 @@ export class ViewControl implements maplibregl.IControl {
   private centre: () => Pt | null
   private view: { isTop(): boolean; toggle(): void }
   private onSun: () => void
+  /** In the floor view the camera turns where it stands: this takes the new bearing and returns true. */
+  private turnInPlace: (bearing: number) => boolean
 
-  constructor(centre: () => Pt | null, view: { isTop(): boolean; toggle(): void }, onSun: () => void) {
+  constructor(centre: () => Pt | null, view: { isTop(): boolean; toggle(): void }, onSun: () => void, turnInPlace: (bearing: number) => boolean = () => false) {
     this.centre = centre
     this.view = view
     this.onSun = onSun
+    this.turnInPlace = turnInPlace
   }
 
   onAdd(map: maplibregl.Map) {
@@ -60,6 +63,7 @@ export class ViewControl implements maplibregl.IControl {
     this.showView()
     const spin = button(camera, ICONS.orbit, 'Play a 360° turn round the plot (any click or key stops it)', () => {
       if (!this.orbit || this.orbit.running()) return this.orbit?.stop()
+      if (this.turnInPlace(map.getBearing())) return this.orbit.start()
       const c = this.centre()
       if (!c) return this.orbit.start()
       // Bring the plot to the centre of the view first, so the camera turns round it.
@@ -67,7 +71,15 @@ export class ViewControl implements maplibregl.IControl {
       map.easeTo({ center: c, duration: 500 })
     })
     spin.setAttribute('aria-pressed', 'false')
-    this.orbit = createOrbit(map, (running) => {
+    // Turning in place in the floor view, round the plot otherwise.
+    const turner = {
+      getBearing: () => map.getBearing(),
+      setBearing: (b: number) => {
+        if (!this.turnInPlace(b)) map.setBearing(b)
+      },
+      getCanvasContainer: () => map.getCanvasContainer(),
+    }
+    this.orbit = createOrbit(turner, (running) => {
       spin.setAttribute('aria-pressed', String(running))
       spin.classList.toggle('is-on', running)
     })
@@ -77,7 +89,10 @@ export class ViewControl implements maplibregl.IControl {
 
     const turns = group()
     // Turn round the plot, like the orbit: the plot keeps its place on screen while the view turns.
-    const turn = (deg: number) => map.easeTo({ bearing: map.getBearing() + deg, duration: 450, around: this.centre() ?? undefined })
+    const turn = (deg: number) => {
+      if (this.turnInPlace(map.getBearing() + deg)) return
+      map.easeTo({ bearing: map.getBearing() + deg, duration: 450, around: this.centre() ?? undefined })
+    }
     button(turns, ICONS.left, 'Turn the view 45° left', () => turn(-45))
     button(turns, ICONS.right, 'Turn the view 45° right', () => turn(45))
     // Face north keeps the tilt; the needle turns with the map, so it also shows which way is north.

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ViewControl } from './viewControl'
 import { createOrbit } from './orbit'
+import type { FloorView } from './floorView'
 import { snapshotMap } from './report'
 import { styleAsModel, GROUND_RGB } from './mapStyle'
 import { cameraFor, PITCH, type View } from './camera'
@@ -71,6 +72,8 @@ type Props = {
   onSun: () => void
   /** The sun card is open (the sun button shows pressed). */
   sunOpen: boolean
+  /** "View from floor N": the camera stands inside the envelope at that floor, or null for the normal view. */
+  floorView: FloorView | null
   solids: SolidSlab[]
   crossing: Pt | null
   /** The words on the crossing marker. */
@@ -112,6 +115,9 @@ function sunDirection(moment: SunMoment): [number, number, number] {
   const az = (azimuthDeg * Math.PI) / 180
   return [-Math.sin(az) * Math.cos(alt), -Math.cos(az) * Math.cos(alt), -Math.sin(alt)]
 }
+
+/** The floor view looks out nearly level: 88° pitch (90° is straight ahead, which MapLibre draws less reliably). */
+const FLOOR_PITCH = 88
 
 /** Matte clay, the colour of an architect's massing model. Faces are shaded by the light, not tinted. */
 const CLAY: [number, number, number] = [240, 237, 231]
@@ -156,6 +162,27 @@ export function MapView(props: Props) {
   useLayoutEffect(() => {
     cb.current = props
   })
+
+  // The floor view: the camera at eye height on that floor, looking out level (pitch 88°). Returns false when
+  // not in the floor view, so the turn buttons fall back to turning round the plot.
+  const floorRef = useRef<FloorView | null>(null)
+  const standAt = (bearing: number): boolean => {
+    const f = floorRef.current
+    const map = mapRef.current
+    if (!f || !map) return false
+    // MapLibre's near-level pitch can fail to build its matrices (seen at 88° with a roll): try without the roll,
+    // then a lower pitch, and never let a camera error take the app down.
+    for (const pitch of [FLOOR_PITCH, 80]) {
+      try {
+        const { roll: _roll, ...options } = map.calculateCameraOptionsFromCameraLngLatAltRotation(f.at, f.altM, bearing, pitch)
+        map.jumpTo(options)
+        return true
+      } catch (e) {
+        console.warn('floor view camera at pitch', pitch, 'failed', e)
+      }
+    }
+    return true
+  }
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -283,7 +310,7 @@ export function MapView(props: Props) {
       const view = new ViewControl(plotCentre, {
         isTop: () => viewRef.current === 'top',
         toggle: () => setChoice({ mode: cb.current.mode, view: viewRef.current === 'top' ? '3d' : 'top' }),
-      }, () => cb.current.onSun())
+      }, () => cb.current.onSun(), (bearing) => standAt(bearing))
       viewControl.current = view
       map.addControl(view, 'top-right')
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
@@ -597,9 +624,27 @@ export function MapView(props: Props) {
     const map = mapRef.current
     const before = lastInset.current
     lastInset.current = props.inset
-    if (!map || !cb.current.plot?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
+    if (!map || floorRef.current || !cb.current.plot?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
     fitEnvelopeRef.current()
   }, [props.inset])
+
+  // Entering the floor view (or moving to another floor, keeping the way it faces); leaving puts the normal
+  // view back, fitted to the free map.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const was = floorRef.current
+    floorRef.current = props.floorView
+    if (props.floorView) {
+      map.setMaxPitch(89)
+      standAt(was ? map.getBearing() : props.floorView.bearingDeg)
+    } else if (was) {
+      map.setMaxPitch(80)
+      map.jumpTo({ pitch: PITCH['3d'] })
+      fitEnvelopeRef.current()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- standAt reads refs only
+  }, [props.floorView])
 
   // The landing page's slow turn of the city. Started once the map is ready; stopped when the hero goes.
   useEffect(() => {

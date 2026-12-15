@@ -521,3 +521,11 @@ button.map-done:active:not(:disabled) { transform: translateX(-50%) scale(0.97);
 @media (max-width: 760px) {
   .sun-pop { top: auto; bottom: calc(58vh + 12px); left: 12px; right: 64px; width: auto; }
 }
+
+/* "View from a floor": an action among the chips, and a figure-style card on the map while it is on. */
+.answer-chips li.chip-action { padding: 0; background: none; }
+.answer-chips li.chip-action button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border-radius: 999px; font-weight: 600; }
+.floor-card { position: absolute; z-index: 4; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); }
+.floor-caption { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.floor-steps { display: inline-flex; gap: 4px; }
+@media (max-width: 760px) { .floor-card { bottom: auto; top: 64px; } }

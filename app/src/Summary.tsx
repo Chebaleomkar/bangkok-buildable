@@ -27,6 +27,8 @@ type SummaryProps = {
   onReport: (() => Promise<void>) | null
   /** The inputs line (building type, road sides), shown right under the number. */
   inputs?: ReactNode
+  /** Look out from a floor of the envelope (from the storey chips). */
+  onFloorView?: (floor: number) => void
 }
 
 /**
@@ -46,7 +48,7 @@ function storeyLimit(r: Analysed) {
   return { maxStoreys, at: (h: number) => Math.abs(h - capHeightM) < 0.05 }
 }
 
-function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
+function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs, onFloorView }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
   const [saving, setSaving] = useState<'busy' | 'failed' | null>(null)
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -88,6 +90,14 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
       <ul className="answer-chips" aria-label="The envelope">
         <li>{fmt(r.envelopeHeightM, 1)} m high</li>
         <li>{r.slabs.length} storeys</li>
+        {onFloorView && (
+          <li className="chip-action">
+            <button type="button" onClick={() => onFloorView(Math.min(20, r.slabs.length))}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></svg>
+              View from a floor
+            </button>
+          </li>
+        )}
       </ul>
       {/* Plot warnings (tiny, thin, simplified) qualify the figure, so they sit with it. */}
       {r.warnings.map((w) => <p key={w.code} className="alert">{w.message}</p>)}
