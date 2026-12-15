@@ -25,10 +25,13 @@ export interface Bbox { west: number; south: number; east: number; north: number
 
 export type OpenLandCheck =
   | { ok: true }
-  | { ok: false; reason: 'corner-in-building' | 'edge-crosses-building' | 'building-inside'; at: LonLat };
+  | { ok: false; reason: 'corner-in-building' | 'edge-crosses-building' | 'building-inside' | 'crosses-road'; at: LonLat };
 
 /** Pieces smaller than this are slivers, not plots. */
 export const MIN_OPEN_LAND_M2 = 200;
+/** Parts of open land narrower than this are strips along a road or a wall, not plots. */
+export const MIN_OPEN_LAND_WIDTH_M = 8;
+const MIN_WIDTH_M = MIN_OPEN_LAND_WIDTH_M;
 /** Clearance kept from every mapped building. */
 const BUILDING_BUFFER_M = 1;
 /**
@@ -41,6 +44,8 @@ const SCALE = 100;
 /** Width of the cut that opens a hole (a building inside a block) so every piece is a single ring. */
 const SLIT_M = 0.2;
 const SIMPLIFY_M = 0.3;
+/** A piece this close to the edge of the mapped buildings is cut off by it. */
+const EDGE_M = 1;
 const CELL_M = 50;
 /** A corner or edge this close to a building's wall touches it rather than entering it. */
 const TOUCH_M = 0.05;
@@ -56,6 +61,9 @@ type Index = {
   buildingGrid: Grid;
   land: (Piece & { ring: LonLat[] })[];
   landGrid: Grid;
+  /** Each road centreline segment, for refusing an outline that a road runs through. */
+  roads: { a: Vec2; b: Vec2; box: Box }[];
+  roadGrid: Grid;
 };
 
 const toPath = (pts: readonly Vec2[]): Path64 => pts.map(([x, y]) => ({ x: Math.round(x * SCALE), y: Math.round(y * SCALE) }));
@@ -85,7 +93,7 @@ function cells(box: Box): string[] {
     for (let j = Math.floor(box.minY / CELL_M); j <= Math.floor(box.maxY / CELL_M); j++) out.push(`${i},${j}`);
   return out;
 }
-function gridOf(pieces: readonly Piece[]): Grid {
+function gridOf(pieces: readonly { box: Box }[]): Grid {
   const grid: Grid = new Map();
   pieces.forEach((p, n) => {
     for (const c of cells(p.box)) (grid.get(c) ?? grid.set(c, []).get(c)!).push(n);
@@ -117,7 +125,11 @@ function build(ctx: LandContext): Index {
     const path = toPath(ring.map(frame.toLocal));
     return { path, box: boxOf(path), ring: ring.slice() };
   });
-  return { frame, buildings, buildingGrid: gridOf(buildings), land, landGrid: gridOf(land) };
+  const roads = ctx.roads.flatMap((r) => {
+    const pts = r.path.map(frame.toLocal);
+    return pts.slice(1).map((b, k) => ({ a: pts[k]!, b, box: localBox([pts[k]!, b]) }));
+  });
+  return { frame, buildings, buildingGrid: gridOf(buildings), land, landGrid: gridOf(land), roads, roadGrid: gridOf(roads) };
 }
 
 function buildingPaths(ctx: LandContext, frame: Frame): Path64[] {
@@ -136,7 +148,9 @@ function buildingPaths(ctx: LandContext, frame: Frame): Path64[] {
 export function computeOpenLand(ctx: LandContext): LonLat[][] {
   const frame = frameFor(ctx);
   const buildings = buildingPaths(ctx, frame);
-  const all = [...buildings, ...ctx.roads.map((r) => toPath(r.path.map(frame.toLocal)))].map(boxOf);
+  // Only where buildings are mapped: past their extent the roads go on, but empty-looking land there is
+  // just land nobody fetched.
+  const all = buildings.map(boxOf);
   if (all.length === 0) return [];
   const ext = { minX: Math.min(...all.map((b) => b.minX)), minY: Math.min(...all.map((b) => b.minY)), maxX: Math.max(...all.map((b) => b.maxX)), maxY: Math.max(...all.map((b) => b.maxY)) };
   const extent = toPath([[ext.minX, ext.minY], [ext.maxX, ext.minY], [ext.maxX, ext.maxY], [ext.minX, ext.maxY]]);
@@ -155,14 +169,30 @@ export function computeOpenLand(ctx: LandContext): LonLat[][] {
   booleanOpWithPolyTree(ClipType.Difference, blocks, clearance, open, FillRule.NonZero);
 
   const land: LonLat[][] = [];
-  for (const piece of singleRings(open)) {
+  for (const piece of singleRings(open).flatMap(withoutStrips)) {
     const [path] = simplifyPaths([piece], SIMPLIFY_M * SCALE, true);
     if (!path || path.length < 3 || Math.abs(areaM2(path)) < MIN_OPEN_LAND_M2) continue;
+    // Cut off by the edge of the mapped area: the real block goes on past it, unseen.
+    const box = boxOf(path);
+    if (box.minX <= ext.minX + EDGE_M || box.minY <= ext.minY + EDGE_M || box.maxX >= ext.maxX - EDGE_M || box.maxY >= ext.maxY - EDGE_M) continue;
     const ring = path.map((p) => frame.toLonLat([p.x / SCALE, p.y / SCALE]));
     // A cut can leave a ring that touches itself; the engine would refuse it as a plot.
     if (parsePlot(ring, []).ok) land.push(ring);
   }
   return land;
+}
+
+/**
+ * The piece without its parts narrower than MIN_WIDTH_M (verges, medians, the land between a road and a
+ * wall): shrunk by half that width, grown back, and kept inside the piece. A strip alone vanishes; a
+ * wide piece with a thin tail keeps its wide part.
+ */
+function withoutStrips(piece: Path64): Path64[] {
+  const half = (MIN_WIDTH_M / 2) * SCALE;
+  const core = inflatePaths([piece], -half, JoinType.Miter, EndType.Polygon);
+  if (core.length === 0) return [];
+  const opened = inflatePaths(core, half, JoinType.Miter, EndType.Polygon);
+  return intersect(opened, [piece], FillRule.NonZero).filter((p) => areaM2(p) > 0);
 }
 
 /**
@@ -290,6 +320,18 @@ export function isOnOpenLand(ring: readonly LonLat[], ctx: LandContext): OpenLan
       const q = building.path[0]!;
       return { ok: false, reason: 'building-inside', at: lonLat([q.x / SCALE, q.y / SCALE]) };
     }
+  }
+  // A mapped road through the outline: a plot cannot span a public road, and its side on the road is no frontage.
+  for (const n of near(index.roadGrid, ringBox)) {
+    const road = index.roads[n]!;
+    if (!overlaps(road.box, ringBox)) continue;
+    for (let i = 0; i < local.length; i++) {
+      const a = local[i]!;
+      const b = local[(i + 1) % local.length]!;
+      const t = crossing(a, b, road.a, road.b);
+      if (t !== null) return { ok: false, reason: 'crosses-road', at: lonLat([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]) };
+    }
+    for (const end of [road.a, road.b]) if (pointInPolygon(at(end), outline) === PointInPolygonResult.IsInside) return { ok: false, reason: 'crosses-road', at: lonLat(end) };
   }
   return { ok: true };
 }
