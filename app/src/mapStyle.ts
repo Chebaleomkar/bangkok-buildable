@@ -1,6 +1,6 @@
 import type * as maplibregl from 'maplibre-gl'
 
-/** The model table: a calm warm-grey ground that the clay buildings and the indigo envelope stand on. */
+/** The model table: a calm warm-grey ground that the clay buildings and the tangerine envelope stand on. */
 export const GROUND = '#EFEDE8'
 const BLOCK = '#E9E6E0'
 const ROAD = '#F8F7F4'

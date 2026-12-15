@@ -1,31 +1,33 @@
-/* Tokens: see reports/17-redesign.md. One accent, "plan indigo", marks the user's proposal everywhere. */
+/* Tokens (Plotwise, brief 19): warm earth surfaces, charcoal ink, one tangerine accent for the plot, the
+   envelope and the primary action. The map's brighter tangerine lives in theme.ts. */
 :root {
-  --ink: #15171c;
-  --muted: #596070;
-  --faint: #8a909c;
-  --line: #e3e6eb;
+  --ink: #1e1a16;
+  --muted: #675e54;
+  --faint: #948a7e;
+  --line: #e8e0d4;
   --rule: var(--line);
-  --surface: #ffffff;
-  --surface-2: #f4f5f7;
+  --surface: #fffdf9;
+  --surface-2: #f5f0e8;
   --paper: var(--surface);
-  --accent: #3d2fd9;
-  --accent-ink: #2c20b0;
-  --accent-wash: #eeecfd;
+  --accent: #c2410c;
+  --accent-ink: #9a3412;
+  --accent-wash: #fdeee4;
+  --sand: #efe9df;
   --wash: var(--accent-wash);
-  --pass: #0b7a4b;
-  --fail: #c0281f;
+  --pass: #1f7a4d;
+  --fail: #b42318;
   --warn: #8a5a00;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --shadow: 0 0 0 1px rgba(21, 23, 28, 0.06), 0 1px 2px rgba(21, 23, 28, 0.06), 0 12px 32px -8px rgba(21, 23, 28, 0.18);
-  --shadow-sm: 0 0 0 1px rgba(21, 23, 28, 0.08), 0 1px 2px rgba(21, 23, 28, 0.08);
+  --radius: 20px;
+  --radius-sm: 12px;
+  --shadow: 0 0 0 1px rgba(60, 44, 28, 0.06), 0 1px 2px rgba(60, 44, 28, 0.06), 0 14px 36px -10px rgba(60, 44, 28, 0.22);
+  --shadow-sm: 0 0 0 1px rgba(60, 44, 28, 0.08), 0 1px 2px rgba(60, 44, 28, 0.08);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --font: 'Geist Variable', 'IBM Plex Sans Thai Looped', system-ui, sans-serif;
   font-family: var(--font);
   font-size: 14px;
   line-height: 1.5;
   color: var(--ink);
-  background: #e9ecf0;
+  background: #efede8;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -49,7 +51,7 @@ a:hover { text-decoration-color: currentColor; }
   width: 408px; display: flex; flex-direction: column;
   background: var(--surface); border-radius: var(--radius);
   /* Deeper than the cards inside it, so the panel lifts off the pale basemap. */
-  box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.08), 0 2px 6px rgba(21, 23, 28, 0.08), 0 24px 56px -12px rgba(21, 23, 28, 0.32);
+  box-shadow: 0 0 0 1px rgba(60, 44, 28, 0.08), 0 2px 6px rgba(60, 44, 28, 0.08), 0 24px 56px -12px rgba(60, 44, 28, 0.32);
   overflow: hidden;
   transition-property: width, transform, opacity; transition-duration: 200ms; transition-timing-function: var(--ease);
 }
@@ -60,7 +62,7 @@ a:hover { text-decoration-color: currentColor; }
   position: absolute; z-index: 3; top: 16px; left: 16px;
   display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px;
   border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 1px rgba(21, 23, 28, 0.08), 0 2px 6px rgba(21, 23, 28, 0.08), 0 12px 28px -10px rgba(21, 23, 28, 0.3);
+  box-shadow: 0 0 0 1px rgba(60, 44, 28, 0.08), 0 2px 6px rgba(60, 44, 28, 0.08), 0 12px 28px -10px rgba(60, 44, 28, 0.3);
 }
 .panel-pill .n { color: var(--muted); font-weight: 500; }
 .panel.is-answer { width: 480px; }
@@ -71,8 +73,6 @@ a:hover { text-decoration-color: currentColor; }
 .panel-foot .why-not { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 
 .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.brand h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
-.brand-mark { width: 18px; height: 18px; border-radius: 5px; background: var(--accent); box-shadow: inset -5px -5px 0 rgba(255, 255, 255, 0.28); }
 .brand-actions { display: flex; align-items: center; gap: 4px; }
 
 /* Stepper */
@@ -110,7 +110,7 @@ button {
 button:hover:not(:disabled) { background: var(--surface-2); }
 button:active:not(:disabled) { transform: scale(0.97); }
 button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(61, 47, 217, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+button.primary { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(154, 52, 18, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 button.primary:hover:not(:disabled) { background: var(--accent-ink); }
 button.quiet, button.ghost { background: none; box-shadow: none; color: var(--muted); }
 button.quiet:hover:not(:disabled), button.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
@@ -122,7 +122,7 @@ button.link:active:not(:disabled) { transform: none; }
 
 .hint { margin: 10px 0 0; color: var(--muted); }
 .aside { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
-.prompt { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-wash); color: #241a8f; }
+.prompt { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-wash); color: var(--accent-ink); }
 .alert { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: #fdf1e6; color: #6b3a00; }
 .banner { margin: 10px 0 0; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--ink); }
 
@@ -285,7 +285,7 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .headline { padding: 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .headline p { margin: 0; }
 .answer-kicker { font-size: 13px; color: var(--muted); font-weight: 500; }
-.answer-figure { margin: 2px 0 0; font-size: 40px; line-height: 1.05; font-weight: 680; letter-spacing: -0.035em; color: var(--ink); }
+.answer-figure { margin: 2px 0 0; font-size: clamp(44px, 6vw, 60px); line-height: 1; font-weight: 720; letter-spacing: -0.05em; color: var(--ink); }
 .answer-figure small { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); margin-left: 4px; }
 .answer-gauge { position: relative; margin: 14px 0 6px; height: 10px; border-radius: 5px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .answer-gauge i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 5px; transition: width 240ms var(--ease); }
@@ -301,7 +301,7 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .headline-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px !important; }
 .headline-copy { display: flex; align-items: center; gap: 10px; margin-top: 12px !important; }
 .headline-copy .aside, .headline-actions .aside { margin: 0; }
-.headline-cap { padding: 10px 12px; margin: 0 0 14px; border-radius: var(--radius-sm); background: var(--accent-wash); color: #241a8f; }
+.headline-cap { padding: 10px 12px; margin: 0 0 14px; border-radius: var(--radius-sm); background: var(--accent-wash); color: var(--accent-ink); }
 .headline-cap p { margin: 0; }
 .headline-cap .aside { margin-top: 4px; color: #3b3384; }
 .headline-nocap { font-size: 16px !important; white-space: normal !important; }
@@ -310,17 +310,29 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .headline-blocked h2 { margin: 0 0 6px; color: var(--ink); font-size: 16px; }
 
 /* Welcome */
-.welcome-scrim { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: linear-gradient(180deg, rgba(233, 236, 240, 0.35), rgba(21, 23, 28, 0.28)); }
-.welcome { width: min(520px, 100%); padding: 32px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); animation: step-in 260ms var(--ease); }
-.welcome .brand h1 { font-size: 14px; color: var(--muted); }
-.welcome h2 { display: block; margin: 22px 0 0; font-size: 30px; line-height: 1.12; font-weight: 680; letter-spacing: -0.03em; }
-.welcome > p { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
-.welcome-steps { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 10px; counter-reset: s; }
-.welcome-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: baseline; counter-increment: s; }
-.welcome-steps li::before { content: counter(s); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); font-size: 12px; font-weight: 650; }
-.welcome-steps strong { font-weight: 600; }
-.welcome .actions { margin-top: 28px; }
-.welcome .loading-note { margin-top: 12px; display: block; }
+.hero {
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; justify-content: space-between;
+  padding: max(24px, env(safe-area-inset-top)) clamp(20px, 5vw, 64px) max(28px, env(safe-area-inset-bottom));
+  border: 0;
+  /* Sand from the left, so the words read; the city stays visible and turning on the right. */
+  background: linear-gradient(90deg, rgba(246, 242, 234, 0.96) 0%, rgba(246, 242, 234, 0.86) 34%, rgba(246, 242, 234, 0) 68%);
+}
+.hero-top { display: flex; align-items: center; justify-content: space-between; }
+.hero-body { max-width: 600px; margin-bottom: 6vh; animation: hero-in 520ms var(--ease) both; }
+@keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
+.hero h1 { margin: 0; font-size: clamp(34px, 5.4vw, 60px); line-height: 1.02; font-weight: 700; letter-spacing: -0.045em; color: var(--ink); }
+.hero-sub { margin: 18px 0 0; max-width: 34ch; font-size: clamp(16px, 1.6vw, 19px); line-height: 1.45; color: var(--muted); }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 32px; }
+.hero .loading-note { margin: 14px 0 0; color: var(--muted); }
+button.xl { min-height: 56px; padding: 14px 30px; font-size: 17px; font-weight: 650; border-radius: 999px; }
+button.link-button { min-height: 44px; padding: 10px 4px; background: none; box-shadow: none; color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 4px; }
+button.link-button:hover:not(:disabled) { background: none; text-decoration-color: currentColor; }
+
+/* Plotwise wordmark: the mark, the name, and the city as a small tag. */
+.logo { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); }
+.logo-word { font-size: 18px; font-weight: 720; letter-spacing: -0.035em; }
+.logo-city { padding: 2px 8px; border-radius: 999px; background: var(--sand); color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; }
+.panel-head .logo-word { font-size: 16.5px; }
 
 /* Glossary */
 .glossary-open { width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%; font-weight: 650; flex-shrink: 0; }
@@ -330,7 +342,7 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .term-link:active:not(:disabled) { transform: none; }
 dialog.glossary { width: min(680px, 92vw); max-height: 86vh; padding: 0; border: 0; border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); display: flex; flex-direction: column; }
 dialog.glossary:not([open]) { display: none; }
-dialog.glossary::backdrop { background: rgba(21, 23, 28, 0.35); }
+dialog.glossary::backdrop { background: rgba(60, 44, 28, 0.35); }
 .glossary-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; border-bottom: 1px solid var(--line); }
 .glossary-bar h2 { margin: 0; font-size: 16px; }
 .glossary-body { overflow-y: auto; padding: 6px 22px 22px; line-height: 1.6; }
@@ -370,8 +382,11 @@ button.link.edges-more { margin-top: 10px; font-size: 12.5px; }
 @media (max-width: 760px) {
   .panel, .panel.is-answer, .panel.is-wide { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 58vh; border-radius: var(--radius) var(--radius) 0 0; }
   .panel-head::before { content: ''; display: block; width: 36px; height: 4px; margin: -6px auto 10px; border-radius: 2px; background: var(--line); }
-  .welcome { padding: 24px; }
-  .welcome h2 { font-size: 24px; }
+  /* Phone hero: the words at the bottom over a sand wash, the city turning above. */
+  .hero { background: linear-gradient(0deg, rgba(246, 242, 234, 0.97) 0%, rgba(246, 242, 234, 0.9) 48%, rgba(246, 242, 234, 0) 78%); }
+  .hero-body { margin-bottom: 0; }
+  .hero-actions { flex-direction: column; align-items: stretch; }
+  button.xl { width: 100%; }
   .headline-figures { grid-template-columns: 1fr 1fr; }
   .headline-limit { grid-column: 1 / -1; }
   .wide-toggle { display: none; }
@@ -401,7 +416,11 @@ button.link.edges-more { margin-top: 10px; font-size: 12.5px; }
   background: radial-gradient(ellipse 75% 70% at 60% 50%, transparent 55%, rgba(60, 56, 50, 0.12) 100%);
 }
 
-/* The answer at a glance under the gauge: four small figures in one row. */
-.answer-row { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 22px; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
-.answer-row dt { font-size: 12px; color: var(--muted); }
-.answer-row dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Answer screen: the envelope's height and storeys as chips under the number. */
+.answer-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.answer-chips li { padding: 6px 12px; border-radius: 999px; background: var(--sand); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.answer-designs { padding-top: 6px; }
+.details > .tabs { border-top: 1px solid var(--line); }
+.reasons .answer-gauge { margin-top: 4px; }
+/* The landing page shows the city alone: no map controls until a plot is being picked. */
+.app.is-landing .maplibregl-ctrl-top-right, .app.is-landing .maplibregl-ctrl-bottom-right { display: none; }

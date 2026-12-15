@@ -10,15 +10,16 @@ import { EMPTY_PLOT, matchRoad, plotReducer, type RoadHint } from './plotModel'
 import { readZone } from './zone'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
 import { Results } from './Results'
-import { Summary } from './Summary'
+import { Reasons, Summary } from './Summary'
 import { DesignsPane } from './DesignsPane'
 import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
-import { toDesignView, WORST_CASE } from './design-ui'
+import { DesignCards, toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
+import { Logo } from './Logo'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
@@ -47,9 +48,9 @@ const TURN_HINT =
 const ORDER: WizardStep[] = STEPS.map((s) => s.id)
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'answer', label: 'Answer' },
+  { id: 'answer', label: 'Why' },
   { id: 'rules', label: 'Rules' },
-  { id: 'designs', label: 'Designs' },
+  { id: 'designs', label: 'Design checks' },
 ]
 
 const NO_SOLIDS: SolidSlab[] = []
@@ -101,6 +102,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('answer')
   const [wide, setWide] = useState(false)
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
+  // The answer screen's details (why, rules, design checks): closed until asked for.
+  const [detailsOpen, setDetailsOpen] = useState(false)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
@@ -275,8 +278,9 @@ export default function App() {
     () => roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' })),
     [roads],
   )
+  // Picking the card already on the map takes it off again, back to the envelope.
   const onSelectDesign = useCallback((id: string) => {
-    setPickedDesign(id)
+    setPickedDesign((was) => (was === id ? null : id))
     setFocus(null)
   }, [])
 
@@ -327,7 +331,8 @@ export default function App() {
   }
 
   const onAnswer = current === 'answer'
-  const shown = onAnswer && tab === 'designs' ? selected : null
+  // A design is on the map once its card is picked, or while its checks are open in the details.
+  const shown = onAnswer && (pickedDesign !== null || (detailsOpen && tab === 'designs')) ? selected : null
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
   const { collapsed, toggle: togglePanel } = usePanelCollapse(step !== 'welcome')
   // Focus follows the panel: to the pill when it collapses, back to the hide button when it opens.
@@ -390,13 +395,14 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={step === 'welcome' ? 'app is-landing' : 'app'}>
       <MapView
         mode={mode}
         plot={ring}
         roads={plot.roads}
         buildings={site.buildings}
         replaced={replaced}
+        showcase={step === 'welcome'}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         crossing={mark?.at ?? null}
         design={shown}
@@ -415,31 +421,18 @@ export default function App() {
         handleRef={handle}
       />
       {step === 'welcome' ? (
-        <div className="welcome-scrim">
-          <section className="welcome" aria-labelledby="welcome-title">
-            <div className="brand"><h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1><GlossaryButton /></div>
-            <h2 id="welcome-title">See how much you can build on a Bangkok plot.</h2>
-            <p>The 2013 Bangkok plan and the building law, applied to your plot storey by storey. Every number comes with the rule behind it.</p>
-            <ol className="welcome-steps">
-              <li><span><strong>Draw the plot</strong> on the map, or use the demo plot near Asok.</span></li>
-              <li><span><strong>Mark the road</strong> edges and their widths.</span></li>
-              <li><span><strong>Pick the building type</strong>, and get the floor area, the 3D envelope and four designs checked rule by rule.</span></li>
-            </ol>
-            <div className="actions">
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-top">
+            <Logo />
+            <GlossaryButton />
+          </div>
+          <div className="hero-body">
+            <h1 id="hero-title">See what you can build on any Bangkok plot in 30 seconds.</h1>
+            <p className="hero-sub">The 2013 city plan and the building law, applied to your plot in 3D.</p>
+            <div className="hero-actions">
               <button
                 type="button"
-                className="primary lg"
-                disabled={!mapReady}
-                onClick={() => {
-                  setIsDemo(handle.current?.loadPlot(DEMO) ?? false)
-                  go('road')
-                }}
-              >
-                Try the demo
-              </button>
-              <button
-                type="button"
-                className="lg"
+                className="primary xl"
                 disabled={!mapReady}
                 onClick={() => {
                   setIsDemo(false)
@@ -447,12 +440,23 @@ export default function App() {
                   go('plot')
                 }}
               >
-                Draw my own plot
+                Pick a plot
+              </button>
+              <button
+                type="button"
+                className="link-button"
+                disabled={!mapReady}
+                onClick={() => {
+                  setIsDemo(handle.current?.loadPlot(DEMO) ?? false)
+                  go('road')
+                }}
+              >
+                Try an example
               </button>
             </div>
-            {!mapReady && <span className="loading-note" role="status">Loading the map…</span>}
-          </section>
-        </div>
+            {!mapReady && <p className="loading-note" role="status">Loading the city…</p>}
+          </div>
+        </section>
       ) : (
         current && meta && (
           <>
@@ -463,10 +467,10 @@ export default function App() {
               <span>{STEPS[at].label}{headline && ` · ${headline}`}</span>
             </button>
           )}
-          <aside id="panel" className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label="Bangkok Buildable" inert={collapsed}>
+          <aside id="panel" className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label="Plotwise" inert={collapsed}>
             <header className="panel-head">
               <div className="brand">
-                <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
+                <Logo as="p" size={22} />
                 <div className="brand-actions">
                   <button type="button" ref={hideRef} className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
                     <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
@@ -494,51 +498,64 @@ export default function App() {
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  <div
-                    className="tabs"
-                    role="tablist"
-                    aria-label="Results"
-                    onKeyDown={(e) => {
-                      // Arrow keys move between the tabs, as a tab list should.
-                      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-                      const i = TABS.findIndex((t) => t.id === tab)
-                      const t = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
-                      e.preventDefault()
-                      e.currentTarget.querySelector<HTMLElement>(`#tab-${t}`)?.focus()
-                      showTab(t)
-                    }}
-                  >
-                    {TABS.map((t) => (
-                      <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-controls="tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-selected={tab === t.id} onClick={() => showTab(t.id)}>
-                        {t.label}{t.id === 'designs' && designViews.length ? ` (${designViews.length})` : ''}
-                      </button>
-                    ))}
-                  </div>
-                  <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-                    {/* Kept mounted on the other tabs, so the explanation keeps its AI switch and answer. */}
-                    <div hidden={tab !== 'answer'}>
-                      <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected}>
-                        <ExplainPanel facts={explainFacts} showDesigns headless />
-                        <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
-                      </Summary>
-                      <p className="aside map-hint">{TURN_HINT}</p>
+                  <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => setDetailsOpen(!detailsOpen)} />
+                  {/* No figure to headline (measuring, rejected, no buildable area): the outcome says why, in the open. */}
+                  {panelResult?.status !== 'ok' && (
+                    <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                  )}
+                  {panelResult?.status === 'ok' && designViews.length > 0 && (
+                    <section className="answer-designs">
+                      <DesignCards compact designs={designViews} selectedId={pickedDesign} onSelect={onSelectDesign} />
+                    </section>
+                  )}
+                  <div id="answer-details" className="details" hidden={!detailsOpen}>
+                    <div
+                      className="tabs"
+                      role="tablist"
+                      aria-label="Details"
+                      onKeyDown={(e) => {
+                        // Arrow keys move between the tabs, as a tab list should.
+                        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                        const i = TABS.findIndex((t) => t.id === tab)
+                        const t = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
+                        e.preventDefault()
+                        e.currentTarget.querySelector<HTMLElement>(`#tab-${t}`)?.focus()
+                        showTab(t)
+                      }}
+                    >
+                      {TABS.map((t) => (
+                        <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-controls="tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-selected={tab === t.id} onClick={() => showTab(t.id)}>
+                          {t.label}
+                        </button>
+                      ))}
                     </div>
-                    {tab === 'designs' ? (
-                      <DesignsPane
-                        gate={gate}
-                        updating={(costsWorking || drag !== null) && designsState !== null}
-                        state={designsState}
-                        designs={designViews}
-                        selected={selected}
-                        focusedLineId={focusedLine}
-                        moment={moment}
-                        onSelect={onSelectDesign}
-                        onFocusLine={onFocusLine}
-                        onMoment={setMoment}
-                      />
-                    ) : tab === 'rules' ? (
-                      <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
-                    ) : null}
+                    <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+                      {/* Kept mounted on the other tabs, so the explanation keeps its AI switch and answer. */}
+                      <div hidden={tab !== 'answer'}>
+                        <Reasons result={panelResult} costs={input ? costs : null} />
+                        <ExplainPanel facts={explainFacts} showDesigns headless />
+                        {panelResult?.status === 'ok' && (
+                          <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                        )}
+                        <p className="aside map-hint">{TURN_HINT}</p>
+                      </div>
+                      {tab === 'designs' ? (
+                        <DesignsPane
+                          gate={gate}
+                          updating={(costsWorking || drag !== null) && designsState !== null}
+                          state={designsState}
+                          designs={designViews}
+                          selected={selected}
+                          focusedLineId={focusedLine}
+                          moment={moment}
+                          onSelect={onSelectDesign}
+                          onFocusLine={onFocusLine}
+                          onMoment={setMoment}
+                        />
+                      ) : tab === 'rules' ? (
+                        <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                      ) : null}
+                    </div>
                   </div>
                 </>
               ) : (

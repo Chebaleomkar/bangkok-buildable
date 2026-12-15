@@ -6,6 +6,8 @@ type Props = {
   designs: readonly DesignView[]
   selectedId: string | null
   onSelect: (id: string) => void
+  /** The answer screen's short form: the elevation, the name, pass or fail, floor area and height. */
+  compact?: boolean
 }
 
 const orNone = (v: string | null) => v ?? <span className="dui-pending">{NO_FIGURE}</span>
@@ -37,11 +39,11 @@ const unmeasuredOf = (d: DesignView) => d.lines.filter((l) => l.notChecked).map(
 const whatIfOf = (d: DesignView) => d.notes.find((n) => n.startsWith('You switched off'))
 
 /** One card per option, stacked, so all options fit the side panel without scrolling sideways. */
-export const DesignCards = memo(function DesignCards({ designs, selectedId, onSelect }: Props) {
+export const DesignCards = memo(function DesignCards({ designs, selectedId, onSelect, compact = false }: Props) {
   const tallest = Math.max(1, ...designs.map((d) => d.elevation.heightM))
   const widest = Math.max(1, ...designs.map((d) => d.elevation.frontageM))
   const scale = Math.min((ELEV_H - 12) / tallest, (ELEV_W - 8) / widest)
-  const figures: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
+  const allFigures: { label: string; cell: (d: DesignView) => React.ReactNode }[] = [
     { label: 'Gross floor area', cell: (d) => fmtArea(d.area.gfaM2) },
     { label: 'FAR used / allowed', cell: (d) => <>{fmtRatio(d.area.farUsed)}<span className="dui-of"> / {fmtFarAllowed(d.area.farAllowed)}</span></> },
     { label: 'Height', cell: (d) => fmtHeightFloors(d.area.heightM, d.area.floors) },
@@ -50,13 +52,14 @@ export const DesignCards = memo(function DesignCards({ designs, selectedId, onSe
     { label: 'Parking spaces', cell: (d) => fmtInt(d.area.parking.spaces) },
     { label: 'Construction cost (estimate)', cell: (d) => orNone(fmtCost(d.area.costThb)) },
   ]
+  const figures = compact ? allFigures.filter((f) => f.label === 'Gross floor area' || f.label === 'Height') : allFigures
   // Unmeasured parts every placed option shares are said once, below the cards.
   const lists = designs.map(unmeasuredOf)
   const placedLists = lists.filter((_, i) => designs[i].volumes.length > 0)
   const shared = placedLists[0]?.filter((l) => placedLists.every((x) => x.includes(l))) ?? []
   return (
-    <div className="dui">
-      <p className="dui-caption">{designs.length} options, elevations on one scale. Pick one to see it on the map.</p>
+    <div className={compact ? 'dui is-compact' : 'dui'}>
+      <p className="dui-caption">{compact ? 'Designs that fit. Pick one to see it on the map.' : `${designs.length} options, elevations on one scale. Pick one to see it on the map.`}</p>
       <ul className="dui-cards">
         {designs.map((d, i) => {
           const selected = d.id === selectedId
@@ -70,7 +73,10 @@ export const DesignCards = memo(function DesignCards({ designs, selectedId, onSe
               <button type="button" className="dui-option-btn" onClick={() => onSelect(d.id)} aria-pressed={selected} title={d.summary}>
                 <Elevation design={d} scale={scale} />
                 <span className="dui-card-body">
-                  <span className="dui-option-name">{d.name}</span>
+                  <span className="dui-option-name">
+                    {d.name}
+                    {placed && <span className={d.pass ? 'dui-verdict is-pass' : 'dui-verdict is-fail'} aria-label={d.pass ? 'Passes' : 'Fails'}>{d.pass ? '✓' : '✕'}</span>}
+                  </span>
                   <span className={d.pass || !placed ? 'dui-passcount' : 'dui-passcount has-fail'}>
                     {!placed
                       ? 'Not placed on this plot'
@@ -91,7 +97,7 @@ export const DesignCards = memo(function DesignCards({ designs, selectedId, onSe
                   )}
                 </span>
               </button>
-              {placed && own.length > 0 && (
+              {!compact && placed && own.length > 0 && (
                 <details className="dui-unmeasured">
                   <summary>Not measured for this option ({own.length})</summary>
                   <ul>{own.map((l) => <li key={l}>{l}</li>)}</ul>
@@ -101,13 +107,13 @@ export const DesignCards = memo(function DesignCards({ designs, selectedId, onSe
           )
         })}
       </ul>
-      {shared.length > 0 && (
+      {!compact && shared.length > 0 && (
         <details className="dui-unmeasured dui-footnote">
           <summary>{shared.length} parts are not measured for any option</summary>
           <ul>{shared.map((l) => <li key={l}>{l}</li>)}</ul>
         </details>
       )}
-      <p className="dui-footnote">Saleable area, yield, parking and cost rest on market assumptions. See the area statement.</p>
+      {!compact && <p className="dui-footnote">Saleable area, yield, parking and cost rest on market assumptions. See the area statement.</p>}
     </div>
   )
 })

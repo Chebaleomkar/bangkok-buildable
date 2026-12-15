@@ -225,7 +225,7 @@ export function transitLayers(at: Placement) {
   ]
 }
 
-/** A soft indigo glow along the closed plot outline, under the buildings, so the plot reads as the hero. */
+/** A soft accent glow along the closed plot outline, under the buildings, so the plot reads as the hero. */
 export function plotGlowLayer(plot: Pt[], at: Placement) {
   return new PathLayer<Pt[]>({
     id: 'plot-glow',

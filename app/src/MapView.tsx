@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ViewControl } from './viewControl'
+import { createOrbit } from './orbit'
 import { styleAsModel, GROUND_RGB } from './mapStyle'
 import { cameraFor, PITCH, type View } from './camera'
 import * as maplibregl from 'maplibre-gl'
@@ -48,6 +49,8 @@ type Props = {
   buildings: Building[]
   /** Ids of the buildings inside the closed plot outline: the new building would replace them. */
   replaced: ReadonlySet<number>
+  /** The landing page: the city turns slowly behind the hero (not under reduced motion). */
+  showcase: boolean
   solids: SolidSlab[]
   crossing: Pt | null
   /** The selected concept design: drawn in 3D, and the envelope dims behind it. */
@@ -110,6 +113,7 @@ export function MapView(props: Props) {
   /** Set when a plot is loaded or drawn: the first envelope for it then gets the camera fitted to its height. */
   const fitPending = useRef(false)
   const [beforeId, setBeforeId] = useState<string>()
+  const [mapReady, setMapReady] = useState(false)
   // The user's own camera choice from the view button, kept only while the mode it was made in lasts.
   const [choice, setChoice] = useState<{ mode: DrawMode; view: View } | null>(null)
   const camera = cameraFor(mode, choice?.mode === mode ? choice.view : null)
@@ -383,6 +387,7 @@ export function MapView(props: Props) {
       }
       Object.assign(window, { __gm: { map, draw, deck } })
       cb.current.onReady()
+      setMapReady(true)
     })
 
     return () => {
@@ -544,6 +549,15 @@ export function MapView(props: Props) {
     map.easeTo({ center: map.unproject([width / 2 + p.x - target.x, height / 2 + p.y - target.y]), duration: 250 })
     map.once('moveend', () => fitEnvelopeRef.current())
   }, [props.inset])
+
+  // The landing page's slow turn of the city. Started once the map is ready; stopped when the hero goes.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!props.showcase || !mapReady || !map || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const orbit = createOrbit(map, () => {})
+    orbit.start()
+    return () => orbit.stop()
+  }, [props.showcase, mapReady])
 
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 

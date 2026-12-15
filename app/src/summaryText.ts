@@ -21,7 +21,7 @@ export type SummaryFacts = {
 /** Plain text for a client email: the headline, then the selected design's area statement. */
 export function summaryText(f: SummaryFacts): string {
   const lines = [
-    'Bangkok Buildable: what the 2013 Bangkok plan and building law allow on this plot',
+    'Plotwise (Bangkok): what the 2013 Bangkok plan and building law allow on this plot',
     `Prepared ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`,
     '',
     `Zone: ${f.zoneLabel}`,

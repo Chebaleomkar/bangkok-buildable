@@ -8,7 +8,7 @@ import { runAnalyze, runCosts } from './engineBridge'
 import { buildFacts } from './explain/facts'
 import { ruleBased } from './explain/ruleBased'
 import { Results } from './Results'
-import { Summary } from './Summary'
+import { Reasons, Summary } from './Summary'
 import { GlossaryProvider } from './Glossary'
 import { AreaStatement, Checklist, DesignCards, toDesignView } from './design-ui'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
@@ -72,11 +72,14 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
   const lines: string[] = []
   const render = (node: React.ReactNode) => lines.push(...visible(renderToStaticMarkup(<GlossaryProvider>{node}</GlossaryProvider>)))
 
-  // The answer tab as App mounts it: the Results answer part inside the Summary.
+  // The answer screen as App mounts it: the headline, the outcome, the compact cards and the details' reasons.
   const answerTab = (
-    <Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null}>
+    <>
+      <Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null} detailsOpen={false} detailsId="d" onDetails={noop} />
       <Results part="answer" result={result} error={null} defaults={[]} costs={costs} enabled={new Set(input.enabledRules ?? RULE_IDS)} onToggleRule={noop} />
-    </Summary>
+      <DesignCards compact designs={designs} selectedId={null} onSelect={noop} />
+      <Reasons result={result} costs={costs} />
+    </>
   )
   const answerLines = visible(renderToStaticMarkup(<GlossaryProvider>{answerTab}</GlossaryProvider>))
   lines.push(...answerLines)
