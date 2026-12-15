@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, type EngineInput } from '../src';
 import { ring, type XY } from './fixtures';
+import { limitMs, limitNote } from './perfBudget';
 
 describe('9. performance', () => {
   // A concave 12-vertex plot about 120 × 150 m with two road edges. The roads are wide enough
@@ -28,7 +29,7 @@ describe('9. performance', () => {
       times.push(performance.now() - t0);
     }
     times.sort((a, b) => a - b);
-    console.log(`analyze, 12 vertices, 60 storeys: median ${times[4]!.toFixed(1)} ms, min ${times[0]!.toFixed(1)} ms, max ${times[8]!.toFixed(1)} ms`);
-    expect(times[4]!).toBeLessThan(50);
+    console.log(`analyze, 12 vertices, 60 storeys: median ${times[4]!.toFixed(1)} ms, min ${times[0]!.toFixed(1)} ms, max ${times[8]!.toFixed(1)} ms. ${limitNote(50)}`);
+    expect(times[4]!).toBeLessThan(limitMs(50));
   });
 });

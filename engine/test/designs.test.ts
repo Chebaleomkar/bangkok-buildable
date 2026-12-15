@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyze, check, generateDesigns, GEOMETRIC_CHECK_IDS, parkingRequired, ZONES, type Design, type EngineInput, type LonLat } from '../src';
 import { RECT_40x60, rectangle, ring, toLonLat, type XY } from './fixtures';
+import { limitMs, limitNote } from './perfBudget';
 
 const designsFor = (input: EngineInput, options?: Parameters<typeof generateDesigns>[2]) => generateDesigns(input, analyze(input), options);
 const geometricFails = (d: Design) => d.check.lines.filter((l) => l.pass === false && GEOMETRIC_CHECK_IDS.includes(l.ruleId)).map((l) => l.ruleId);
@@ -307,9 +308,9 @@ describe('6. performance', () => {
     const wide = median({ plot: ring(plot), roads: [{ edgeIndex: 0, rowWidthM: 60 }, { edgeIndex: 1, rowWidthM: 60 }], zone: 'ย.10', buildingType: 'condo', assumptions: { maxStoreys: 60 } });
     // Narrow roads make B49 step the envelope at every storey, which is the most volumes the max design can have.
     const narrow = median({ plot: ring(plot), roads: [{ edgeIndex: 0, rowWidthM: 18 }, { edgeIndex: 1, rowWidthM: 18 }], zone: 'ย.10', buildingType: 'condo' });
-    console.log(`generateDesigns, 12 vertices: median ${wide.toFixed(1)} ms with 60 m roads, ${narrow.toFixed(1)} ms with 18 m roads`);
-    expect(wide).toBeLessThan(150);
-    expect(narrow).toBeLessThan(150);
+    console.log(`generateDesigns, 12 vertices: median ${wide.toFixed(1)} ms with 60 m roads, ${narrow.toFixed(1)} ms with 18 m roads. ${limitNote(150)}`);
+    expect(wide).toBeLessThan(limitMs(150));
+    expect(narrow).toBeLessThan(limitMs(150));
   });
 });
 
