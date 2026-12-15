@@ -184,7 +184,13 @@ export default function App() {
       setBakedSite((was) => was ?? next)
       setSite(next)
     }, setSiteStatus)
-    loadOpenLand().then(setOpenLand, (e) => console.error('open land failed to load', e))
+    loadOpenLand().then(
+      (land) => {
+        setOpenLand(land)
+        ;(window as { plotwiseBoot?: { progress(p: number): void } }).plotwiseBoot?.progress(0.7)
+      },
+      (e) => console.error('open land failed to load', e),
+    )
     return () => {
       clients.current?.analyze.dispose()
       clients.current?.costs.dispose()
@@ -586,7 +592,11 @@ export default function App() {
           onRevert={onRevert}
           onDragging={onDragging}
           onEdgeClick={toggleRoad}
-          onReady={() => setMapReady(true)}
+          onReady={() => {
+          setMapReady(true)
+          // The page's own loader (index.html) fades out once the map is ready.
+          ;(window as { plotwiseBoot?: { done(): void } }).plotwiseBoot?.done()
+        }}
           onDrawCorners={setDrawCorners}
           handleRef={handle}
         />
