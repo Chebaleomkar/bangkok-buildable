@@ -114,7 +114,7 @@ describe('abuse protection', () => {
   const env = { EXPLAIN_API_KEY: KEY, EXPLAIN_PROVIDER: 'groq' }
 
   it('lets POST through only from the production site, localhost and 127.0.0.1', async () => {
-    for (const o of ['https://bangkok-buildable-delta.vercel.app', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://localhost']) expect(originAllowed(o, {})).toBe(true)
+    for (const o of ['https://plotwise-bangkok.vercel.app', 'https://bangkok-buildable-delta.vercel.app', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://localhost']) expect(originAllowed(o, {})).toBe(true)
     for (const o of [null, '', 'null', 'https://evil.example', 'http://localhost.evil.example', 'https://bangkok-buildable-delta.vercel.app.evil.example', 'http://bangkok-buildable-delta.vercel.app']) expect(originAllowed(o, {})).toBe(false)
 
     const up = groqOk('x')

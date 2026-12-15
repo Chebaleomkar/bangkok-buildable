@@ -45,7 +45,7 @@ const ANTHROPIC_DEFAULT_MODEL = 'claude-sonnet-5-5'
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const GROQ_URL = 'https://api.groq.com/openai/v1'
 const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b'
-const PRODUCTION_ORIGIN = 'https://bangkok-buildable-delta.vercel.app'
+const PRODUCTION_ORIGIN = 'https://plotwise-bangkok.vercel.app,https://bangkok-buildable-delta.vercel.app'
 
 export const SYSTEM_PROMPT =
   'You rewrite a zoning explanation for a Bangkok property developer. You only rephrase the text you are given: you never interpret it, and you never add, drop or change a fact.'

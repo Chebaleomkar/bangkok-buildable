@@ -11,7 +11,7 @@ Road widths are never guessed. A road side with a sourced width (Sukhumvit Road,
 
 The repo and the live URL keep the project's first name, bangkok-buildable.
 
-**Live:** https://bangkok-buildable-delta.vercel.app
+**Live:** https://plotwise-bangkok.vercel.app (also https://bangkok-buildable-delta.vercel.app)
 
 ## Try it in 60 seconds
 

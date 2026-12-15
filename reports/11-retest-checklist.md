@@ -17,7 +17,7 @@ cd app && VITE_QA=1 npm run build && npm run preview
 
 Then open the preview with `?anyplot=1` in the address. A "QA: open-land check off" badge shows, and drawing and reshaping skip the open-land check. Every other rule and number is unchanged. Run all other steps, and the open-land refusals in steps 13 and 23, without the switch. On the live site `?anyplot=1` must do nothing: no badge, and an outline onto a building is still refused. The switch is QA-only and is not in production builds.
 
-0. Identity: the URL is bangkok-buildable-delta.vercel.app, never bangkok-buildable.vercel.app. /site/buildings.geojson returns 200. Note the assets/index-*.js hash. The tab title starts "Plotwise · Bangkok". Keep the tab in front: a hidden tab gives a blank map, which is not a bug.
+0. Identity: the URL is plotwise-bangkok.vercel.app (or bangkok-buildable-delta.vercel.app), never bangkok-buildable.vercel.app or plotwise.vercel.app, which are other apps. /site/buildings.geojson returns 200. Note the assets/index-*.js hash. The tab title starts "Plotwise · Bangkok". Keep the tab in front: a hidden tab gives a blank map, which is not a bug.
 1. First run:
    - The landing page shows "See what you can build on any Bangkok plot in 30 seconds.", with **Pick a plot** and **Try an example**. Both stay grey until the map loads ("Loading the city…").
    - The city turns slowly behind it; with reduced motion turned on in the OS, it stays still.
