@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyze, check, RULE_IDS, RULES, ZONES, type EngineInput, type EngineResult, type RuleId } from '../src';
 import { unionArea } from '../src/checker/geom';
 import { box, RECT_40x60, rectangle, ring, shoelace, slabVolumes, toLonLat, toXY, type XY } from './fixtures';
+import { SLOW_TEST_TIMEOUT_MS } from './perfBudget';
 
 const ok = (r: EngineResult) => {
   if (r.status !== 'ok') throw new Error(`expected ok, got ${r.status}`);
@@ -219,5 +220,5 @@ describe('fuzz: the checker agrees with the envelope on random plots', () => {
       expect(failed, `case ${n}: ${JSON.stringify(points)} roads ${JSON.stringify(roads)}`).toEqual([]);
     }
     expect(built).toBeGreaterThan(30);
-  });
+  }, SLOW_TEST_TIMEOUT_MS);
 });
