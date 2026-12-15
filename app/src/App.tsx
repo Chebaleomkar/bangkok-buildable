@@ -229,8 +229,9 @@ export default function App() {
   if (slowRing !== sunPlot) {
     setSunPlot(slowRing)
     if (sunOpen) setSunOpen(false)
-    // A changed plot changes its floors: back to the normal view.
-    if (floor !== null) setFloor(null)
+    // One plot replacing another changes the floors: back to the normal view. (A plot arriving from a link,
+    // where there was none, keeps the link's floor.)
+    if (floor !== null && sunPlot !== null) setFloor(null)
   }
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 

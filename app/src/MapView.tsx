@@ -128,8 +128,11 @@ function sunDirection(moment: SunMoment): [number, number, number] {
 const INK_EDGE: [number, number, number, number] = [92, 64, 40, 178]
 const CORNER_TURN_RAD = (20 * Math.PI) / 180
 
-/** The floor view looks out nearly level: 88° pitch (90° is straight ahead, which MapLibre draws less reliably). */
-const FLOOR_PITCH = 88
+/**
+ * The floor view looks out and a little down, as from a window: 76°. Nearer level the view's centre lands
+ * kilometres away, past the buildings the map has, and MapLibre draws the horizon poorly.
+ */
+const FLOOR_PITCH = 76
 
 /** Matte clay, the colour of an architect's massing model. Faces are shaded by the light, not tinted. */
 const CLAY: [number, number, number] = [240, 237, 231]
@@ -178,13 +181,14 @@ export function MapView(props: Props) {
   // The floor view: the camera at eye height on that floor, looking out level (pitch 88°). Returns false when
   // not in the floor view, so the turn buttons fall back to turning round the plot.
   const floorRef = useRef<FloorView | null>(null)
+  const beforeFloor = useRef<maplibregl.CameraOptions | null>(null)
   const standAt = (bearing: number): boolean => {
     const f = floorRef.current
     const map = mapRef.current
     if (!f || !map) return false
     // MapLibre's near-level pitch can fail to build its matrices (seen at 88° with a roll): try without the roll,
     // then a lower pitch, and never let a camera error take the app down.
-    for (const pitch of [FLOOR_PITCH, 80]) {
+    for (const pitch of [FLOOR_PITCH, 70, 60]) {
       try {
         const { roll: _roll, ...options } = map.calculateCameraOptionsFromCameraLngLatAltRotation(f.at, f.altM, bearing, pitch)
         map.jumpTo(options)
@@ -553,11 +557,12 @@ export function MapView(props: Props) {
   }, [buildings, replaced, camera.flat, at])
 
   const envelopeLayers = useMemo(() => {
-    // Hidden while the outline is drawn or reshaped, so the corner handles stay clear.
+    // Hidden while the outline is drawn or reshaped (the corner handles stay clear), and in the floor view,
+    // where the camera stands inside it.
     const solid = new PolygonLayer<SolidSlab>({
       id: 'envelope',
       ...at,
-      data: camera.flat ? [] : solids,
+      data: camera.flat || props.floorView ? [] : solids,
       getPolygon: (s) => s.polygon,
       getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
@@ -575,7 +580,7 @@ export function MapView(props: Props) {
     const xray = new PolygonLayer<SolidSlab>({
       id: 'envelope-xray',
       ...at,
-      data: dim || camera.flat ? [] : solids.filter((s) => s.withinCap),
+      data: dim || camera.flat || props.floorView ? [] : solids.filter((s) => s.withinCap),
       getPolygon: (s) => s.polygon,
       getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
@@ -586,7 +591,7 @@ export function MapView(props: Props) {
       parameters: { depthCompare: 'always', depthWriteEnabled: false },
     })
     return [solid, xray]
-  }, [solids, dim, at, camera.flat])
+  }, [solids, dim, at, camera.flat, props.floorView])
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
 
@@ -637,7 +642,8 @@ export function MapView(props: Props) {
     fitEnvelopeRef.current = () => {
       const map = mapRef.current
       const ring = cb.current.plot
-      if (!map || !ring?.length) return
+      // The floor view owns the camera until it is left.
+      if (!map || !ring?.length || floorRef.current) return
       // The plot's centre goes to the middle of the free map (beside the panel, above the sheet), and the
       // camera zooms out (never in) until every slab's top ring, or the plot itself, fits there.
       const points = solids.length
@@ -682,12 +688,18 @@ export function MapView(props: Props) {
     const was = floorRef.current
     floorRef.current = props.floorView
     if (props.floorView) {
+      // Remember the normal view, to put it back exactly on leaving.
+      if (!was) beforeFloor.current = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
       map.setMaxPitch(89)
       standAt(was ? map.getBearing() : props.floorView.bearingDeg)
     } else if (was) {
       map.setMaxPitch(80)
-      map.jumpTo({ pitch: PITCH['3d'] })
-      fitEnvelopeRef.current()
+      if (beforeFloor.current) map.jumpTo(beforeFloor.current)
+      else {
+        map.jumpTo({ pitch: PITCH['3d'] })
+        fitEnvelopeRef.current()
+      }
+      beforeFloor.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- standAt reads refs only
   }, [props.floorView])
@@ -774,11 +786,12 @@ export function MapView(props: Props) {
   useEffect(() => {
     overlay.current?.setProps({
       // Clean view: no labels or markers on the model.
-      layers: props.clean
+      // Clean view and the floor view: no labels or markers on the model.
+      layers: props.clean || props.floorView
         ? [...shadowLayers, buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers]
         : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
     })
-  }, [props.clean, buildingEdges, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [props.clean, props.floorView, buildingEdges, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }
