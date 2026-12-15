@@ -2,6 +2,11 @@
 import type { CheckLine, Design } from '@engine'
 import { elevation, localFrame, type Site } from './locate'
 import type { DesignView, FindingLine, Pin, Position3 } from './types'
+import { RULES, type RuleId } from '@engine'
+import { capital, shortName } from '../wording'
+
+/** A pin's words: the rule's short name ("Height plane from the road"), else the check line's own label. */
+const pinLabel = (line: FindingLine) => capital(line.ruleId in RULES ? shortName(line.ruleId as RuleId, line.label) : line.label)
 
 const BINDING_SLACK_M = 0.05
 const BINDING_SLACK_FRACTION = 0.005
@@ -63,7 +68,7 @@ function pinsFor(raw: readonly CheckLine[], lines: readonly FindingLine[], site:
     const position: Position3 = span
       ? [(span[0][0] + span[1][0]) / 2, (span[0][1] + span[1][1]) / 2, z]
       : (ends[0] ?? (roadMid && ROAD_RULES.has(line.ruleId) ? [roadMid[0], roadMid[1], 0] : [centre[0], centre[1], 0]))
-    pins.push({ lineId: line.id, ruleId: line.ruleId, position, kind, span, stack: 0, atPlot: !where })
+    pins.push({ lineId: line.id, ruleId: line.ruleId, label: pinLabel(line), position, kind, span, stack: 0, atPlot: !where })
   })
   const xy = pins.map((p) => frame.toXY([p.position[0], p.position[1]]))
   pins.forEach((p, i) => {
