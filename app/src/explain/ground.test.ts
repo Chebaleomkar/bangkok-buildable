@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoFacts } from './demoFacts'
-import { extractNumbers, ground } from './ground'
+import { checkRewrite, extractNumbers, factNumbers, ground } from './ground'
 
 const facts = demoFacts()
 const plot = facts.plot.areaM2
@@ -104,5 +104,37 @@ describe('the grounding guard rejects an invented number', () => {
 
   it('a number written in Thai digits', () => {
     rejects('ความสูง ๑๒๓ เมตร', '123')
+  })
+
+  it('a number word up to ten before a unit is checked like the digits', () => {
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+    const known = new Set(factNumbers(facts).filter((n) => n.unit === 'm').map((n) => n.value))
+    const absent = words.findIndex((_, i) => !known.has(i) && i > 0)
+    rejects(`A setback of ${words[absent]} metres.`, `${words[absent]} metres`)
+    expect(extractNumbers('Seven storeys and two-level parking.')).toMatchObject([
+      { value: 7, unit: 'storeys' },
+      { value: 2, unit: 'storeys' },
+    ])
+    // Without a unit it stays a count.
+    accepts('Two rules shape it.')
+  })
+
+  it('digits from other scripts', () => {
+    rejects('A height of １２ m.', '１', '２')
+    rejects('A height of ٣ m.', '٣')
+  })
+})
+
+describe('checkRewrite', () => {
+  const source = '## What you can build\n\nThe plot is 10 m wide.'
+  const f = { width: { value: 10, unit: 'm' } }
+
+  it('passes a rewrite, normalising non-breaking hyphens', () => {
+    expect(checkRewrite('## What you can build\n\nThe plot\u2011is 10 m wide.', f, source)).toEqual({ kind: 'ok', text: '## What you can build\n\nThe plot-is 10 m wide.' })
+  })
+
+  it('reports numbers before wording', () => {
+    expect(checkRewrite('## Other\n\nThe plot is 12 m wide.', f, source)).toEqual({ kind: 'ungrounded', ungrounded: ['12 m'] })
+    expect(checkRewrite('## Other\n\nThe plot is 10 m wide.', f, source)).toEqual({ kind: 'wording', problems: ['the sections differ from the text'] })
   })
 })

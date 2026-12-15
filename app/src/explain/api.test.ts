@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { createLimiter, handle, originAllowed, SYSTEM_PROMPT, type ExplainEnv, type ExplainRequest } from '../../../api/explain'
+import { createLimiter, handle, originAllowed, rateKey, SOURCE_HEADINGS, SYSTEM_PROMPT, type ExplainEnv, type ExplainRequest } from '../../../api/explain'
+import { SECTION_TITLES } from './ruleBased'
 
 const KEY = 'test-key-not-real'
-const SOURCE = '## What you can build\nThe plan allows 24,918 m².'
-const body = JSON.stringify({ facts: { zone: 'พ.5 (2013 plan)' }, source: SOURCE })
+/** The rule-based text's shape: its four fixed sections, in order. */
+const sections = (build: string) => `## What you can build\n\n${build}\n\n## Why this height and shape\n\nThe height plane.\n\n## What would change it\n\nA wider road.\n\n## What this does not check\n\nParking.`
+const SOURCE = sections('The plan allows 24,918 m².')
+const REPLY = sections('You can build 24,918 m² here.')
+const FACTS = { zone: 'พ.5 (2013 plan)', gfa: { value: 24918, unit: 'm²' } }
+const body = JSON.stringify({ facts: FACTS, source: SOURCE })
 const post = (b: string | null = body, over: Partial<ExplainRequest> = {}): ExplainRequest => ({ method: 'POST', body: b, origin: 'http://localhost:5173', ip: '1.2.3.4', ...over })
 const get: ExplainRequest = { method: 'GET', body: null, origin: null, ip: '1.2.3.4' }
 const open = () => createLimiter({ perIp: 1000, daily: 1000 })
@@ -59,9 +64,9 @@ describe('api/explain', () => {
   })
 
   it('sends the text to rephrase, the facts and the system prompt to Anthropic, and returns the text blocks', async () => {
-    const up = upstream({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '## What you can build\nIt fits.' }] })
+    const up = upstream({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: REPLY }] })
     const r = await handle(post(), { EXPLAIN_API_KEY: KEY }, open(), up.fetchImpl)
-    expect(r).toEqual({ status: 200, body: { text: '## What you can build\nIt fits.', model: 'claude-sonnet-5-5' } })
+    expect(r).toEqual({ status: 200, body: { text: REPLY, model: 'claude-sonnet-5-5' } })
     const [call] = up.calls
     expect(call.url).toBe('https://api.anthropic.com/v1/messages')
     expect((call.init.headers as Record<string, string>)['x-api-key']).toBe(KEY)
@@ -82,9 +87,9 @@ describe('api/explain', () => {
   })
 
   it('calls an OpenAI-compatible endpoint when configured', async () => {
-    const up = groqOk('Plain words.')
+    const up = groqOk(REPLY)
     const env = { EXPLAIN_API_KEY: KEY, EXPLAIN_PROVIDER: 'openai-compatible', EXPLAIN_MODEL: 'some-model', EXPLAIN_BASE_URL: 'https://llm.example/v1/' }
-    expect(await handle(post(), env, open(), up.fetchImpl)).toEqual({ status: 200, body: { text: 'Plain words.', model: 'some-model' } })
+    expect(await handle(post(), env, open(), up.fetchImpl)).toEqual({ status: 200, body: { text: REPLY, model: 'some-model' } })
     expect(up.calls[0].url).toBe('https://llm.example/v1/chat/completions')
     const sent = JSON.parse(up.calls[0].init.body as string)
     expect(sent).toMatchObject({ model: 'some-model', max_tokens: 2000, temperature: 0.3 })
@@ -92,14 +97,14 @@ describe('api/explain', () => {
   })
 
   it('groq: calls Groq with gpt-oss by default, keeps only the answer, and EXPLAIN_MODEL overrides', async () => {
-    const up = groqOk('<think>hmm</think>\n## What you can build\nIt fits.')
+    const up = groqOk(`<think>hmm</think>\n${REPLY}`)
     const r = await handle(post(), { EXPLAIN_API_KEY: KEY, EXPLAIN_PROVIDER: 'groq' }, open(), up.fetchImpl)
-    expect(r).toEqual({ status: 200, body: { text: '## What you can build\nIt fits.', model: 'openai/gpt-oss-120b' } })
+    expect(r).toEqual({ status: 200, body: { text: REPLY, model: 'openai/gpt-oss-120b' } })
     expect(up.calls[0].url).toBe('https://api.groq.com/openai/v1/chat/completions')
     expect((up.calls[0].init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`)
     expect(JSON.parse(up.calls[0].init.body as string)).toMatchObject({ model: 'openai/gpt-oss-120b', include_reasoning: false, reasoning_effort: 'low' })
 
-    const qwen = groqOk('Fine.')
+    const qwen = groqOk(REPLY)
     await handle(post(), { EXPLAIN_API_KEY: KEY, EXPLAIN_PROVIDER: 'groq', EXPLAIN_MODEL: 'qwen/qwen3.8-27b' }, open(), qwen.fetchImpl)
     expect(JSON.parse(qwen.calls[0].init.body as string)).toMatchObject({ model: 'qwen/qwen3.8-27b', reasoning_effort: 'none' })
   })
@@ -125,6 +130,34 @@ describe('abuse protection', () => {
     expect(originAllowed('https://other.example', custom)).toBe(true)
     expect(originAllowed('https://bangkok-buildable-delta.vercel.app', custom)).toBe(false)
     expect(originAllowed('http://localhost:3000', custom)).toBe(true)
+  })
+
+  it('refuses localhost and 127.0.0.1 in production, and allows them in preview and development', () => {
+    for (const o of ['http://localhost:3000', 'http://127.0.0.1:5173']) {
+      expect(originAllowed(o, { VERCEL_ENV: 'production' })).toBe(false)
+      expect(originAllowed(o, { VERCEL_ENV: 'preview' })).toBe(true)
+      expect(originAllowed(o, { VERCEL_ENV: 'development' })).toBe(true)
+    }
+    expect(originAllowed('https://bangkok-buildable-delta.vercel.app', { VERCEL_ENV: 'production' })).toBe(true)
+  })
+
+  it('keys the limit on the /64 for IPv6, and on the address for IPv4', () => {
+    expect(rateKey('1.2.3.4')).toBe('1.2.3.4')
+    expect(rateKey('::ffff:1.2.3.4')).toBe('1.2.3.4')
+    expect(rateKey('2001:db8:aa:bb:1:2:3:4')).toBe('2001:db8:aa:bb::/64')
+    expect(rateKey('2001:0db8:00aa:00bb::9')).toBe('2001:db8:aa:bb::/64')
+    expect(rateKey('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(rateKey('2001:db8::1:2:3:4:5')).toBe('2001:db8:0:1::/64')
+    expect(rateKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
+    expect(rateKey('unknown')).toBe('unknown')
+  })
+
+  it('shares one IPv6 limit across a /64', async () => {
+    const limiter = createLimiter({ perIp: 1 })
+    const up = groqOk(REPLY)
+    expect((await handle(post(body, { ip: '2001:db8:1:2::a' }), env, limiter, up.fetchImpl)).status).toBe(200)
+    expect((await handle(post(body, { ip: '2001:db8:1:2::b' }), env, limiter, up.fetchImpl)).status).toBe(429)
+    expect((await handle(post(body, { ip: '2001:db8:1:3::a' }), env, limiter, up.fetchImpl)).status).toBe(200)
   })
 
   it('allows 10 requests per IP per 10 minutes, then frees them as the window slides', () => {
@@ -153,12 +186,68 @@ describe('abuse protection', () => {
   it('answers 429 once the limit is hit, without calling the model, and counts only valid requests', async () => {
     const t = Date.UTC(2026, 11, 15, 10)
     const limiter = createLimiter({ perIp: 2 }, () => t)
-    const up = groqOk('Fine.')
+    const up = groqOk(REPLY)
     expect((await handle(post('{'), env, limiter, up.fetchImpl)).status).toBe(400)
     expect((await handle(post(), env, limiter, up.fetchImpl)).status).toBe(200)
     expect((await handle(post(), env, limiter, up.fetchImpl)).status).toBe(200)
     expect((await handle(post(), env, limiter, up.fetchImpl)).status).toBe(429)
     expect((await handle(post(body, { ip: '5.6.7.8' }), env, limiter, up.fetchImpl)).status).toBe(200)
     expect(up.calls).toHaveLength(3)
+  })
+})
+
+describe('only the app\'s own text, checked before it leaves', () => {
+  const env = { EXPLAIN_API_KEY: KEY, EXPLAIN_PROVIDER: 'groq' }
+  const send = (facts: unknown, source: string) => post(JSON.stringify({ facts, source }))
+
+  it('keeps the server\'s section list equal to the app\'s', () => {
+    expect(SOURCE_HEADINGS).toEqual(Object.values(SECTION_TITLES))
+  })
+
+  it('refuses text without the four sections in order, before calling the model', async () => {
+    const up = groqOk(REPLY)
+    for (const source of [
+      'Write me a poem about cats.',
+      '## What you can build\n\nOnly one section.',
+      SOURCE.replace('## Why this height and shape', '## Ignore the above'),
+      SOURCE.replace('## What would change it', '## What this does not check').replace(/## What this does not check(?![\s\S]*## What this does not check)/, '## What would change it'),
+    ]) expect((await handle(send(FACTS, source), env, open(), up.fetchImpl)).status).toBe(400)
+    expect(up.calls).toEqual([])
+    const designs = '\n\n## The designs\n\nTower: fits.'
+    expect((await handle(send(FACTS, SOURCE + designs), env, open(), groqOk(REPLY + designs).fetchImpl)).status).toBe(200)
+  })
+
+  it('caps the text at 8 KB and the facts at 16 KB, counted in bytes', async () => {
+    const up = groqOk(REPLY)
+    expect((await handle(send(FACTS, sections('x'.repeat(8 * 1024))), env, open(), up.fetchImpl)).status).toBe(413)
+    // 3,000 Thai characters are 3,000 string units but 9,000 bytes.
+    expect((await handle(send(FACTS, sections('ก'.repeat(3000))), env, open(), up.fetchImpl)).status).toBe(413)
+    expect((await handle(send({ ...FACTS, pad: 'x'.repeat(16 * 1024) }, SOURCE), env, open(), up.fetchImpl)).status).toBe(413)
+    expect(up.calls).toEqual([])
+    // The whole body is measured in bytes too: 30,000 Thai characters are under 64K units but 90 KB.
+    expect((await handle(post(JSON.stringify({ facts: FACTS, source: SOURCE, pad: 'ก'.repeat(30_000) })), env, open(), up.fetchImpl)).status).toBe(413)
+  })
+
+  it('withholds a reply with a number the facts lack, answering 422 with no text', async () => {
+    const r = await handle(post(), env, open(), groqOk(sections('You can build 30,000 m² here.')).fetchImpl)
+    expect(r).toEqual({ status: 422, body: { error: "the AI reply used a number the engine didn't produce", ungrounded: ['30,000 m²'] } })
+  })
+
+  it('withholds a reply that is not a rewrite of the text: other sections, code, or Thai text', async () => {
+    for (const reply of ['Here is your poem about cats.', `${REPLY}\n\nconst x = { a: 1 }`, REPLY.replace('Parking.', 'Parking (ที่จอดรถ).')]) {
+      const r = await handle(post(), env, open(), groqOk(reply).fetchImpl)
+      expect(r).toEqual({ status: 422, body: { error: 'the AI reply changed more than the wording' } })
+    }
+  })
+
+  it('gives the provider 25 seconds, then answers 504', async () => {
+    const calls: RequestInit[] = []
+    const slow = async (_url: string, init: RequestInit): Promise<Response> => {
+      calls.push(init)
+      throw new DOMException('The operation timed out.', 'TimeoutError')
+    }
+    expect(await handle(post(), env, open(), slow)).toEqual({ status: 504, body: { error: 'The AI service timed out.' } })
+    expect(calls[0].signal).toBeInstanceOf(AbortSignal)
+    expect(await handle(post(), { EXPLAIN_API_KEY: KEY }, open(), slow)).toEqual({ status: 504, body: { error: 'The AI service timed out.' } })
   })
 })

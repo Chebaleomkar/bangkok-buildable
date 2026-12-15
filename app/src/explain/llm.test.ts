@@ -1,9 +1,9 @@
 import { renderToString } from 'react-dom/server'
 import { createElement } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { demoFacts } from './demoFacts'
 import { ExplainPanel } from './ExplainPanel'
-import { checkReply, parseSections } from './llm'
+import { aiExplain, checkReply, parseSections } from './llm'
 
 const facts = demoFacts()
 const allowed = facts.allowed.maxGfaM2!.text
@@ -56,5 +56,32 @@ describe('parseSections on Markdown a model adds anyway', () => {
   it('drops horizontal rules and the asterisks of italics', () => {
     const doc = parseSections('## What you can build\nOne.\n\n---\n\n*Assumption, not yet confirmed*: FAR counts parking.\n- **Road (B49)** - *Trade-off*: less, 2 × 3 m.')
     expect(doc.sections[0].paragraphs).toEqual(['One.', 'Assumption, not yet confirmed: FAR counts parking.', 'Road (B49) - Trade-off: less, 2 × 3 m.'])
+  })
+})
+
+describe('aiExplain', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answer = (status: number, json: unknown) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(json), { status })))
+
+  it('shows a reply the server withheld for a number as withheld, and a wording refusal as failed', async () => {
+    answer(422, { error: "the AI reply used a number the engine didn't produce", ungrounded: ['30,000 m²'] })
+    expect(await aiExplain(facts, new AbortController().signal)).toEqual({ kind: 'withheld', ungrounded: ['30,000 m²'] })
+    answer(422, { error: 'the AI reply changed more than the wording' })
+    expect(await aiExplain(facts, new AbortController().signal)).toEqual({ kind: 'failed', message: 'the AI reply changed more than the wording' })
+  })
+
+  it('gives up after its own timeout, and passes the panel\'s abort through', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+      throw new DOMException('The operation timed out.', 'TimeoutError')
+    }))
+    expect(await aiExplain(facts, new AbortController().signal)).toEqual({ kind: 'failed', message: 'the AI service took too long' })
+
+    const abort = new AbortController()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      abort.abort()
+      return init.signal!.throwIfAborted() as never
+    }))
+    await expect(aiExplain(facts, abort.signal)).rejects.toThrow()
   })
 })

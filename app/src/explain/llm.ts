@@ -1,5 +1,5 @@
 import type { ExplainFacts } from './facts'
-import { ground, wordingProblems } from './ground'
+import { checkRewrite } from './ground'
 import { ruleBased, SECTION_TITLES, type ExplainDoc, type ExplainSection, type SectionId } from './ruleBased'
 
 /**
@@ -9,6 +9,8 @@ import { ruleBased, SECTION_TITLES, type ExplainDoc, type ExplainSection, type S
  */
 
 const ENDPOINT = '/api/explain'
+/** The server gives the model 25 seconds; past this the reply is not coming. */
+const TIMEOUT_MS = 35_000
 
 let status: Promise<boolean> | null = null
 
@@ -40,25 +42,26 @@ export async function aiExplain(facts: ExplainFacts, signal: AbortSignal): Promi
   const source = sourceText(facts)
   let res: Response
   try {
-    res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ facts, source }), signal })
+    res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ facts, source }), signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) })
   } catch (e) {
     if (signal.aborted) throw e
+    if (e instanceof DOMException && e.name === 'TimeoutError') return { kind: 'failed', message: 'the AI service took too long' }
     return { kind: 'failed', message: 'the AI service could not be reached' }
   }
-  const body = (await res.json().catch(() => ({}))) as { text?: unknown; error?: unknown }
+  const body = (await res.json().catch(() => ({}))) as { text?: unknown; error?: unknown; ungrounded?: unknown }
+  // The server ran the same guard and withheld the reply.
+  if (res.status === 422 && Array.isArray(body.ungrounded)) return { kind: 'withheld', ungrounded: body.ungrounded.map(String) }
   if (!res.ok || typeof body.text !== 'string') return { kind: 'failed', message: typeof body.error === 'string' ? body.error : `the AI service answered ${res.status}` }
   return checkReply(body.text, facts, source)
 }
 
 /** The guards, applied to the whole reply, headings included: the numbers, then the wording. */
 export function checkReply(reply: string, facts: ExplainFacts, source: string): AiResult {
-  // gpt-oss writes "M33‑4" and "floor‑area" with a non-breaking hyphen; the IDs must read as the text's.
-  const text = reply.replace(/[\u2010\u2011]/g, '-')
-  const g = ground(text, facts)
-  if (!g.ok) return { kind: 'withheld', ungrounded: g.ungrounded }
+  const r = checkRewrite(reply, facts, source)
+  if (r.kind === 'ungrounded') return { kind: 'withheld', ungrounded: r.ungrounded }
   // The panel prints this message, so it names no rule code, Thai text or symbol from the reply.
-  if (wordingProblems(text, source).length) return { kind: 'failed', message: 'the AI reply changed more than the wording' }
-  return { kind: 'ready', doc: parseSections(text) }
+  if (r.kind === 'wording') return { kind: 'failed', message: 'the AI reply changed more than the wording' }
+  return { kind: 'ready', doc: parseSections(r.text) }
 }
 
 const ID_BY_TITLE = new Map(Object.entries(SECTION_TITLES).map(([id, title]) => [title.toLowerCase(), id as SectionId]))

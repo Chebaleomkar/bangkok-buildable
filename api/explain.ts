@@ -4,23 +4,37 @@
  * configured. The key and provider come from server env vars only. Without a key both methods answer
  * 501 { enabled: false }, so the app never shows the AI option.
  *
- * Self-contained on purpose: no npm packages and no imports from app/ or engine/, because Vercel
- * builds this folder on its own. The browser checks the reply (app/src/explain/ground.ts).
+ * No npm packages. The one import is the reply guard (app/src/explain/ground.ts), which has no imports
+ * of its own. The server and the browser both run it, so a script that skips the browser still gets
+ * only a checked rewrite of the app's own text.
  */
+
+import { checkRewrite, headings } from '../app/src/explain/ground'
 
 export interface ExplainEnv {
   EXPLAIN_PROVIDER?: string
   EXPLAIN_API_KEY?: string
   EXPLAIN_MODEL?: string
   EXPLAIN_BASE_URL?: string
-  /** Comma-separated origins allowed to POST, besides localhost and 127.0.0.1. */
+  /** Comma-separated origins allowed to POST, besides localhost and 127.0.0.1 outside production. */
   EXPLAIN_ALLOWED_ORIGINS?: string
+  /** Set by Vercel: 'production', 'preview' or 'development'. */
+  VERCEL_ENV?: string
 }
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** The facts are about 9 KB and the text about 4 KB on the demo plot. Anything far larger is not ours. */
 const MAX_BODY_BYTES = 64 * 1024
+const MAX_SOURCE_BYTES = 8 * 1024
+const MAX_FACTS_BYTES = 16 * 1024
+/** Below the function's maxDuration in vercel.json (30 s), so a slow provider gets a clean 504. */
+const UPSTREAM_TIMEOUT_MS = 25_000
+/**
+ * The rule-based text's section titles, in order (SECTION_TITLES in app/src/explain/ruleBased.ts, kept
+ * equal by a test). The designs section is optional. Text with other headings is not ours to rephrase.
+ */
+export const SOURCE_HEADINGS = ['What you can build', 'Why this height and shape', 'What would change it', 'What this does not check', 'The designs']
 /** Anthropic's adaptive thinking shares this budget. */
 const ANTHROPIC_MAX_TOKENS = 8000
 /** A rewrite of the demo text is about 1,100 tokens; the rest is room for a little reasoning. */
@@ -74,9 +88,24 @@ export function originAllowed(origin: string | null, env: ExplainEnv): boolean {
   } catch {
     return false
   }
-  if ((url.hostname === 'localhost' || url.hostname === '127.0.0.1') && (url.protocol === 'http:' || url.protocol === 'https:')) return true
+  const local = (url.hostname === 'localhost' || url.hostname === '127.0.0.1') && (url.protocol === 'http:' || url.protocol === 'https:')
+  if (local) return env.VERCEL_ENV !== 'production'
   const allowed = (env.EXPLAIN_ALLOWED_ORIGINS?.trim() || PRODUCTION_ORIGIN).split(',').map((o) => o.trim().replace(/\/+$/, ''))
   return allowed.includes(url.origin)
+}
+
+/**
+ * The limiter's key for an address. One IPv6 user usually holds a whole /64, so the key is that
+ * prefix. IPv4, including IPv4-mapped IPv6, is the address itself.
+ */
+export function rateKey(ip: string): string {
+  const addr = ip.replace(/%.*$/, '')
+  if (!addr.includes(':')) return addr
+  const v4 = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(addr)
+  if (v4) return v4[1]
+  const [head, tail] = addr.split('::').map((part) => (part ? part.split(':') : []))
+  const groups = tail ? [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`
 }
 
 export type Verdict = 'ok' | 'ip-limit' | 'daily-limit'
@@ -132,7 +161,7 @@ export async function handle(req: ExplainRequest, env: ExplainEnv, limiter: Limi
   if (req.method !== 'POST') return { status: 405, body: { error: 'Use GET or POST.' } }
   if (!originAllowed(req.origin, env)) return { status: 403, body: { error: 'Origin not allowed.' } }
 
-  if (!req.body || req.body.length > MAX_BODY_BYTES) return { status: 413, body: { error: 'Body missing or too large.' } }
+  if (!req.body || bytes(req.body) > MAX_BODY_BYTES) return { status: 413, body: { error: 'Body missing or too large.' } }
   let parsed: { facts?: unknown; source?: unknown }
   try {
     parsed = JSON.parse(req.body) as typeof parsed
@@ -143,16 +172,34 @@ export async function handle(req: ExplainRequest, env: ExplainEnv, limiter: Limi
   if (!facts || typeof facts !== 'object' || Array.isArray(facts) || typeof source !== 'string' || !source.trim()) {
     return { status: 400, body: { error: 'Expected { facts: {...}, source: "..." }.' } }
   }
+  if (bytes(source) > MAX_SOURCE_BYTES || bytes(JSON.stringify(facts)) > MAX_FACTS_BYTES) return { status: 413, body: { error: 'The text or the facts are too large.' } }
+  if (!isOurText(source)) return { status: 400, body: { error: "The text does not have the explanation's sections." } }
 
-  const verdict = limiter.take(req.ip)
+  const verdict = limiter.take(rateKey(req.ip))
   if (verdict !== 'ok') return { status: 429, body: { error: verdict === 'ip-limit' ? 'Too many requests from this address. Try again in a few minutes.' : 'The daily AI limit is reached. Try again tomorrow.' } }
 
+  let text: string | null
   try {
-    const text = await rewrite(provider, source, facts, fetchImpl)
-    return text ? { status: 200, body: { text, model: provider.model } } : { status: 502, body: { error: 'The model returned no text.' } }
+    text = await rewrite(provider, source, facts, fetchImpl)
   } catch (e) {
+    if (e instanceof Error && e.name === 'TimeoutError') return { status: 504, body: { error: 'The AI service timed out.' } }
     return { status: 502, body: { error: e instanceof Error ? e.message : String(e) } }
   }
+  if (!text) return { status: 502, body: { error: 'The model returned no text.' } }
+  // The browser runs this guard too; running it here means no caller gets an unchecked reply.
+  const check = checkRewrite(text, facts, source)
+  if (check.kind === 'ungrounded') return { status: 422, body: { error: "the AI reply used a number the engine didn't produce", ungrounded: check.ungrounded } }
+  if (check.kind === 'wording') return { status: 422, body: { error: 'the AI reply changed more than the wording' } }
+  return { status: 200, body: { text, model: provider.model } }
+}
+
+const bytes = (s: string) => new TextEncoder().encode(s).length
+
+/** The sections, in order, are the four fixed ones, optionally followed by the designs. */
+function isOurText(source: string): boolean {
+  const got = headings(source).join('|')
+  const want = SOURCE_HEADINGS.map((h) => h.toLowerCase())
+  return got === want.slice(0, 4).join('|') || got === want.join('|')
 }
 
 /** One model call: the rule-based text to rephrase, with the facts for reference. */
@@ -179,6 +226,7 @@ async function callAnthropic(p: Provider, user: string, fetchImpl: Fetch): Promi
       fallbacks: 'default',
       messages: [{ role: 'user', content: user }],
     }),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`Anthropic API ${res.status}`)
   const msg = (await res.json()) as { stop_reason?: string; content?: { type: string; text?: string }[] }
@@ -212,6 +260,7 @@ async function callOpenAiCompatible(p: Provider, user: string, fetchImpl: Fetch)
         { role: 'user', content: user },
       ],
     }),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`Provider API ${res.status}`)
   const msg = (await res.json()) as { choices?: { finish_reason?: string; message?: { content?: string | null } }[] }

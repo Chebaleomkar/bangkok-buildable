@@ -11,12 +11,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runnerImport } from 'vite'
-import { readProvider, rewrite } from '../../api/explain.ts'
 import { wordingProblems } from '../src/explain/ground.ts'
 
 const path = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 const vite = { configFile: false as const, resolve: { alias: { '@engine': path('../../engine/src/index.ts') } } }
 const load = async <T,>(file: string) => (await runnerImport<T>(path(file), vite)).module
+// Through Vite: api/explain.ts imports ground.ts without an extension, as Vercel's build needs.
+const { readProvider, rewrite } = await load<typeof import('../../api/explain.ts')>('../../api/explain.ts')
 const { demoFacts, DEMO_INPUT } = await load<typeof import('../src/explain/demoFacts.ts')>('../src/explain/demoFacts.ts')
 const { checkReply, sourceText } = await load<typeof import('../src/explain/llm.ts')>('../src/explain/llm.ts')
 const { RULE_IDS } = await load<typeof import('../../engine/src/index.ts')>('../../engine/src/index.ts')
