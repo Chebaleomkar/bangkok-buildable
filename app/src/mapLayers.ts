@@ -1,4 +1,5 @@
-import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
+import type { RuleId, RulePrimitive } from '@engine'
 import stationsRaw from '../../research/site/stations.geojson?raw'
 import type { PickingInfo } from '@deck.gl/core'
 import type { Pt } from './geo'
@@ -240,4 +241,88 @@ export function plotGlowLayer(plot: Pt[], at: Placement) {
     jointRounded: true,
     capRounded: true,
   })
+}
+
+/** Rule markers: warm ink for the rules that shape this envelope, faint for the rest; the focused one in the accent. */
+const MARK_INK: [number, number, number] = [92, 64, 40]
+type Marker = RulePrimitive
+const markerColour = (m: Marker, focused: RuleId | null, alpha: number): [number, number, number, number] =>
+  focused !== null && (m.ruleId === focused || (m.kind === 'ground-line' && m.alsoRuleIds.includes(focused)))
+    ? [...ACCENT_RGB, 255]
+    : [...MARK_INK, m.binding ? alpha : alpha * 0.3]
+/** Where a marker's label sits: the middle of its line or ring, at its height. */
+function labelAt(m: Marker): [number, number, number] {
+  const mid = (pts: readonly (readonly number[])[], z = 0): [number, number, number] => [
+    pts.reduce((s, p) => s + p[0], 0) / pts.length,
+    pts.reduce((s, p) => s + p[1], 0) / pts.length,
+    z,
+  ]
+  if (m.kind === 'ground-line') return [...m.path[Math.floor(m.path.length / 2)], 0] as [number, number, number]
+  if (m.kind === 'ceiling') return mid(m.ring, m.z)
+  if (m.kind === 'plane') return mid([m.corners[2], m.corners[3]], (m.corners[2][2] + m.corners[3][2]) / 2)
+  return mid(m.polygons[0][0])
+}
+
+/**
+ * The rules drawn on the model: clearance lines on the ground, the road height planes, the height and floor
+ * area ceilings, and the open space kept free. Labels are click targets for their rule.
+ */
+export function ruleMarkerLayers(markers: readonly Marker[], focused: RuleId | null, at: Placement) {
+  if (markers.length === 0) return []
+  const lines = markers.filter((m): m is Extract<Marker, { kind: 'ground-line' }> => m.kind === 'ground-line')
+  const planes = markers.filter((m): m is Extract<Marker, { kind: 'plane' }> => m.kind === 'plane')
+  const ceilings = markers.filter((m): m is Extract<Marker, { kind: 'ceiling' }> => m.kind === 'ceiling')
+  const areas = markers.filter((m): m is Extract<Marker, { kind: 'ground-area' }> => m.kind === 'ground-area')
+  const shown = markers.filter((m) => m.binding || (focused !== null && m.ruleId === focused))
+  return [
+    new PolygonLayer<Extract<Marker, { kind: 'ground-area' }>>({
+      id: 'rule-open-space',
+      ...at,
+      data: areas,
+      getPolygon: (m) => m.polygons[0],
+      getFillColor: (m) => (m.ruleId === focused ? [...ACCENT_RGB, 60] : [126, 160, 112, m.binding ? 70 : 30]),
+      stroked: false,
+      updateTriggers: { getFillColor: focused },
+    }),
+    new SolidPolygonLayer<Extract<Marker, { kind: 'plane' }>>({
+      id: 'rule-planes',
+      ...at,
+      data: planes,
+      getPolygon: (m) => m.corners.map((c): [number, number, number] => [c[0], c[1], c[2]]),
+      getFillColor: (m) => (m.ruleId === focused ? [...ACCENT_RGB, 70] : [...MARK_INK, m.binding ? 32 : 12]),
+      _full3d: true,
+      parameters: { depthWriteEnabled: false },
+      updateTriggers: { getFillColor: focused },
+    }),
+    new PathLayer<Marker>({
+      id: 'rule-lines',
+      ...at,
+      ...ON_TOP,
+      data: [...lines, ...ceilings, ...planes],
+      getPath: (m): [number, number, number][] =>
+        m.kind === 'ground-line'
+          ? m.path.map((p): [number, number, number] => [p[0], p[1], 0.3])
+          : m.kind === 'ceiling'
+            ? [...m.ring, m.ring[0]].map((p): [number, number, number] => [p[0], p[1], m.z])
+            : m.kind === 'plane'
+              ? [m.corners[3], m.corners[2]].map((c): [number, number, number] => [c[0], c[1], c[2]])
+              : [],
+      getWidth: (m) => (m.ruleId === focused ? 4 : 2),
+      widthUnits: 'pixels',
+      getColor: (m) => markerColour(m, focused, 200),
+      updateTriggers: { getWidth: focused, getColor: focused },
+    }),
+    new TextLayer<Marker>({
+      id: 'rule-labels',
+      ...LABEL,
+      data: shown,
+      getPosition: labelAt,
+      getText: (m) => m.label,
+      getSize: 11,
+      getColor: (m) => (m.ruleId === focused ? [255, 255, 255, 255] : [...MARK_INK, 255]),
+      getBackgroundColor: (m) => (m.ruleId === focused ? [...ACCENT_RGB, 255] : [255, 253, 249, 235]),
+      pickable: true,
+      updateTriggers: { getColor: focused, getBackgroundColor: focused },
+    }),
+  ]
 }

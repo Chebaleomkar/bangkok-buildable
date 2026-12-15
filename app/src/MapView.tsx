@@ -25,7 +25,8 @@ import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import { bangkokTimestamp, sunPosition, WORST_CASE, type SunMoment } from './design-ui/sun'
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
 import type { StationMatch } from './stations'
-import { crossingLayers, edgeLayers, edgesOf, plotGlowLayer, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
+import { crossingLayers, edgeLayers, edgesOf, plotGlowLayer, ruleMarkerLayers, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
+import type { RuleId, RulePrimitive } from '@engine'
 import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
@@ -74,6 +75,10 @@ type Props = {
   sunOpen: boolean
   /** "View from floor N": the camera stands inside the envelope at that floor, or null for the normal view. */
   floorView: FloorView | null
+  /** The rules drawn on the model, the one focused from Rules, and a click on a marker's label. */
+  markers: readonly RulePrimitive[]
+  focusedRule: RuleId | null
+  onMarkerClick: (id: RuleId) => void
   /** "Hide the controls": the map labels go too, only the 3D stays. */
   clean: boolean
   onClean: () => void
@@ -255,6 +260,8 @@ export function MapView(props: Props) {
     // deck's layer onClick does not fire in interleaved mode here, so pick the edge on MapLibre's click.
     map.on('click', (e) => {
       if (cb.current.mode === 'picking') return cb.current.onPickAt([e.lngLat.lng, e.lngLat.lat])
+      const marker = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 4, layerIds: ['rule-labels'] })
+      if (marker?.object) return cb.current.onMarkerClick((marker.object as RulePrimitive).ruleId)
       if (cb.current.mode !== 'roads') return
       const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges', 'edge-labels'] })
       if (hit?.object) cb.current.onEdgeClick((hit.object as Edge).index)
@@ -683,6 +690,21 @@ export function MapView(props: Props) {
 
   useEffect(() => viewControl.current?.showSun(props.sunOpen), [props.sunOpen, mapReady])
 
+  // Rule markers: on the envelope (not over a design, not while the outline is shaped).
+  const markerLayerList = useMemo(
+    () => (dim || camera.flat ? [] : ruleMarkerLayers(props.markers, props.focusedRule, at)),
+    [dim, camera.flat, props.markers, props.focusedRule, at],
+  )
+  // A rule picked in Rules: bring its marker's label to the middle of the free map.
+  useEffect(() => {
+    const map = mapRef.current
+    const m = props.markers.find((x) => x.ruleId === props.focusedRule || (x.kind === 'ground-line' && props.focusedRule !== null && x.alsoRuleIds.includes(props.focusedRule)))
+    if (!map || !m || floorRef.current) return
+    const p = m.kind === 'ground-line' ? m.path[Math.floor(m.path.length / 2)] : m.kind === 'ceiling' ? m.ring[0] : m.kind === 'plane' ? m.corners[2] : m.polygons[0][0][0]
+    map.easeTo({ center: [p[0], p[1]], offset: [props.inset.left / 2, -props.inset.bottom / 2], duration: 600 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- frames on a new focus only
+  }, [props.focusedRule])
+
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 
   const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at, mode === 'editing'), [edges, mode, at])
@@ -718,9 +740,9 @@ export function MapView(props: Props) {
       // Clean view: no labels or markers on the model.
       layers: props.clean
         ? [...shadowLayers, buildingLayer, ...designLayerList, ...envelopeLayers]
-        : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+        : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
     })
-  }, [props.clean, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [props.clean, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

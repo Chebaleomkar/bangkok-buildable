@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, isOnOpenLand, type DesignId, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, isOnOpenLand, type DesignId, type RulePrimitive, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -88,6 +88,9 @@ function Crash(): never {
   throw new Error('Test crash (?crash=1)')
 }
 
+/** No markers until the rule costs are in. */
+const NO_MARKERS: RulePrimitive[] = []
+
 /** No open land until it has loaded. */
 const EMPTY_LAND: Pt[][] = []
 const PANEL_PX = { step: 408, answer: 480, wide: 680 }
@@ -140,6 +143,8 @@ export default function App() {
   const [linkNote, setLinkNote] = useState<string | null>(null)
   // "View from floor N": the storey looked out from, or null for the normal view.
   const [floor, setFloor] = useState<number | null>(null)
+  // The rule shown on the model (from Rules, or a click on its marker).
+  const [focusedRule, setFocusedRule] = useState<RuleId | null>(null)
   // "Hide the controls": only the 3D model stays on screen; Escape or the pill brings everything back.
   const [clean, setClean] = useState(false)
   useEffect(() => {
@@ -662,6 +667,14 @@ export default function App() {
           sunOpen={sunOpen}
           floorView={shownFloor}
         clean={clean}
+        markers={onAnswer && input && costs ? costs.markers : NO_MARKERS}
+        focusedRule={focusedRule}
+        onMarkerClick={(id) => {
+          setFocusedRule(id)
+          setDetailsOpen(true)
+          showTab('rules')
+          requestAnimationFrame(() => document.querySelector(`[data-rule="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+        }}
         onClean={() => setClean(true)}
           solids={input && analysis ? analysis.solids : NO_SOLIDS}
           crossing={mark?.at ?? null}
@@ -920,7 +933,7 @@ export default function App() {
                           <BuildingStep {...stepProps} />
                         </>
                       ) : tab === 'rules' ? (
-                        <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                        <Results onShowRule={(id) => setFocusedRule(focusedRule === id ? null : id)} shownRule={focusedRule} part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
                       ) : null}
                     </div>
                   </div>
