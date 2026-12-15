@@ -147,3 +147,10 @@
 .dui.is-compact .dui-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .dui.is-compact .dui-option-btn { grid-template-columns: 1fr; }
 .dui.is-compact .dui-figs { grid-template-columns: 1fr 1fr; }
+/* Answer screen: one card per row, a larger drawing, names on one line. */
+.dui.is-compact .dui-cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.dui.is-compact .dui-option-btn { grid-template-columns: 120px 1fr; align-items: center; }
+.dui.is-compact .dui-option-name { display: flex; align-items: center; white-space: nowrap; min-width: 0; }
+.dui.is-compact .dui-option-name > :first-child, .dui.is-compact .dui-option-name { overflow: hidden; text-overflow: ellipsis; }
+.dui.is-compact .dui-figs { grid-template-columns: 1fr 1fr; }
+.dui-sun-presets { display: flex; flex-wrap: wrap; gap: 6px; }

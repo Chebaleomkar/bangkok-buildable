@@ -97,3 +97,48 @@ Brief 19 renames the app Plotwise and makes it friendlier: warm colours, a landi
   - "Sun and shadows" is back, in the View menu.
 
 Open: some open-land pieces are thin strips along the roads, such as verges and the station median. I've asked gm-optimizer to drop pieces narrower than about 8 m.
+
+## Checkpoint E: Round 2 polish
+
+![The answer first: the number, then one line of inputs](19-e-answer.jpg)
+
+![A road side with no width: its card opens with the width row](19-e-width.jpg)
+
+![Share: Download PDF report, Copy summary](19-e-share.jpg)
+
+![Help as a side sheet with search](19-e-glossary.jpg)
+
+![The map controls: zoom; 3D/top and 360°; turn left, turn right, north, sun](19-e-controls.jpg)
+
+![Editing the outline from the answer screen](19-e-editing.jpg)
+
+![Phone, 390 wide](19-e-390.jpg)
+
+- **Answer first:**
+  - the number is on top, and under it one line of inputs: "2,492 m² plot · Condo · Sukhumvit Road 31 m · + Soi Sukhumvit 17";
+  - tapping a part opens a small card: the building type; a road's width as one segmented row (6, 8, 10, 12, 18, 30, Other) plus "Remove this road side";
+  - the plot part edits the outline: top-down with corner handles and the open-land check, with a "Done editing the outline" pill on the map.
+- **New plot:**
+  - in the panel header, and as a floating button on the map (on a phone, the header one);
+  - the footer link is gone.
+- **Numbers:** a − and + stepper with the unit inside and no browser spinner arrows; typing and the arrow keys still work. It is used for Other widths and floor heights.
+- **Help:**
+  - an underlined term shows its first sentence on hover or focus;
+  - "?" opens a compact side sheet with a search box.
+- **Header:** "New plot" and "?" are visible; hiding the panel and widening it are in a ⋯ menu, all with names and tooltips.
+- **Design cards:** one per row, a larger drawing, names on one line.
+- **Edge letters:** only the road sides are labelled, unless you are editing the outline.
+- **Share:** a menu holding Download PDF report (gm-orchestrator's writer, with a map snapshot) and Copy summary.
+- **Waiting:** while a width is missing, a light skeleton of the number and the cards.
+- **Map controls (Omkar):**
+  - the View menu is gone; four buttons in their own group: turn 45° left, turn 45° right, face north, and sun and shadows;
+  - face north is a needle that turns with the map; sun shows pressed while its card is open;
+  - every button is a 40 px square with an accent focus ring.
+- **Sun presets:** 21 Mar and 21 Sep added beside the solstices.
+- **Search:**
+  - over the 214 places in the offline gazetteer, each result with its kind;
+  - spelling-tolerant: "Lumpini" finds Lumphini, and "Prom Pong" finds Phrom Phong.
+- **Open land (gm-optimizer):**
+  - strips narrower than 8 m are dropped;
+  - an outline that crosses a road is refused with its own message ("That outline crosses a road");
+  - an unnamed road reads "Unnamed road".

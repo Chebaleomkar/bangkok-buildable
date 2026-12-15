@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Popover } from './Popover'
+import { NumberField } from './NumberField'
 import type { BuildingType } from '@engine'
 import type { RoadMark } from './plotModel'
 import type { Gate } from './gate'
@@ -25,93 +27,132 @@ type Props = {
   onBuildingType: (t: BuildingType) => void
   onWidth: (edge: number, widthM: number | null) => void
   onToggleRoad: (edge: number) => void
+  /** The plot's area, for the line's first part, and its "Edit outline" action. */
+  plotAreaM2: number | null
+  onEditOutline: () => void
 }
 
+const Chevron = () => (
+  <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4" /></svg>
+)
+
 /**
- * The answer screen's inputs, as chips: the building type, and each road side with its width. A side with
- * no width shows "Road width?" and the quick picks; the answer waits until it is set.
+ * The answer's inputs as one line under the number: "Condo · Sukhumvit Road 31 m · + Soi Sukhumvit 17".
+ * Each part opens a small card to change it. A road with no width says "width?" and its card opens by itself;
+ * the answer waits until it is set.
  */
 export function AnswerInputs(p: Props) {
-  const [editing, setEditing] = useState<string | null>(null)
   const groups = groupRoads(p.roads)
+  const typeLabel = TYPES.find((t) => t.id === p.buildingType)?.label ?? 'Condo'
+  const firstMissing = groups.find((g) => g.widthM === null)?.key
   return (
-    <section className="answer-inputs" aria-label="Your plot">
-      <div className="segmented chips" role="radiogroup" aria-label="Building type">
-        {TYPES.map((t) => {
-          const on = p.buildingType === t.id
-          return (
-            <button key={t.id} type="button" role="radio" aria-checked={on} className={on ? 'on' : undefined} onClick={() => p.onBuildingType(t.id)}>
-              {t.label}
+    <section className="input-line" aria-label="Your plot">
+      <p className="input-line-row">
+        {p.plotAreaM2 !== null && (
+          <span className="line-item">
+            <button type="button" className="line-part" onClick={p.onEditOutline} aria-label={`Plot of ${fmt(p.plotAreaM2, 0)} m². Edit its outline`}>
+              {fmt(p.plotAreaM2, 0)} m² plot
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
             </button>
-          )
-        })}
-      </div>
-      <ul className="road-chips" aria-label="Road sides">
+            <span className="line-dot" aria-hidden="true">·</span>
+          </span>
+        )}
+        <Popover className="line-part" label={<>{typeLabel}<Chevron /></>} ariaLabel={`Building type: ${typeLabel}. Change it`}>
+          {(close) => (
+            <span className="segmented chips" role="radiogroup" aria-label="Building type">
+              {TYPES.map((t) => {
+                const on = p.buildingType === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={on ? 'on' : undefined}
+                    onClick={() => {
+                      p.onBuildingType(t.id)
+                      close()
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                )
+              })}
+            </span>
+          )}
+        </Popover>
         {groups.map((g) => {
           const edges = g.edges.map(edgeName).join(', ')
-          const open = g.widthM === null || editing === g.key
+          const width = g.widthM === null ? 'width?' : `${fmt(g.widthM, g.widthM % 1 ? 1 : 0)} m`
           return (
-            <li key={g.key} className={g.widthM === null ? 'road-chip is-missing' : 'road-chip'}>
-              <span className="road-chip-head">
-                {g.edges.map((e) => (
-                  <span key={e} className="edge-badge" aria-hidden="true">{edgeName(e)}</span>
-                ))}
-                <span className="road-chip-name">{g.name}</span>
-                {g.widthM === null ? (
-                  <strong className="road-chip-ask">Road width?</strong>
-                ) : (
-                  <button
-                    type="button"
-                    className="road-chip-width"
-                    aria-expanded={editing === g.key}
-                    aria-label={`${g.name} (edge ${edges}): ${fmt(g.widthM, 1)} m wide. Change the width`}
-                    title={g.citation ? `${fmt(g.widthM, 0)} m from the ${g.citation}` : undefined}
-                    onClick={() => setEditing(editing === g.key ? null : g.key)}
-                  >
-                    {fmt(g.widthM, g.widthM % 1 ? 1 : 0)} m
-                  </button>
-                )}
-                <button type="button" className="road-chip-remove" aria-label={`Remove ${g.name} (edge ${edges}) from road sides`} title="Remove from road sides" onClick={() => g.edges.forEach(p.onToggleRoad)}>
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
-              </span>
-              {open && (
-                <span className="quick-widths" role="group" aria-label={`Width of ${g.name}`}>
-                  {QUICK_WIDTHS_M.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      aria-pressed={g.widthM === w}
-                      onClick={() => {
+            <span key={g.key} className="line-item">
+              <span className="line-dot" aria-hidden="true">·</span>
+              <Popover
+                className={g.widthM === null ? 'line-part is-missing' : 'line-part'}
+                defaultOpen={g.key === firstMissing}
+                label={<>{g.name} <strong>{width}</strong></>}
+                ariaLabel={`${g.name} (edge ${edges}): ${g.widthM === null ? 'width not set' : `${width} wide`}. Change it`}
+                title={g.citation ? `${width} from the ${g.citation}` : undefined}
+              >
+                {(close) => (
+                  <span className="width-card">
+                    <span className="width-card-title">{g.name}: width in metres <span className="width-card-edges">edge {edges}</span></span>
+                    <WidthRow
+                      value={g.widthM}
+                      label={`Width of ${g.name}`}
+                      onPick={(w, done) => {
                         g.edges.forEach((e) => p.onWidth(e, w))
-                        setEditing(null)
+                        if (done) close()
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        g.edges.forEach(p.onToggleRoad)
+                        close()
                       }}
                     >
-                      {w} m
+                      Remove this road side
                     </button>
-                  ))}
-                  <OtherWidth onCommit={(w) => { g.edges.forEach((e) => p.onWidth(e, w)); setEditing(null) }} />
-                </span>
-              )}
-            </li>
+                  </span>
+                )}
+              </Popover>
+            </span>
           )
         })}
         {p.offers.map((o) => (
-          <li key={`offer-${o.edge}`}>
-            <button type="button" className="road-offer" onClick={() => p.onToggleRoad(o.edge)}>
-              + <span className="edge-badge" aria-hidden="true">{edgeName(o.edge)}</span> {o.name ?? 'Road'}
+          <span key={`offer-${o.edge}`} className="line-item">
+            <span className="line-dot" aria-hidden="true">·</span>
+            <button type="button" className="line-part is-offer" onClick={() => p.onToggleRoad(o.edge)} aria-label={`Add ${o.name ?? 'the unnamed road'} at edge ${edgeName(o.edge)} as a road side`}>
+              + {o.name ?? 'Unnamed road'}
             </button>
-          </li>
+          </span>
         ))}
-      </ul>
-      <p className="hint">
-        {p.gate === 'no-road'
-          ? 'Which side faces a road? Tap that edge on the map.'
-          : p.gate === 'no-width'
-            ? 'Pick the road width to see the answer.'
-            : 'Tap a plot edge on the map to add or remove a road side.'}
       </p>
+      {p.gate === 'no-road' && <p className="hint">Which side faces a road? Tap that edge on the map.</p>}
     </section>
+  )
+}
+
+/** The quick widths as one segmented row, and "Other" for a stepper. */
+function WidthRow({ value, label, onPick }: { value: number | null; label: string; onPick: (w: number, done: boolean) => void }) {
+  const quick = value !== null && (QUICK_WIDTHS_M as readonly number[]).includes(value)
+  const [other, setOther] = useState(value !== null && !quick)
+  return (
+    <span className="width-row">
+      <span className="segmented chips" role="radiogroup" aria-label={label}>
+        {QUICK_WIDTHS_M.map((w) => (
+          <button key={w} type="button" role="radio" aria-checked={value === w && !other} className={value === w && !other ? 'on' : undefined} onClick={() => onPick(w, true)}>
+            {w}
+          </button>
+        ))}
+        <button type="button" role="radio" aria-checked={other} className={other ? 'on' : undefined} onClick={() => setOther(true)}>
+          Other
+        </button>
+      </span>
+      {other && <NumberField value={value} min={1} max={200} step={0.5} label={label} onCommit={(w) => w !== null && onPick(w, false)} />}
+    </span>
   )
 }
 
@@ -136,30 +177,4 @@ function groupRoads(roads: readonly (readonly [number, RoadMark])[]): RoadGroup[
     const widthM = widths.size === 1 ? g.marks[0][1].widthM : null
     return { key, name: g.name, edges: g.marks.map(([e]) => e), widthM, citation: g.marks[0][1].hint?.source?.citation ?? null }
   })
-}
-
-/** A width the quick picks don't cover, in metres; committed on Enter or when the field loses focus. */
-function OtherWidth({ onCommit }: { onCommit: (w: number) => void }) {
-  const [text, setText] = useState('')
-  const commit = () => {
-    const w = Number(text)
-    if (text !== '' && w >= 1 && w <= 200) onCommit(w)
-  }
-  return (
-    <input
-      type="number"
-      inputMode="decimal"
-      min={1}
-      max={200}
-      step={0.5}
-      name="road-width"
-      autoComplete="off"
-      placeholder="Other…"
-      aria-label="Other width, metres"
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
-    />
-  )
 }

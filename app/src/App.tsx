@@ -21,12 +21,15 @@ import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
 import { Logo } from './Logo'
 import { AnswerInputs } from './AnswerInputs'
+import { Popover } from './Popover'
+import { PlaceSearchBox } from './PlaceSearchBox'
+import { downloadReport } from './report'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
 type Tab = 'answer' | 'rules' | 'designs' | 'settings'
 
-export type MoveNote = 'crossing' | 'reverted' | 'stuck' | 'building' | 'not-open'
+export type MoveNote = 'crossing' | 'reverted' | 'stuck' | 'building' | 'road' | 'not-open'
 
 type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
 type WizardStep = Exclude<Step, 'welcome'>
@@ -289,6 +292,12 @@ export default function App() {
   const panelResult = drag ? drag.result : result
   // From the answer the panel shows, so a drag does not rebuild the explanation on every move.
   const explainFacts = useExplainFacts({ input: drag ? drag.input : input, result: panelResult, costs: input ? costs : null })
+  // The PDF report: ready once the explanation's facts and the designs are; the map is captured as shown.
+  const reportReady = explainFacts !== null && costs?.designs.state === 'ready'
+  const saveReport = async () => {
+    if (!explainFacts) return
+    await downloadReport({ facts: explainFacts, mapImage: (await handle.current?.snapshot()) ?? null })
+  }
 
   const onDragging = (active: boolean) => {
     if (active === (drag !== null)) return
@@ -378,12 +387,38 @@ export default function App() {
     markSides(roadSidesFor(plotRing, site.highways))
     go('answer')
   }
+  // Why the last outline was refused: across a road, or onto a building. Read by onRefuse for its message.
+  const refusedBy = useRef<'road' | 'building'>('building')
   const refuse = useCallback(
     (candidate: Pt[]) => {
       const check = isOnOpenLand(candidate, landCtx)
-      return check.ok ? null : ([check.at[0], check.at[1]] as Pt)
+      if (check.ok) return null
+      refusedBy.current = check.reason === 'crosses-road' ? 'road' : 'building'
+      return [check.at[0], check.at[1]] as Pt
     },
     [landCtx],
+  )
+
+  const newPlot = () => {
+    setIsDemo(false)
+    setDetailsOpen(false)
+    handle.current?.startPicking()
+    go('plot')
+  }
+
+  // The answer's inputs as one line: building type, each road side with its width, and the road sides on offer.
+  const inputsLine = (
+    <AnswerInputs
+      gate={gate}
+      roads={roads}
+      offers={sides.filter((side) => !plot.roads.has(side.edgeIndex)).map((side) => ({ edge: side.edgeIndex, name: side.roadName }))}
+      buildingType={buildingType}
+      onBuildingType={setBuildingType}
+      onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
+      onToggleRoad={toggleRoad}
+      plotAreaM2={metrics?.area ?? null}
+      onEditOutline={() => handle.current?.setMode('editing')}
+    />
   )
 
   const showTab = (t: Tab) => {
@@ -473,11 +508,12 @@ export default function App() {
         openLand={openLand ?? EMPTY_LAND}
         onPickAt={onPickAt}
         refuse={isDemo ? null : refuse}
-        onRefuse={(at) => flag(at, 'building')}
-        onSun={() => setSunOpen(true)}
+        onRefuse={(at) => flag(at, refusedBy.current)}
+        onSun={() => setSunOpen((open) => !open)}
+        sunOpen={sunOpen}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         crossing={mark?.at ?? null}
-        crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
+        crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
         design={shown}
         focusedLineId={focusedLine}
         sun={moment}
@@ -493,6 +529,22 @@ export default function App() {
         onDrawCorners={setDrawCorners}
         handleRef={handle}
       />
+      {step !== 'welcome' && (
+        <div className="place-search-at" style={mobile ? undefined : { left: collapsed ? 260 : inset.left + 16 }}>
+          <PlaceSearchBox onPlace={(place) => handle.current?.flyTo(place.at)} />
+        </div>
+      )}
+      {onAnswer && mode === 'editing' && (
+        <button type="button" className="map-done" onClick={() => handle.current?.setMode('roads')}>
+          Done editing the outline
+        </button>
+      )}
+      {onAnswer && !mobile && (
+        <button type="button" className="map-new-plot" onClick={newPlot} style={{ left: inset.left + 16 }}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+          New plot
+        </button>
+      )}
       {sunOpen && step !== 'welcome' && (
         <div className="sun-pop" role="dialog" aria-label="Sun and shadows" onKeyDown={(e) => e.key === 'Escape' && setSunOpen(false)}>
           <SunControl moment={moment} onChange={setMoment} />
@@ -550,33 +602,49 @@ export default function App() {
               <div className="brand">
                 <Logo as="p" size={22} />
                 <div className="brand-actions">
-                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
+                  <button type="button" className="new-plot" onClick={newPlot}>
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                    New plot
                   </button>
-                  {onAnswer && (
-                    <button type="button" className="ghost wide-toggle" onClick={() => setWide(!wide)} aria-pressed={wide} aria-label={wide ? 'Make the panel narrower' : 'Make the panel wider'} title={wide ? 'Make the panel narrower' : 'Make the panel wider'}>
-                      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                        {wide ? <path d="M4 6l4 4-4 4M16 6l-4 4 4 4" /> : <path d="M7 6l-4 4 4 4M13 6l4 4-4 4M3 10h14" />}
-                      </svg>
-                    </button>
-                  )}
                   <GlossaryButton />
+                  <Popover
+                    buttonRef={hideRef}
+                    className="ghost icon-button"
+                    align="end"
+                    ariaLabel="Panel options"
+                    title="Panel options"
+                    label={<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="10" r="1.4" /><circle cx="10" cy="10" r="1.4" /><circle cx="15" cy="10" r="1.4" /></svg>}
+                  >
+                    {(close) => (
+                      <span className="menu-list">
+                        <button type="button" onClick={() => { close(); togglePanel() }} aria-controls="panel">
+                          Hide the panel <kbd>[</kbd>
+                        </button>
+                        {onAnswer && !mobile && (
+                          <button type="button" aria-pressed={wide} onClick={() => { setWide(!wide); close() }}>
+                            {wide ? 'Make the panel narrower' : 'Make the panel wider'}
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </Popover>
                 </div>
               </div>
             </header>
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  <AnswerInputs
-                    gate={gate}
-                    roads={roads}
-                    offers={sides.filter((side) => !plot.roads.has(side.edgeIndex)).map((side) => ({ edge: side.edgeIndex, name: side.roadName }))}
-                    buildingType={buildingType}
-                    onBuildingType={setBuildingType}
-                    onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
-                    onToggleRoad={toggleRoad}
-                  />
-                  <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
+                  {panelResult?.status !== 'ok' && (
+                    // No number yet (a width or a road side to set, or still measuring): the inputs, with a light
+                    // placeholder of the number and the cards to come.
+                    <section className="headline is-waiting" aria-busy={gate === 'ready'}>
+                      <p className="answer-kicker">You can build</p>
+                      <span className="skeleton skeleton-figure" aria-hidden="true" />
+                      {inputsLine}
+                      {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
+                    </section>
+                  )}
+                  <Summary inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
                       setDetailsOpen(!detailsOpen)
                       // Opening: the details come in under the number, with focus on their current tab.
                       if (!detailsOpen) requestAnimationFrame(() => {
@@ -660,20 +728,8 @@ export default function App() {
                 </div>
               )}
             </div>
-            <footer className="panel-foot">
-              {onAnswer ? (
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => {
-                    setIsDemo(false)
-                    handle.current?.startPicking()
-                    go('plot')
-                  }}
-                >
-                  New plot
-                </button>
-              ) : (
+            {!onAnswer && <footer className="panel-foot">
+              {onAnswer ? null : (
                 <>
                   {whyNot && <span className="why-not" role="status">{whyNot}</span>}
                   <button type="button" className="primary next" disabled={!open.answer} onClick={() => go('answer')}>
@@ -681,7 +737,7 @@ export default function App() {
                   </button>
                 </>
               )}
-            </footer>
+            </footer>}
           </aside>
           </>
         )

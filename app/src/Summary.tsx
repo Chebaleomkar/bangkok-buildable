@@ -1,9 +1,14 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesignView } from './design-ui'
 import type { Costs, ShownResult } from './engineBridge'
 import { copySummaryText, limitParts } from './summaryText'
 import { fmt, prose } from './format'
 import { Term } from './Glossary'
+import { Popover } from './Popover'
+
+const Chevron = () => (
+  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4" /></svg>
+)
 
 type Analysed = Extract<ShownResult, { status: 'ok' }>
 
@@ -18,6 +23,10 @@ type SummaryProps = {
   detailsOpen: boolean
   detailsId: string
   onDetails: () => void
+  /** Save the PDF report, or null while it cannot be made yet (the designs are still being worked out). */
+  onReport: (() => Promise<void>) | null
+  /** The inputs line (building type, road sides), shown right under the number. */
+  inputs?: ReactNode
 }
 
 /**
@@ -37,7 +46,8 @@ function storeyLimit(r: Analysed) {
   return { maxStoreys, at: (h: number) => Math.abs(h - capHeightM) < 0.05 }
 }
 
-function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
+function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
+  const [saving, setSaving] = useState<'busy' | 'failed' | null>(null)
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
@@ -74,6 +84,7 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
       )}
       <p className="answer-kicker">You can build</p>
       <p className="answer-figure">{fmt(b.achievableGfaM2)}<small>m²</small></p>
+      {inputs}
       <ul className="answer-chips" aria-label="The envelope">
         <li>{fmt(r.envelopeHeightM, 1)} m high</li>
         <li>{r.slabs.length} storeys</li>
@@ -84,15 +95,48 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
         <button type="button" className="primary" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={onDetails}>
           {detailsOpen ? 'Hide details' : 'Details'}
         </button>
-        <button type="button" onClick={copy} disabled={!costs}>
-          Copy summary
-        </button>
+        <Popover label={<>Share<Chevron /></>} className="share-button" align="start">
+          {(close) => (
+            <span className="menu-list" role="group" aria-label="Share">
+              <button
+                type="button"
+                disabled={!onReport || saving === 'busy'}
+                onClick={async () => {
+                  if (!onReport) return
+                  setSaving('busy')
+                  try {
+                    await onReport()
+                    setSaving(null)
+                    close()
+                  } catch (e) {
+                    console.error('report failed', e)
+                    setSaving('failed')
+                  }
+                }}
+              >
+                {saving === 'busy' ? 'Preparing the PDF…' : 'Download PDF report'}
+              </button>
+              <button
+                type="button"
+                disabled={!costs}
+                onClick={() => {
+                  copy()
+                  close()
+                }}
+              >
+                Copy summary
+              </button>
+            </span>
+          )}
+        </Popover>
         <span role="status" className="aside">
           {copied === 'ok'
             ? `Copied: the headline${design && design.volumes.length > 0 ? ` and the ${design.name} area statement` : ''}, as plain text.`
             : copied === 'failed'
               ? 'The browser blocked copying. Try again after clicking the page.'
-              : null}
+              : saving === 'failed'
+                ? 'The report could not be made. Try again.'
+                : null}
         </span>
       </p>
     </section>

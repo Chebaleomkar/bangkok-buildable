@@ -4,7 +4,7 @@ import { degenerateCorner, openRing, type Pt } from './geo'
 export type Settled =
   | { kind: 'sound'; ring: Pt[] }
   /** The outline was degenerate and the store now holds `lastGood` again (read back, not assumed). */
-  | { kind: 'reverted'; at: Pt; id: string | number }
+  | { kind: 'reverted'; at: Pt; id: string | number; refused: boolean }
   /** Degenerate, and putting it back did not take: the caller must not claim it was put back. */
   | { kind: 'stuck'; at: Pt }
   | { kind: 'none' }
@@ -22,8 +22,11 @@ const same = (a: Pt[] | null, b: Pt[]) => !!a && a.length === b.length && a.ever
 export function settleOutline(draw: TerraDraw, id: string | number, lastGood: Pt[] | null, refuse: ((ring: Pt[]) => Pt | null) | null = null): Settled {
   const ring = ringOf(draw.getSnapshotFeature(id))
   if (!ring) return { kind: 'none' }
-  const at = degenerateCorner(ring) ?? refuse?.(ring) ?? null
+  const degenerate = degenerateCorner(ring)
+  const at = degenerate ?? refuse?.(ring) ?? null
   if (!at) return { kind: 'sound', ring }
+  // Put back for the open-land rule rather than a corner on an edge: the caller says which.
+  const refused = !degenerate
   if (!lastGood) return { kind: 'stuck', at }
   const geometry = { type: 'Polygon' as const, coordinates: [[...lastGood, lastGood[0]]] }
   let nextId = id
@@ -37,5 +40,5 @@ export function settleOutline(draw: TerraDraw, id: string | number, lastGood: Pt
     if (!added?.valid) return { kind: 'stuck', at }
     nextId = added.id as string | number
   }
-  return same(ringOf(draw.getSnapshotFeature(nextId)), lastGood) ? { kind: 'reverted', at, id: nextId } : { kind: 'stuck', at }
+  return same(ringOf(draw.getSnapshotFeature(nextId)), lastGood) ? { kind: 'reverted', at, id: nextId, refused } : { kind: 'stuck', at }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ViewControl } from './viewControl'
 import { createOrbit } from './orbit'
+import { snapshotMap } from './report'
 import { styleAsModel, GROUND_RGB } from './mapStyle'
 import { cameraFor, PITCH, type View } from './camera'
 import * as maplibregl from 'maplibre-gl'
@@ -39,6 +40,10 @@ export type MapHandle = {
   startDrawing(): void
   /** Show the open-land areas and wait for a click on one (see onPickAt). */
   startPicking(): void
+  /** Fly the camera to a place (search). */
+  flyTo(at: Pt): void
+  /** The map as a JPEG data URL for the report, or null if the canvas cannot be read. */
+  snapshot(): Promise<string | null>
   clear(): void
   /** False when Terra Draw refuses the outline. */
   loadPlot(ring: Pt[]): boolean
@@ -62,8 +67,10 @@ type Props = {
   refuse: ((ring: Pt[]) => Pt | null) | null
   /** A drawn outline was refused at this point; the drawing starts again. */
   onRefuse: (at: Pt) => void
-  /** The View menu's "Sun and shadows". */
+  /** The sun button: open or close the sun card. */
   onSun: () => void
+  /** The sun card is open (the sun button shows pressed). */
+  sunOpen: boolean
   solids: SolidSlab[]
   crossing: Pt | null
   /** The words on the crossing marker. */
@@ -226,7 +233,8 @@ export function MapView(props: Props) {
         plotId = s.id
         draw.selectFeature(plotId)
         emit()
-        cb.current.onRevert(s.at, true)
+        if (s.refused) cb.current.onRefuse(s.at)
+        else cb.current.onRevert(s.at, true)
       } else if (s.kind === 'stuck') cb.current.onRevert(s.at, false)
     }
 
@@ -367,6 +375,10 @@ export function MapView(props: Props) {
           draw!.setMode('polygon')
           cb.current.onMode('drawing')
         },
+        flyTo(at) {
+          map.flyTo({ center: at, zoom: 17, duration: 900, essential: true })
+        },
+        snapshot: () => snapshotMap(map),
         startPicking() {
           reset()
           draw!.setMode('static')
@@ -457,10 +469,11 @@ export function MapView(props: Props) {
   }, [buildings, replaced, at, hazeKey, camera.flat])
 
   const envelopeLayers = useMemo(() => {
+    // Hidden while the outline is drawn or reshaped, so the corner handles stay clear.
     const solid = new PolygonLayer<SolidSlab>({
       id: 'envelope',
       ...at,
-      data: solids,
+      data: camera.flat ? [] : solids,
       getPolygon: (s) => s.polygon,
       getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
@@ -478,7 +491,7 @@ export function MapView(props: Props) {
     const xray = new PolygonLayer<SolidSlab>({
       id: 'envelope-xray',
       ...at,
-      data: dim ? [] : solids.filter((s) => s.withinCap),
+      data: dim || camera.flat ? [] : solids.filter((s) => s.withinCap),
       getPolygon: (s) => s.polygon,
       getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
@@ -489,7 +502,7 @@ export function MapView(props: Props) {
       parameters: { depthCompare: 'always', depthWriteEnabled: false },
     })
     return [solid, xray]
-  }, [solids, dim, at])
+  }, [solids, dim, at, camera.flat])
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
 
@@ -607,9 +620,11 @@ export function MapView(props: Props) {
     [shaping, mode, props.openLand, at],
   )
 
+  useEffect(() => viewControl.current?.showSun(props.sunOpen), [props.sunOpen, mapReady])
+
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 
-  const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at), [edges, mode, at])
+  const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at, mode === 'editing'), [edges, mode, at])
 
   const stationLayerList = useMemo(() => stationLayers(station, at), [station, at])
   const transitLayerList = useMemo(() => transitLayers(at), [at])
