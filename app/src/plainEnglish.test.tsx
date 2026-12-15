@@ -12,6 +12,7 @@ import { Reasons, Summary } from './Summary'
 import { GlossaryProvider } from './Glossary'
 import { AreaStatement, Checklist, DesignCards, toDesignView } from './design-ui'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
+import { AnswerInputs } from './AnswerInputs'
 import { readZone } from './zone'
 import { copySummaryText } from './summaryText'
 import { fromUtm, toUtm, type Pt } from './geo'
@@ -97,6 +98,7 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
     replacedCount: 2, siteStatus: { state: 'idle' as const }, buildingCount: 3, onDraw: noop, onDemo: noop, onClear: noop, onMode: noop,
     onToggleRoad: noop, onWidth: noop, onBuildingType: noop, onHeights: noop, station: null, stationOverride: null, nearStation: false, onNearStation: noop,
   }
+  render(<AnswerInputs gate="no-width" roads={[...stepProps.roads, [99, { widthM: null, origin: 'empty' as const, hint: null }]]} offers={[{ edge: 3, name: 'Soi Sukhumvit 17' }]} buildingType={input.buildingType} onBuildingType={noop} onWidth={noop} onToggleRoad={noop} />)
   render(<PlotStep {...stepProps} />)
   render(<RoadStep {...stepProps} />)
   render(<BuildingStep {...stepProps} />)

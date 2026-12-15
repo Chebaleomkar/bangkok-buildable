@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, parsePlot, RULE_IDS, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, parsePlot, roadSidesFor, RULE_IDS, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -20,10 +20,11 @@ import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
 import { Logo } from './Logo'
+import { AnswerInputs } from './AnswerInputs'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
-type Tab = 'answer' | 'rules' | 'designs'
+type Tab = 'answer' | 'rules' | 'designs' | 'settings'
 
 export type MoveNote = 'crossing' | 'reverted' | 'stuck'
 
@@ -31,13 +32,11 @@ type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
 type WizardStep = Exclude<Step, 'welcome'>
 
 const STEPS: { id: WizardStep; label: string; title: string; intro: string }[] = [
-  { id: 'plot', label: 'Plot', title: 'Your plot', intro: 'Draw the outline of the land on the map, one corner at a time. Or start from the demo plot near Asok.' },
+  { id: 'plot', label: 'Plot', title: 'Your plot', intro: 'Click each corner on the map, then close the outline.' },
   { id: 'road', label: 'Road', title: 'Which sides face a road?', intro: 'The rules depend on which edges touch a public road and how wide that road is. Click those edges on the map, or tick them here.' },
   { id: 'building', label: 'Building', title: 'What will you build?', intro: 'The building type changes some rules, such as parking and which uses the zone allows.' },
   { id: 'answer', label: 'Answer', title: 'What you can build', intro: '' },
 ]
-/** The demo plot's two road sides, as its note says: I on Sukhumvit Road and K on Soi Sukhumvit 17. */
-const DEMO_ROAD_EDGES = [8, 10]
 
 /** How to turn the 3D view, by the kind of pointer. */
 const TURN_HINT =
@@ -51,6 +50,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'answer', label: 'Why' },
   { id: 'rules', label: 'Rules' },
   { id: 'designs', label: 'Design checks' },
+  { id: 'settings', label: 'Settings' },
 ]
 
 const NO_SOLIDS: SolidSlab[] = []
@@ -236,21 +236,31 @@ export default function App() {
     }
   }
 
+  // A width only from a source: a lanes estimate is a guess, so that side asks "Road width?" instead.
+  const sourcedOnly = (hint: RoadHint | null): RoadHint | null => (hint && !hint.source ? { ...hint, estimateM: null } : hint)
   const toggleRoad = (edge: number) => {
     if (!ring) return
-    const hint = plot.roads.has(edge) ? null : matchRoad(ring[edge], ring[(edge + 1) % ring.length], site.highways)
+    const hint = plot.roads.has(edge) ? null : sourcedOnly(matchRoad(ring[edge], ring[(edge + 1) % ring.length], site.highways))
     dispatch({ type: 'toggle-road', edge, hint })
   }
 
-  // Demo only: the named roads beside the plot, offered as one tap. The tool never ticks a road on its own.
-  const suggestions = useMemo(() => {
-    if (!isDemo || !ring) return []
-    return DEMO_ROAD_EDGES.map((i) => ({ edge: i, hint: matchRoad(ring[i], ring[(i + 1) % ring.length], site.highways) })).filter(
-      (s): s is { edge: number; hint: RoadHint & { name: string } } => s.hint?.name != null,
-    )
-  }, [isDemo, ring, site.highways])
-  const takeSuggestions = () => {
-    for (const s of suggestions) if (!plot.roads.has(s.edge)) dispatch({ type: 'toggle-road', edge: s.edge, hint: s.hint })
+  // Road sides read from the map's roads (roadSidesFor): marked on their own once a plot is closed, and
+  // offered as chips when unmarked. A width only where a source gives one.
+  const sides = useMemo(() => (slowRing && mode !== 'drawing' ? roadSidesFor(slowRing, site.highways) : []), [slowRing, mode, site.highways])
+  const markSides = (list: readonly RoadSide[]) => {
+    for (const side of list)
+      dispatch({
+        type: 'toggle-road',
+        edge: side.edgeIndex,
+        hint: {
+          name: side.roadName,
+          lanes: null,
+          oneway: false,
+          offsetM: side.distanceM,
+          estimateM: side.widthM,
+          source: side.widthM !== null && side.source ? { rowM: side.widthM, ...side.source } : null,
+        },
+      })
   }
 
   const toggleRule = useCallback(
@@ -304,12 +314,12 @@ export default function App() {
     plot: true,
     road: ring !== null && gate !== 'unmodelled-zone' && mode !== 'drawing',
     building: gate === 'ready' || gate === 'bad-height',
-    answer: gate === 'ready',
+    // The answer screen holds the road and building inputs as chips, so it opens once a plot is closed.
+    answer: ring !== null && mode !== 'drawing',
   }
   const asked = step === 'welcome' ? null : step
   const current: WizardStep | null = asked && (open[asked] ? asked : [...ORDER.slice(0, ORDER.indexOf(asked))].reverse().find((s) => open[s]) ?? 'plot')
   const at = current ? ORDER.indexOf(current) : -1
-  const next = at >= 0 && at < ORDER.length - 1 ? ORDER[at + 1] : null
   const whyNot =
     current === 'plot'
       ? mode === 'drawing' ? 'Finish the outline first.' : !ring ? 'Draw a plot, or use the demo plot.' : gate === 'unmodelled-zone' ? 'This zone is not modelled, so there is no answer for this plot.' : null
@@ -323,6 +333,16 @@ export default function App() {
     setStep(s)
     body.current?.scrollTo({ top: 0 })
   }
+  // A closed outline (drawn, or reshaped) goes straight to the answer; a new one gets its road sides first.
+  const lastMode = useRef(mode)
+  useEffect(() => {
+    const was = lastMode.current
+    lastMode.current = mode
+    if (step !== 'plot' || !ring || mode !== 'roads' || (was !== 'drawing' && was !== 'editing')) return
+    if (plot.roads.size === 0) markSides(roadSidesFor(ring, site.highways))
+    go('answer')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the mode change only
+  }, [mode])
   const showTab = (t: Tab) => {
     setTab(t)
     // The tab bar sticks to the top of the panel body, so the new content starts in view.
@@ -383,8 +403,8 @@ export default function App() {
     onClear: () => handle.current?.clear(),
     onMode: (m: 'roads' | 'editing') => handle.current?.setMode(m),
     onToggleRoad: toggleRoad,
-    suggestions: suggestions.filter((s) => !plot.roads.has(s.edge)).map((s) => ({ edge: s.edge, name: s.hint.name, widthM: s.hint.estimateM })),
-    onSuggest: takeSuggestions,
+    suggestions: [],
+    onSuggest: () => {},
     onWidth: (edge: number, widthM: number | null) => dispatch({ type: 'width', edge, widthM }),
     onBuildingType: setBuildingType,
     onHeights: setHeights,
@@ -447,8 +467,11 @@ export default function App() {
                 className="link-button"
                 disabled={!mapReady}
                 onClick={() => {
-                  setIsDemo(handle.current?.loadPlot(DEMO) ?? false)
-                  go('road')
+                  const loaded = handle.current?.loadPlot(DEMO) ?? false
+                  setIsDemo(loaded)
+                  // The example marks the side with a sourced width (Sukhumvit Road, 31 m); the others are offered.
+                  if (loaded) markSides(roadSidesFor(DEMO, site.highways).filter((side) => side.widthM !== null))
+                  go('answer')
                 }}
               >
                 Try an example
@@ -485,22 +508,23 @@ export default function App() {
                   <GlossaryButton />
                 </div>
               </div>
-              <ol className="stepper" aria-label="Steps">
-                {STEPS.map((s, i) => (
-                  <li key={s.id} className={s.id === current ? 'is-current' : i < at ? 'is-done' : undefined}>
-                    <button type="button" disabled={!open[s.id]} aria-current={s.id === current ? 'step' : undefined} onClick={() => go(s.id)}>
-                      <span><span className="n">{i + 1}</span>{s.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
             </header>
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
+                  <AnswerInputs
+                    gate={gate}
+                    roads={roads}
+                    offers={sides.filter((side) => !plot.roads.has(side.edgeIndex)).map((side) => ({ edge: side.edgeIndex, name: side.roadName }))}
+                    buildingType={buildingType}
+                    onBuildingType={setBuildingType}
+                    onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
+                    onToggleRoad={toggleRoad}
+                  />
                   <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => setDetailsOpen(!detailsOpen)} />
                   {/* No figure to headline (measuring, rejected, no buildable area): the outcome says why, in the open. */}
-                  {panelResult?.status !== 'ok' && (
+                  {gate === 'unmodelled-zone' && <p className="alert answer-blocked">{zone.blocked}</p>}
+                  {gate === 'ready' && panelResult?.status !== 'ok' && (
                     <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
                   )}
                   {panelResult?.status === 'ok' && designViews.length > 0 && (
@@ -552,6 +576,11 @@ export default function App() {
                           onFocusLine={onFocusLine}
                           onMoment={setMoment}
                         />
+                      ) : tab === 'settings' ? (
+                        <>
+                          <RoadStep {...stepProps} />
+                          <BuildingStep {...stepProps} />
+                        </>
                       ) : tab === 'rules' ? (
                         <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
                       ) : null}
@@ -569,18 +598,26 @@ export default function App() {
               )}
             </div>
             <footer className="panel-foot">
-              <button type="button" className="ghost" disabled={at === 0} onClick={() => go(ORDER[at - 1])}>
-                Back
-              </button>
-              {next && (
+              {onAnswer ? (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => {
+                    setIsDemo(false)
+                    handle.current?.startDrawing()
+                    go('plot')
+                  }}
+                >
+                  New plot
+                </button>
+              ) : (
                 <>
                   {whyNot && <span className="why-not" role="status">{whyNot}</span>}
-                  <button type="button" className="primary next" disabled={!open[next]} onClick={() => go(next)}>
-                    {next === 'answer' ? 'See the answer' : `Next: ${STEPS[at + 1].label}`}
+                  <button type="button" className="primary next" disabled={!open.answer} onClick={() => go('answer')}>
+                    See the answer
                   </button>
                 </>
               )}
-              {onAnswer && <span className="why-not">Change any step above, and the answer follows.</span>}
             </footer>
           </aside>
           </>

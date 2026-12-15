@@ -142,16 +142,8 @@ export function MapView(props: Props) {
     Object.assign(window, { __gm: { map } })
     mapRef.current = map
     map.on('error', (e) => console.error('map error', e.error?.message ?? e))
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
-    // The compass resets north only and keeps the tilt; MapLibre's own click resets the tilt too.
-    map.getContainer().querySelector('.maplibregl-ctrl-compass')?.addEventListener(
-      'click',
-      (e) => {
-        e.stopImmediatePropagation()
-        map.resetNorth()
-      },
-      true,
-    )
+    // Zoom only; facing north is in the View menu (north only, the tilt stays).
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
 
     const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
