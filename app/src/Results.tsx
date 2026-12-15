@@ -3,7 +3,7 @@ import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type Ru
 import type { Costs, ShownResult } from './engineBridge'
 import { edgeName } from './theme'
 import { ruleLinks, sourceLine } from './sources'
-import { fmt, prose } from './format'
+import { fmt, prose, calm } from './format'
 import { capital, shortName, STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
@@ -231,7 +231,7 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle, marker = null }: { a
           </label>
         )}
       </div>
-      <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{STATUS_WORDS[rule.status]}</p>
+      <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote && calm(rule.statusNote)}>{STATUS_WORDS[rule.status]}</p>
       {rule.sameAs && <p className="aside">Same numbers as “{RULES[rule.sameAs].label}”, applied once there.</p>}
       {value && <p className="rule-value">{value}</p>}
       {marker && (
@@ -240,7 +240,7 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle, marker = null }: { a
         </button>
       )}
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
-      {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
+      {rule.statusNote && <p className="aside">{calm(rule.statusNote)}</p>}
       <p className="source">
         <a href={links.official ?? rule.source.url} target="_blank" rel="noreferrer">{sourceLine(rule.id)}</a>
         {links.archive && <a className="archive" href={links.archive.url} target="_blank" rel="noreferrer" title={links.archive.label}>archived copy</a>}

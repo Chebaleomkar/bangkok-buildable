@@ -15,10 +15,14 @@ export const fmt = (n: number, digits = 0) => {
  * four-digit area ("2400 m²"). Other four-digit numbers stay as written, since they are often years ("2013 plan").
  */
 export const prose = (text: string) =>
-  text
+  calm(text)
     .replace(/\b\d{5,}\b|\b\d{4}\b(?=(?:\.\d+)? ?m²)/g, (n) => fmt(Number(n)))
     // "3 × 10 m" reads "3 m by 10 m": no maths signs in sentences.
     .replace(/(\d+(?:\.\d+)?) × (\d+(?:\.\d+)?) m\b/g, '$1 m by $2 m')
+
+/** The engine marks unsettled readings "UNVERIFIED"; on screen that reads calmly, "not yet confirmed". */
+export const calm = (text: string) =>
+  text.replace(/\(UNVERIFIED reading\)|\(UNVERIFIED\)/g, '(not yet confirmed)').replace(/\bUNVERIFIED\b/g, 'not yet confirmed')
 
 /** Non-finite values print as a dash (fmt), never ∞ or NaN. */
 export const fmtArea = (m2: number) => (Number.isFinite(m2) ? `${fmt(m2)} m²` : '—')

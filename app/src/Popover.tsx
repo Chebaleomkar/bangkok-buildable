@@ -45,11 +45,23 @@ export function Popover({ label, ariaLabel, title, className, align = 'start', d
   })
   useEffect(() => {
     if (!open) return
-    const outside = (e: PointerEvent) => {
+    // Closes on a click or on focus anywhere else (opening "?" closes the menu), and on Escape from anywhere.
+    const outside = (e: Event) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      if (box.current?.contains(document.activeElement)) button.current?.focus()
+    }
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
   }, [open])
   return (
     <span className="popover" ref={box}>

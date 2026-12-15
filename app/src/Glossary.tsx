@@ -111,7 +111,13 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
   return (
     <GlossaryContext.Provider value={open}>
       {children}
-      <dialog ref={dialog} className="glossary" aria-labelledby="glossary-title">
+      <dialog
+        ref={dialog}
+        className="glossary"
+        aria-labelledby="glossary-title"
+        // Escape closes it even when focus is in the search box (some browsers leave that to the page).
+        onKeyDown={(e) => e.key === 'Escape' && dialog.current?.close()}
+      >
         <div className="glossary-bar">
           <h2 id="glossary-title">{BLOCKS.find((b) => b.kind === 'h1')?.lines[0] ?? 'Glossary'}</h2>
           <button type="button" className="ghost icon-button" aria-label="Close" title="Close" onClick={() => dialog.current?.close()}>

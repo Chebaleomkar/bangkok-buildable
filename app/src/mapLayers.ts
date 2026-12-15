@@ -44,8 +44,11 @@ export function tooltip({ object, layer }: PickingInfo) {
   }
 }
 
-/** `lettered`: false when another edge's letter already sits within LETTER_GAP_M; the edge is still listed and pickable. */
-export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean; lengthM: number; lettered: boolean }
+/**
+ * `lettered`: false when another edge's letter already sits within LETTER_GAP_M; the edge is still listed and
+ * pickable. `stack`: road labels that land on one another rise one row each.
+ */
+export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean; lengthM: number; lettered: boolean; stack: number }
 
 /** How far outside the plot an edge's letter sits, so letters of short edges at one corner do not stack. */
 const BADGE_OUT_M = 7
@@ -78,12 +81,16 @@ export function edgesOf(plot: Pt[] | null, roads: ReadonlyMap<number, RoadMark>)
       road: Boolean(road),
       lengthM: len,
       lettered: true,
+      stack: 0,
     }
   })
   // Road edges first, then longer edges, keep their letter; a letter that would overlap one kept is dropped.
   const kept: Edge[] = []
   for (const e of [...edges].sort((a, b) => Number(b.road) - Number(a.road) || b.lengthM - a.lengthM)) {
-    e.lettered = e.road || kept.every((k) => Math.hypot((k.mid[0] - e.mid[0]) * kx, (k.mid[1] - e.mid[1]) * ky) >= LETTER_GAP_M)
+    const near = kept.filter((k) => Math.hypot((k.mid[0] - e.mid[0]) * kx, (k.mid[1] - e.mid[1]) * ky) < LETTER_GAP_M)
+    e.lettered = e.road || near.length === 0
+    // A road label next to one already placed rises above it.
+    if (e.road) e.stack = near.filter((k) => k.road).length
     if (e.lettered) kept.push(e)
   }
   return edges
@@ -114,6 +121,7 @@ export function edgeLayers(edges: Edge[], picking: boolean, at: Placement, allLe
       data: edges.filter((e) => e.lettered && (allLetters || e.road)),
       getPosition: (e) => e.mid,
       getText: (e) => e.label,
+      getPixelOffset: (e) => [0, -20 * e.stack],
       getColor: (e) => (e.road ? [255, 255, 255, 255] : [...INK_RGB, 230]),
       getBackgroundColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [255, 255, 255, 240]),
       // The letter is a click target for its edge too (MapView picks this layer with the edges).
@@ -267,7 +275,9 @@ function labelAt(m: Marker): [number, number, number] {
  * The rules drawn on the model: clearance lines on the ground, the road height planes, the height and floor
  * area ceilings, and the open space kept free. Labels are click targets for their rule.
  */
-export function ruleMarkerLayers(markers: readonly Marker[], focused: RuleId | null, at: Placement) {
+export function ruleMarkerLayers(all: readonly Marker[], focused: RuleId | null, at: Placement) {
+  // The rules that shape this envelope by default; another only while it is shown from Rules.
+  const markers = all.filter((m) => m.binding || (focused !== null && (m.ruleId === focused || (m.kind === 'ground-line' && m.alsoRuleIds.includes(focused)))))
   if (markers.length === 0) return []
   const lines = markers.filter((m): m is Extract<Marker, { kind: 'ground-line' }> => m.kind === 'ground-line')
   const planes = markers.filter((m): m is Extract<Marker, { kind: 'plane' }> => m.kind === 'plane')

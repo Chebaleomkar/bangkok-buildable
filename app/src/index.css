@@ -213,7 +213,7 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge-confirmed { background: #e6f4ec; color: var(--pass); }
 .badge-single-source { background: var(--accent-wash); color: var(--accent-ink); }
-.badge-unverified { background: #fff4db; color: var(--warn); }
+.badge-unverified { background: var(--surface-2); color: var(--muted); }
 
 /* Toggle switch */
 .switch { margin-left: auto; position: relative; display: inline-block; flex-shrink: 0; width: 36px; height: 22px; cursor: pointer; }
@@ -567,3 +567,12 @@ button.clean-exit:hover, button.clean-exit:focus-visible { opacity: 1; }
 .width-card { width: min(360px, calc(100vw - 48px)); }
 .width-card-title { white-space: normal; overflow-wrap: anywhere; }
 .width-row .segmented.chips { flex-wrap: wrap; border-radius: 18px; }
+/* The glossary never scrolls sideways: long links wrap. */
+dialog.glossary, .glossary-body { overflow-x: hidden; }
+.glossary-body a, .glossary-body p, .glossary-body li { overflow-wrap: anywhere; }
+/* Release polish: a solid caption in the bottom-left slot (not on phones), 44 px header buttons on phones. */
+.map-caption { background: var(--surface); }
+@media (max-width: 760px) {
+  .map-caption { display: none; }
+  .brand-actions .glossary-open, .brand-actions .icon-button { width: 44px; height: 44px; min-height: 44px; }
+}
