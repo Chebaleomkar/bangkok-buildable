@@ -25,6 +25,7 @@ import { Popover } from './Popover'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceSearchBox } from './PlaceSearchBox'
 import { downloadReport } from './report'
+import { modelFile } from './export/modelFile'
 import { decodeState, encodeState, type LinkState } from './share/urlState'
 import { facingRoad, floorView } from './floorView'
 import { HowItWorks } from './about'
@@ -533,6 +534,26 @@ export default function App() {
     const hash = linkState ? encodeState(linkState) : ''
     if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`)
   }, [linkState, linkReady])
+  // "Download 3D model": the envelope, the design on the map (if any), the plot and buildings within 150 m.
+  // The figure caption: "2,492 m² plot · Zone P.5 · up to 24,918 m² · 71 storeys".
+  const figureLine = useMemo(() => {
+    if (!metrics || !onAnswer) return null
+    const zoneShort = zone.label.replace(/^(\w+) zone /, 'Zone ').replace(/ \(2013 plan\).*$/, '')
+    const parts = [`${fmt(metrics.area, 0)} m² plot`, zoneShort]
+    if (panelResult?.status === 'ok') parts.push(`up to ${fmt(panelResult.budgets.achievableGfaM2)} m²`, `${panelResult.slabs.length} storeys`)
+    return parts.join(' · ')
+  }, [metrics, onAnswer, zone.label, panelResult])
+
+  const downloadModel = () => {
+    if (!ring) return
+    const bytes = modelFile(ring, solids, shown, site.buildings)
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'model/gltf-binary' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `Plotwise-model-${new Date().toISOString().slice(0, 10)}.glb`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   const copyLink = async () => {
     if (!linkState) return false
     try {
@@ -584,6 +605,14 @@ export default function App() {
 
   // A design is on the map once its card is picked, or while its checks are open in the details.
   const shown = onAnswer && (pickedDesign !== null || (detailsOpen && tab === 'designs')) ? selected : null
+  // Where you are, from the same state as the shareable link: "Plot · Answer · Design: Twin slabs · Floor 20".
+  const crumbs = [
+    'Plot',
+    ...(onAnswer ? ['Answer'] : []),
+    ...(onAnswer && shown ? [`Design: ${shown.name}`] : []),
+    ...(shownFloor ? [`Floor ${shownFloor.floor}`] : []),
+  ]
+
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
   const { collapsed, toggle: togglePanel } = usePanelCollapse(step !== 'welcome')
   // Focus follows the panel: to the pill when it collapses, back to the hide button when it opens.
@@ -743,6 +772,13 @@ export default function App() {
           <button type="button" className="primary" autoFocus onClick={() => setFloor(null)}>Exit</button>
         </div>
       )}
+      {step !== 'welcome' && (
+        // A figure caption on the drawing, in the summary style, and an honest note on what this is.
+        <div className="map-caption" style={mobile ? undefined : { left: inset.left + 16 }}>
+          {figureLine && <p className="fig-line"><span className="fig-no">Fig. 1</span> {figureLine}</p>}
+          <p className="fig-note">Indicative study from the 2013 plan and city bylaws. Not a permit review.</p>
+        </div>
+      )}
       {clean && (
         <button type="button" className="clean-exit" autoFocus onClick={() => setClean(false)}>
           Show the controls
@@ -855,6 +891,15 @@ export default function App() {
                   </Popover>
                 </div>
               </div>
+              {crumbs.length > 1 && (
+                <nav className="crumbs" aria-label="Where you are">
+                  {crumbs.map((c, i) => (
+                    <span key={c} aria-current={i === crumbs.length - 1 ? 'location' : undefined}>
+                      {c}
+                    </span>
+                  ))}
+                </nav>
+              )}
             </header>
             <div className="panel-body" ref={body}>
               {onAnswer ? (
@@ -869,7 +914,7 @@ export default function App() {
                       {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
                     </section>
                   )}
-                  <Summary onCopyLink={copyLink} onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
+                  <Summary onDownloadModel={downloadModel} onCopyLink={copyLink} onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
                       setDetailsOpen(!detailsOpen)
                       // Opening: the details come in under the number, with focus on their current tab.
                       if (!detailsOpen) requestAnimationFrame(() => {

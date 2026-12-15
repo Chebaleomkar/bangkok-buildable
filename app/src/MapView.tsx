@@ -8,7 +8,7 @@ import { cameraFor, PITCH, type View } from './camera'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { PolygonLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer } from '@deck.gl/layers'
 import { WebMercatorViewport, type Layer } from '@deck.gl/core'
 import {
   TerraDraw,
@@ -123,6 +123,10 @@ function sunDirection(moment: SunMoment): [number, number, number] {
   const az = (azimuthDeg * Math.PI) / 180
   return [-Math.sin(az) * Math.cos(alt), -Math.cos(az) * Math.cos(alt), -Math.sin(alt)]
 }
+
+/** Building edges: warm ink at about 70% opacity; a corner is drawn where the outline turns more than 20°. */
+const INK_EDGE: [number, number, number, number] = [92, 64, 40, 178]
+const CORNER_TURN_RAD = (20 * Math.PI) / 180
 
 /** The floor view looks out nearly level: 88° pitch (90° is straight ahead, which MapLibre draws less reliably). */
 const FLOOR_PITCH = 88
@@ -502,9 +506,10 @@ export function MapView(props: Props) {
       // switch; the polygons are not re-tessellated. (PolygonLayer does not pass elevationScale to its fill.)
       // Buildings inside the plot lie flat too: the new building replaces them, so they must not hide it.
       getElevation: (b) => (camera.flat || replaced.has(b.id) ? 0 : b.height),
-      // Flat, the footprints are plain 2D shapes with a crisp outline; a wireframe at height 0 would flicker.
+      // Flat, the footprints are plain 2D shapes with a crisp outline. In 3D the edges are drawn separately
+      // (buildingEdges): roof outlines and the real corners only, as on a drawing.
       extruded: !camera.flat,
-      wireframe: true,
+      wireframe: false,
       stroked: camera.flat,
       getFillColor: (b) => [...hazed(b, centre), replaced.has(b.id) ? REPLACED_ALPHA : 255],
       getLineColor: (b) => (replaced.has(b.id) ? [CLAY_EDGE[0], CLAY_EDGE[1], CLAY_EDGE[2], 90] : CLAY_EDGE),
@@ -515,6 +520,37 @@ export function MapView(props: Props) {
       updateTriggers: { getElevation: [camera.flat, replaced], getFillColor: [hazeKey, replaced], getLineColor: replaced },
     })
   }, [buildings, replaced, at, hazeKey, camera.flat])
+
+  // Warm-ink edges on the 3D buildings: each roof outline, and a vertical line only where the footprint turns
+  // by more than 20°, so curved and finely traced walls do not fill with lines. Static per building set.
+  const buildingEdges = useMemo(() => {
+    if (camera.flat) return null
+    const paths: [number, number, number][][] = []
+    for (const b of buildings) {
+      if (replaced.has(b.id)) continue
+      const ring = b.ring
+      const n = ring.length
+      paths.push([...ring, ring[0]].map((p): [number, number, number] => [p[0], p[1], b.height]))
+      for (let i = 0; i < n; i++) {
+        const a = ring[(i - 1 + n) % n]
+        const c = ring[i]
+        const d = ring[(i + 1) % n]
+        const t1 = Math.atan2(c[1] - a[1], c[0] - a[0])
+        const t2 = Math.atan2(d[1] - c[1], d[0] - c[0])
+        const turn = Math.abs(((t2 - t1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)
+        if (turn > CORNER_TURN_RAD) paths.push([[c[0], c[1], 0], [c[0], c[1], b.height]])
+      }
+    }
+    return new PathLayer<[number, number, number][]>({
+      id: 'building-edges',
+      ...at,
+      data: paths,
+      getPath: (p) => p,
+      getColor: INK_EDGE,
+      getWidth: 1,
+      widthUnits: 'pixels',
+    })
+  }, [buildings, replaced, camera.flat, at])
 
   const envelopeLayers = useMemo(() => {
     // Hidden while the outline is drawn or reshaped, so the corner handles stay clear.
@@ -739,10 +775,10 @@ export function MapView(props: Props) {
     overlay.current?.setProps({
       // Clean view: no labels or markers on the model.
       layers: props.clean
-        ? [...shadowLayers, buildingLayer, ...designLayerList, ...envelopeLayers]
-        : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+        ? [...shadowLayers, buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers]
+        : [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
     })
-  }, [props.clean, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [props.clean, buildingEdges, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

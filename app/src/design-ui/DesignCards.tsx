@@ -59,6 +59,7 @@ export const DesignCards = memo(function DesignCards({ designs, selectedId, onSe
   const shared = placedLists[0]?.filter((l) => placedLists.every((x) => x.includes(l))) ?? []
   return (
     <div className={compact ? 'dui is-compact' : 'dui'}>
+      {compact && <p className="eyebrow">Designs</p>}
       <p className="dui-caption">{compact ? 'Designs that fit. Pick one to see it on the map.' : `${designs.length} options, elevations on one scale. Pick one to see it on the map.`}</p>
       <ul className="dui-cards">
         {designs.map((d, i) => {

@@ -31,6 +31,8 @@ type SummaryProps = {
   onFloorView?: (floor: number) => void
   /** Copy a link that opens this same answer; resolves false if the browser refused. */
   onCopyLink?: () => Promise<boolean>
+  /** Save the envelope, the selected design, the plot and nearby buildings as a .glb file. */
+  onDownloadModel?: () => void
 }
 
 /**
@@ -50,7 +52,7 @@ function storeyLimit(r: Analysed) {
   return { maxStoreys, at: (h: number) => Math.abs(h - capHeightM) < 0.05 }
 }
 
-function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs, onFloorView, onCopyLink }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
+function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetails, onReport, inputs, onFloorView, onCopyLink, onDownloadModel }: Omit<SummaryProps, 'result'> & { r: Analysed }) {
   const [saving, setSaving] = useState<'busy' | 'failed' | null>(null)
   const [linked, setLinked] = useState<'ok' | 'failed' | null>(null)
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
@@ -87,8 +89,9 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
           )}
         </div>
       )}
+      <p className="eyebrow">Your plot</p>
       <p className="answer-kicker">You can build</p>
-      <p className="answer-figure">{fmt(b.achievableGfaM2)}<small>m²</small></p>
+      <p className="answer-figure"><em>{fmt(b.achievableGfaM2)}</em><small>m²</small></p>
       {inputs}
       <ul className="answer-chips" aria-label="The envelope">
         <li>{fmt(r.envelopeHeightM, 1)} m high</li>
@@ -129,6 +132,17 @@ function Headline({ r, costs, zoneLabel, design, detailsOpen, detailsId, onDetai
               >
                 {saving === 'busy' ? 'Preparing the PDF…' : 'Download PDF report'}
               </button>
+              {onDownloadModel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDownloadModel()
+                    close()
+                  }}
+                >
+                  Download 3D model (.glb)
+                </button>
+              )}
               {onCopyLink && (
                 <button
                   type="button"
