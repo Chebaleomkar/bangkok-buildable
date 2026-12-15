@@ -1,5 +1,6 @@
 import type { BuildingType, DesignId } from '@engine'
-import type { Pt } from '../geo'
+import demoRaw from '../../../research/demo-plot.geojson?raw'
+import { openRing, type Pt } from '../geo'
 
 /**
  * The answer as a URL hash, so a link opens the same plot, roads, building type, design and view on any
@@ -10,9 +11,17 @@ import type { Pt } from '../geo'
  * "1" is the format version. The ring is lon/lat at 1e-7 degrees (about 1 cm), the first corner absolute and
  * the rest as differences, each number zigzag-encoded as a base64url varint. A road side is "edge-width",
  * with "x" for a side marked but without a width yet. d, v and f are optional.
+ *
+ * The example plot is "x/1" in place of the ring. Decoding it always gives the app's own demo ring, and any
+ * ring in the link is ignored, so the flag cannot carry another outline past the open-land check.
  */
 
+/** The example plot, as the app loads it: the demo footprint near Asok, without its closing corner. */
+export const EXAMPLE_RING: Pt[] = openRing((JSON.parse(demoRaw) as { features: { geometry: { coordinates: Pt[][] } }[] }).features[0].geometry.coordinates[0])
+
 export interface LinkState {
+  /** True for the example plot; its ring is then always EXAMPLE_RING. */
+  example: boolean
   ring: Pt[]
   /** Marked road sides; widthM null is a side whose width is still to be set ("Road width?"). */
   roads: { edge: number; widthM: number | null }[]
@@ -99,7 +108,7 @@ export function decodeRing(text: string): Pt[] | null {
 const width = (w: number) => String(Math.round(w * 100) / 100)
 
 export function encodeState(s: LinkState): string {
-  const parts = ['#', VERSION, 'p', encodeRing(s.ring), 'r', s.roads.map((r) => `${r.edge}-${r.widthM === null ? 'x' : width(r.widthM)}`).join(','), 't', s.buildingType]
+  const parts = ['#', VERSION, ...(s.example ? ['x', '1'] : ['p', encodeRing(s.ring)]), 'r', s.roads.map((r) => `${r.edge}-${r.widthM === null ? 'x' : width(r.widthM)}`).join(','), 't', s.buildingType]
   if (s.design !== null) parts.push('d', s.design)
   if (s.view) parts.push('v', `${s.view.mode},${Math.round(s.view.bearing)}`)
   if (s.floor !== null) parts.push('f', String(s.floor))
@@ -119,13 +128,21 @@ export function decodeState(hash: string): DecodeResult {
     fields.set(parts[i], parts[i + 1])
   }
 
-  const ringText = fields.get('p')
-  if (!ringText) return fail('it has no plot outline.')
-  const ring = decodeRing(ringText)
-  if (!ring) return fail('the plot outline is damaged.')
-  if (ring.length < 3) return fail('the plot outline has fewer than 3 corners.')
-  if (ring.length > MAX_CORNERS) return fail(`the plot outline has more than ${MAX_CORNERS} corners.`)
-  if (ring.some(([lon, lat]) => Math.abs(lon) > 180 || Math.abs(lat) > 90)) return fail('the plot outline is not on the map.')
+  const x = fields.get('x')
+  if (x !== undefined && x !== '1') return fail('the example marker is damaged.')
+  const example = x === '1'
+  let ring: Pt[]
+  if (example) ring = EXAMPLE_RING.map((p) => [p[0], p[1]] as Pt)
+  else {
+    const ringText = fields.get('p')
+    if (!ringText) return fail('it has no plot outline.')
+    const read = decodeRing(ringText)
+    if (!read) return fail('the plot outline is damaged.')
+    if (read.length < 3) return fail('the plot outline has fewer than 3 corners.')
+    if (read.length > MAX_CORNERS) return fail(`the plot outline has more than ${MAX_CORNERS} corners.`)
+    if (read.some(([lon, lat]) => Math.abs(lon) > 180 || Math.abs(lat) > 90)) return fail('the plot outline is not on the map.')
+    ring = read
+  }
 
   const roads: LinkState['roads'] = []
   const roadText = fields.get('r') ?? ''
@@ -162,5 +179,5 @@ export function decodeState(hash: string): DecodeResult {
     floor = Number(f)
   }
 
-  return { ok: true, state: { ring, roads, buildingType: type as BuildingType, design, view, floor } }
+  return { ok: true, state: { example, ring, roads, buildingType: type as BuildingType, design, view, floor } }
 }

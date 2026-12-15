@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { analyze } from '@engine'
 import { DEMO_INPUT } from '../explain/demoFacts'
 import { fromUtm, toUtm, type Pt } from '../geo'
-import { decodeRing, decodeState, encodeRing, encodeState, type LinkState } from './urlState'
+import { EXAMPLE_RING, decodeRing, decodeState, encodeRing, encodeState, type LinkState } from './urlState'
 
 const DEMO: LinkState = {
+  example: false,
   ring: DEMO_INPUT.plot as Pt[],
   roads: [{ edge: 8, widthM: 31 }, { edge: 10, widthM: null }],
   buildingType: 'condo',
@@ -113,6 +114,54 @@ describe('bad links fail in plain English', () => {
   })
 })
 
+describe('the example plot', () => {
+  const example: LinkState = { ...DEMO, example: true, ring: EXAMPLE_RING }
+
+  test('encodes as x/1 with no ring, and decodes to the app\'s demo ring', () => {
+    const hash = encodeState(example)
+    expect(hash).toMatch(/^#\/1\/x\/1\/r\/8-31,10-x\/t\/condo\//)
+    expect(hash).not.toContain('/p/')
+    expect(hash.length).toBeLessThan(80)
+    expect(decoded(hash)).toEqual(example)
+  })
+
+  test('the example ring is the demo plot without its closing corner', () => {
+    expect(EXAMPLE_RING.length).toBe((DEMO_INPUT.plot as Pt[]).length - 1)
+    expect(EXAMPLE_RING).toEqual((DEMO_INPUT.plot as Pt[]).slice(0, -1))
+  })
+
+  test('x/1 with a ring in the link: the ring is ignored, so it cannot skip the open-land check', () => {
+    const other = encodeRing(circle(12))
+    for (const hash of [`#/1/x/1/p/${other}/r/0-12/t/condo`, `#/1/p/${other}/x/1/r/0-12/t/condo`]) {
+      const s = decoded(hash)
+      expect(s.example).toBe(true)
+      expect(s.ring).toEqual(EXAMPLE_RING)
+    }
+  })
+
+  test('x/1 with a damaged ring still opens the example', () => {
+    expect(decoded('#/1/x/1/p/!!!/r/8-31/t/condo').ring).toEqual(EXAMPLE_RING)
+  })
+
+  test('a plain link is not the example, and a bad marker fails', () => {
+    expect(decoded(encodeState(DEMO)).example).toBe(false)
+    const r = decodeState('#/1/x/yes/r/8-31/t/condo')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toBe('This link could not be opened: the example marker is damaged.')
+  })
+
+  test('road sides are checked against the example ring', () => {
+    const r = decodeState(`#/1/x/1/r/${EXAMPLE_RING.length}-12/t/condo`)
+    expect(r.ok).toBe(false)
+  })
+
+  test('the returned ring is a copy, so the app cannot change the canonical one', () => {
+    const s = decoded(encodeState(example))
+    s.ring[0][0] = 0
+    expect(EXAMPLE_RING[0][0]).not.toBe(0)
+  })
+})
+
 describe('designs', () => {
   test('a design this version does not have opens with none selected', () => {
     const s = decoded(encodeState(DEMO).replace('/d/courtyard', '/d/pagoda'))
@@ -130,6 +179,7 @@ describe('privacy', () => {
     const hash = encodeState(DEMO)
     const keys = hash.split('/').slice(2).filter((_, i) => i % 2 === 0)
     expect(keys).toEqual(['p', 'r', 't', 'd', 'v', 'f'])
+    expect(encodeState({ ...DEMO, example: true }).split('/').slice(2).filter((_, i) => i % 2 === 0)).toEqual(['x', 'r', 't', 'd', 'v', 'f'])
     expect(hash).not.toMatch(/@|%|\?|=|&|\d{4}-\d{2}-\d{2}/)
   })
 })
