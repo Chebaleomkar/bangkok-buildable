@@ -89,6 +89,7 @@ The last run (`research/link-check.md`) passed 66 of 75 links and failed none. T
 ## How correctness is checked
 
 - **Engine tests.** `cd engine && npx vitest run`: 249 tests in 12 files. **App tests.** `cd app && npx vitest run`: 166 tests in 18 files, including the English guard on the PDF report and the How it works page.
+- **Drawing check.** `cd app && npx tsx scripts/check-draw.mts` drives Terra Draw headlessly and prints 10 "ok" lines: corners are kept when the outline closes on the first corner, on Enter and on a double-click (including a 4.3 m edge), the corner counter follows each click, and a reshape that crosses itself is put back, idempotently.
 - **Checker isolation.** The pass/fail checker measures finished volumes from scratch. `engine/test/isolation.test.ts` asserts it never loads the envelope code, so a generator bug shows up as FAIL. A design's verdict is the checker's, not the generator's.
 - **Independent eval.** A separate agent on a different model wrote expected values from `RULES.md` alone and committed them before running the engine. Now 133 of 140 checks pass. The other 7 differ by a recorded legal ruling (`eval/RULINGS.md`), and none fail (`cd eval && npm test`).
 - **QA.** A tester session attacks the live app in a real browser and re-runs `reports/11-retest-checklist.md` on each deploy. Its findings drove the 2:1 fix on concave plots, input validation, the road-access classes and honest rule costs (see `DECISIONS.md`).
@@ -113,6 +114,7 @@ cd engine && npm ci && npx vitest run
 cd ../app && npm ci && npx vitest run
 npm run build && npm run preview   # production build
 npm run dev                        # http://localhost:5173
+npx tsx scripts/check-draw.mts     # drawing check, 10 ok lines
 cd ../eval && npm ci && npm test
 cd .. && node research/check-links.mjs   # checks every rule link
 ```
