@@ -6,6 +6,10 @@ Normally you'd pay an architect to read through Thai building law and tell you. 
 
 **Try it: https://plotwise-bangkok.vercel.app**
 
+**Watch the demo (75 seconds):**
+
+[![Watch the 75-second Plotwise demo video](reports/demo-video.jpg)](https://plotwise-bangkok.vercel.app/plotwise-demo.mp4)
+
 ![Plotwise showing 24,918 m² on the example plot, with four designs listed beside the 3D map](reports/19-e-answer.jpg)
 
 It covers one part of Bangkok: the commercial area around Asok, on Sukhumvit Road. It's an early study to help you decide, not a building permit.
