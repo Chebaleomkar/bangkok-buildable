@@ -142,3 +142,18 @@ Open: some open-land pieces are thin strips along the roads, such as verges and 
   - strips narrower than 8 m are dropped;
   - an outline that crosses a road is refused with its own message ("That outline crosses a road");
   - an unnamed road reads "Unnamed road".
+
+## Checkpoint D: How it works, and the phone
+
+![How it works](19-d-about.jpg)
+
+![Phone: picking a plot](19-d-pick-390.jpg)
+
+- **How it works:**
+  - gm-orchestrator's page, with gm-researcher's text, as a full page over the map with "Back to the map" (Escape too);
+  - opened from "How it works" on the landing page and from the panel's ⋯ menu.
+- **Search and the PDF report** shipped in checkpoint E.
+- **Phone:**
+  - "New plot" shows only on the answer screen;
+  - the empty Area/Perimeter/Corners box is hidden until there is a plot;
+  - the header fits on one line, with the city tag hidden under 420 px.

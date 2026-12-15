@@ -24,6 +24,7 @@ import { AnswerInputs } from './AnswerInputs'
 import { Popover } from './Popover'
 import { PlaceSearchBox } from './PlaceSearchBox'
 import { downloadReport } from './report'
+import { HowItWorks } from './about'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
@@ -111,6 +112,8 @@ export default function App() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   // The sun's date and hour for the shadows, from the View menu.
   const [sunOpen, setSunOpen] = useState(false)
+  // The How it works page, over everything.
+  const [aboutOpen, setAboutOpen] = useState(false)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
@@ -545,6 +548,19 @@ export default function App() {
           New plot
         </button>
       )}
+      {aboutOpen && (
+        <div className="about-page" role="dialog" aria-modal="true" aria-label="How it works" onKeyDown={(e) => e.key === 'Escape' && setAboutOpen(false)}>
+          <div className="about-bar">
+            <Logo size={22} />
+            <button type="button" className="ghost" autoFocus onClick={() => setAboutOpen(false)}>
+              Back to the map
+            </button>
+          </div>
+          <div className="about-scroll">
+            <HowItWorks />
+          </div>
+        </div>
+      )}
       {sunOpen && step !== 'welcome' && (
         <div className="sun-pop" role="dialog" aria-label="Sun and shadows" onKeyDown={(e) => e.key === 'Escape' && setSunOpen(false)}>
           <SunControl moment={moment} onChange={setMoment} />
@@ -557,7 +573,10 @@ export default function App() {
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-top">
             <Logo />
-            <GlossaryButton />
+            <span className="hero-top-actions">
+              <button type="button" className="link-button" onClick={() => setAboutOpen(true)}>How it works</button>
+              <GlossaryButton />
+            </span>
           </div>
           <div className="hero-body">
             <h1 id="hero-title">See what you can build on any Bangkok plot in 30 seconds.</h1>
@@ -602,10 +621,12 @@ export default function App() {
               <div className="brand">
                 <Logo as="p" size={22} />
                 <div className="brand-actions">
-                  <button type="button" className="new-plot" onClick={newPlot}>
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                    New plot
-                  </button>
+                  {onAnswer && (
+                    <button type="button" className="new-plot" onClick={newPlot}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                      New plot
+                    </button>
+                  )}
                   <GlossaryButton />
                   <Popover
                     buttonRef={hideRef}
@@ -619,6 +640,9 @@ export default function App() {
                       <span className="menu-list">
                         <button type="button" onClick={() => { close(); togglePanel() }} aria-controls="panel">
                           Hide the panel <kbd>[</kbd>
+                        </button>
+                        <button type="button" onClick={() => { close(); setAboutOpen(true) }}>
+                          How it works
                         </button>
                         {onAnswer && !mobile && (
                           <button type="button" aria-pressed={wide} onClick={() => { setWide(!wide); close() }}>

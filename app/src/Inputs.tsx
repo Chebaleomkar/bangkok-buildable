@@ -116,11 +116,11 @@ export function PlotStep(p: Props) {
             Illustrative plot (OSM footprint), not a surveyed lot. Edge I faces Sukhumvit Road and edge K faces Soi Sukhumvit 17, both behind service lanes. Which edge is the legal frontage depends on land lines we don't have.
           </p>
         )}
-        <dl className="figures">
+        {hasPlot && <dl className="figures">
           <div><dt>Area</dt><dd className="lead">{p.metrics ? fmt(p.metrics.area, 1) : '–'}<small> m²</small></dd></div>
           <div><dt>Perimeter</dt><dd>{p.metrics ? fmt(p.metrics.perimeter, 1) : '–'}<small> m</small></dd></div>
           <div><dt>Corners</dt><dd>{p.metrics ? p.metrics.corners : '–'}</dd></div>
-        </dl>
+        </dl>}
         {hasPlot && (
           <p className="zone-chip">
             <span>Zone</span>
