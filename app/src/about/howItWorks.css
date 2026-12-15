@@ -1,0 +1,94 @@
+/* How it works page body. Colours come from the app's variables, with neutral fallbacks. */
+.hiw {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+  color: var(--ink, #222);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.hiw-title {
+  margin: 0 0 1rem;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.hiw-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 2rem;
+}
+
+.hiw-toc a {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  color: var(--ink, #222);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.hiw-toc a:hover,
+.hiw-toc a:focus-visible {
+  border-color: var(--accent, #222);
+}
+
+.hiw-section {
+  margin: 0 0 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+  scroll-margin-top: 1rem;
+}
+
+.hiw-section h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.hiw-section p,
+.hiw-section ul,
+.hiw-section ol {
+  margin: 0 0 0.75rem;
+  text-wrap: pretty;
+}
+
+.hiw-section ul,
+.hiw-section ol {
+  padding-left: 1.25rem;
+}
+
+.hiw-section li + li {
+  margin-top: 0.5rem;
+}
+
+.hiw-section li::marker {
+  color: var(--muted, #666);
+}
+
+.hiw-section :last-child {
+  margin-bottom: 0;
+}
+
+.hiw a:not(.hiw-toc a) {
+  color: var(--accent, #222);
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .hiw {
+    padding: 1.25rem 1rem 2rem;
+  }
+
+  .hiw-section {
+    padding: 1.1rem;
+  }
+}

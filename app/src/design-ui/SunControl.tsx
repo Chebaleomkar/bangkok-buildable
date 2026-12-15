@@ -1,9 +1,12 @@
 import type { SunMoment } from './sun'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** The solstices and equinoxes, at 15:00: the year's shadow extremes and the two in-between days. */
 const SOLSTICES: { label: string; moment: SunMoment }[] = [
   { label: '21 Dec', moment: { month: 12, day: 21, hour: 15 } },
+  { label: '21 Mar', moment: { month: 3, day: 21, hour: 15 } },
   { label: '21 Jun', moment: { month: 6, day: 21, hour: 15 } },
+  { label: '21 Sep', moment: { month: 9, day: 21, hour: 15 } },
 ]
 
 const fmtHour = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`

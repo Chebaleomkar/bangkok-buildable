@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, parsePlot, roadSidesFor, RULE_IDS, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, isOnOpenLand, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
 import { createEngineClient, type EngineClient } from './workerClient'
-import { createSiteLoader, type Building, type Highway, type SiteStatus } from './sites'
+import { createSiteLoader, loadOpenLand, type Building, type Highway, type SiteStatus } from './sites'
 import type { Analysis, Costs, Job, ShownResult, SolidSlab } from './engineBridge'
 import { EMPTY_PLOT, matchRoad, plotReducer, type RoadHint } from './plotModel'
 import { readZone } from './zone'
@@ -15,18 +15,22 @@ import { DesignsPane } from './DesignsPane'
 import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
-import { DesignCards, toDesignView, WORST_CASE } from './design-ui'
+import { DesignCards, SunControl, toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
 import { Logo } from './Logo'
 import { AnswerInputs } from './AnswerInputs'
+import { Popover } from './Popover'
+import { PlaceSearchBox } from './PlaceSearchBox'
+import { downloadReport } from './report'
+import { HowItWorks } from './about'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
 type Tab = 'answer' | 'rules' | 'designs' | 'settings'
 
-export type MoveNote = 'crossing' | 'reverted' | 'stuck'
+export type MoveNote = 'crossing' | 'reverted' | 'stuck' | 'building' | 'road' | 'not-open'
 
 type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
 type WizardStep = Exclude<Step, 'welcome'>
@@ -65,6 +69,8 @@ type CostsJob = Job & { kind: 'costs' }
 type SelfIntersection = Extract<Extract<EngineResult, { status: 'invalid' }>['errors'][number], { code: 'self-intersection' }>
 
 /** Panel widths in index.css, so the camera can keep the plot clear of the panel. */
+/** No open land until it has loaded. */
+const EMPTY_LAND: Pt[][] = []
 const PANEL_PX = { step: 408, answer: 480, wide: 680 }
 /** On mobile, the collapsed bottom sheet keeps a slim bar this tall. */
 const COLLAPSED_BAR_PX = 56
@@ -104,6 +110,10 @@ export default function App() {
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
   // The answer screen's details (why, rules, design checks): closed until asked for.
   const [detailsOpen, setDetailsOpen] = useState(false)
+  // The sun's date and hour for the shadows, from the View menu.
+  const [sunOpen, setSunOpen] = useState(false)
+  // The How it works page, over everything.
+  const [aboutOpen, setAboutOpen] = useState(false)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
@@ -111,6 +121,8 @@ export default function App() {
   const handle = useRef<MapHandle | null>(null)
   const clients = useRef<{ analyze: EngineClient<AnalyzeJob>; costs: EngineClient<CostsJob> } | null>(null)
   const loader = useRef<ReturnType<typeof createSiteLoader> | null>(null)
+  const [bakedSite, setBakedSite] = useState<{ buildings: Building[]; highways: Highway[] } | null>(null)
+  const [openLand, setOpenLand] = useState<Pt[][] | null>(null)
   const markTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const body = useRef<HTMLDivElement>(null)
 
@@ -125,7 +137,12 @@ export default function App() {
       ),
       costs: createEngineClient<CostsJob>(setCosts, setEngineError, 180, setCostsWorking),
     }
-    loader.current = createSiteLoader(setSite, setSiteStatus)
+    loader.current = createSiteLoader((next) => {
+      // The loader's first site is the bundled extract: the one the baked open land matches.
+      setBakedSite((was) => was ?? next)
+      setSite(next)
+    }, setSiteStatus)
+    loadOpenLand().then(setOpenLand, (e) => console.error('open land failed to load', e))
     return () => {
       clients.current?.analyze.dispose()
       clients.current?.costs.dispose()
@@ -278,6 +295,12 @@ export default function App() {
   const panelResult = drag ? drag.result : result
   // From the answer the panel shows, so a drag does not rebuild the explanation on every move.
   const explainFacts = useExplainFacts({ input: drag ? drag.input : input, result: panelResult, costs: input ? costs : null })
+  // The PDF report: ready once the explanation's facts and the designs are; the map is captured as shown.
+  const reportReady = explainFacts !== null && costs?.designs.state === 'ready'
+  const saveReport = async () => {
+    if (!explainFacts) return
+    await downloadReport({ facts: explainFacts, mapImage: (await handle.current?.snapshot()) ?? null })
+  }
 
   const onDragging = (active: boolean) => {
     if (active === (drag !== null)) return
@@ -322,7 +345,7 @@ export default function App() {
   const at = current ? ORDER.indexOf(current) : -1
   const whyNot =
     current === 'plot'
-      ? mode === 'drawing' ? 'Finish the outline first.' : !ring ? 'Draw a plot, or use the demo plot.' : gate === 'unmodelled-zone' ? 'This zone is not modelled, so there is no answer for this plot.' : null
+      ? mode === 'drawing' ? 'Finish the outline first.' : !ring ? 'Pick or draw a plot.' : gate === 'unmodelled-zone' ? 'This zone is not modelled, so there is no answer for this plot.' : null
       : current === 'road'
         ? gate === 'no-road' ? 'Mark at least one road edge.' : gate === 'no-width' ? 'Enter the width of each marked road.' : null
         : current === 'building' && gate === 'bad-height' ? 'Enter both floor heights within the range shown.' : null
@@ -343,6 +366,64 @@ export default function App() {
     go('answer')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the mode change only
   }, [mode])
+  // The example: the demo plot (a building footprint, so the open-land check is skipped for it), its side
+  // with a sourced width (Sukhumvit Road, 31 m) marked, the others offered, and the answer at once.
+  const tryExample = () => {
+    const loaded = handle.current?.loadPlot(DEMO) ?? false
+    setIsDemo(loaded)
+    if (loaded) markSides(roadSidesFor(DEMO, site.highways).filter((side) => side.widthM !== null))
+    go('answer')
+  }
+
+  // Open land: the baked areas while the site is the bundled extract; after a live top-up the engine works
+  // them out from the new site itself. One context object per site, so its index is built once.
+  const landCtx = useMemo<LandContext>(
+    () => ({ buildings: site.buildings, roads: site.highways, ...(openLand && site === bakedSite ? { openLand } : {}) }),
+    [site, openLand, bakedSite],
+  )
+  const onPickAt = (at: Pt) => {
+    const ring = openLandAt(at, landCtx)
+    if (!ring) return flag(at, 'not-open')
+    setIsDemo(false)
+    const plotRing = ring.map(([x, y]): Pt => [x, y])
+    handle.current?.loadPlot(plotRing)
+    markSides(roadSidesFor(plotRing, site.highways))
+    go('answer')
+  }
+  // Why the last outline was refused: across a road, or onto a building. Read by onRefuse for its message.
+  const refusedBy = useRef<'road' | 'building'>('building')
+  const refuse = useCallback(
+    (candidate: Pt[]) => {
+      const check = isOnOpenLand(candidate, landCtx)
+      if (check.ok) return null
+      refusedBy.current = check.reason === 'crosses-road' ? 'road' : 'building'
+      return [check.at[0], check.at[1]] as Pt
+    },
+    [landCtx],
+  )
+
+  const newPlot = () => {
+    setIsDemo(false)
+    setDetailsOpen(false)
+    handle.current?.startPicking()
+    go('plot')
+  }
+
+  // The answer's inputs as one line: building type, each road side with its width, and the road sides on offer.
+  const inputsLine = (
+    <AnswerInputs
+      gate={gate}
+      roads={roads}
+      offers={sides.filter((side) => !plot.roads.has(side.edgeIndex)).map((side) => ({ edge: side.edgeIndex, name: side.roadName }))}
+      buildingType={buildingType}
+      onBuildingType={setBuildingType}
+      onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
+      onToggleRoad={toggleRoad}
+      plotAreaM2={metrics?.area ?? null}
+      onEditOutline={() => handle.current?.setMode('editing')}
+    />
+  )
+
   const showTab = (t: Tab) => {
     setTab(t)
     // The tab bar sticks to the top of the panel body, so the new content starts in view.
@@ -399,7 +480,11 @@ export default function App() {
       setIsDemo(false)
       handle.current?.startDrawing()
     },
-    onDemo: () => setIsDemo(handle.current?.loadPlot(DEMO) ?? false),
+    onDemo: tryExample,
+    onPick: () => {
+      setIsDemo(false)
+      handle.current?.startPicking()
+    },
     onClear: () => handle.current?.clear(),
     onMode: (m: 'roads' | 'editing') => handle.current?.setMode(m),
     onToggleRoad: toggleRoad,
@@ -423,8 +508,15 @@ export default function App() {
         buildings={site.buildings}
         replaced={replaced}
         showcase={step === 'welcome'}
+        openLand={openLand ?? EMPTY_LAND}
+        onPickAt={onPickAt}
+        refuse={isDemo ? null : refuse}
+        onRefuse={(at) => flag(at, refusedBy.current)}
+        onSun={() => setSunOpen((open) => !open)}
+        sunOpen={sunOpen}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         crossing={mark?.at ?? null}
+        crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
         design={shown}
         focusedLineId={focusedLine}
         sun={moment}
@@ -440,11 +532,51 @@ export default function App() {
         onDrawCorners={setDrawCorners}
         handleRef={handle}
       />
+      {step !== 'welcome' && (
+        <div className="place-search-at" style={mobile ? undefined : { left: collapsed ? 260 : inset.left + 16 }}>
+          <PlaceSearchBox onPlace={(place) => handle.current?.flyTo(place.at)} />
+        </div>
+      )}
+      {onAnswer && mode === 'editing' && (
+        <button type="button" className="map-done" onClick={() => handle.current?.setMode('roads')}>
+          Done editing the outline
+        </button>
+      )}
+      {onAnswer && !mobile && (
+        <button type="button" className="map-new-plot" onClick={newPlot} style={{ left: inset.left + 16 }}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+          New plot
+        </button>
+      )}
+      {aboutOpen && (
+        <div className="about-page" role="dialog" aria-modal="true" aria-label="How it works" onKeyDown={(e) => e.key === 'Escape' && setAboutOpen(false)}>
+          <div className="about-bar">
+            <Logo size={22} />
+            <button type="button" className="ghost" autoFocus onClick={() => setAboutOpen(false)}>
+              Back to the map
+            </button>
+          </div>
+          <div className="about-scroll">
+            <HowItWorks />
+          </div>
+        </div>
+      )}
+      {sunOpen && step !== 'welcome' && (
+        <div className="sun-pop" role="dialog" aria-label="Sun and shadows" onKeyDown={(e) => e.key === 'Escape' && setSunOpen(false)}>
+          <SunControl moment={moment} onChange={setMoment} />
+          <button type="button" className="ghost icon-button sun-close" aria-label="Close sun and shadows" autoFocus onClick={() => setSunOpen(false)}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
+      )}
       {step === 'welcome' ? (
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-top">
             <Logo />
-            <GlossaryButton />
+            <span className="hero-top-actions">
+              <button type="button" className="link-button" onClick={() => setAboutOpen(true)}>How it works</button>
+              <GlossaryButton />
+            </span>
           </div>
           <div className="hero-body">
             <h1 id="hero-title">See what you can build on any Bangkok plot in 30 seconds.</h1>
@@ -456,7 +588,7 @@ export default function App() {
                 disabled={!mapReady}
                 onClick={() => {
                   setIsDemo(false)
-                  handle.current?.startDrawing()
+                  handle.current?.startPicking()
                   go('plot')
                 }}
               >
@@ -466,13 +598,7 @@ export default function App() {
                 type="button"
                 className="link-button"
                 disabled={!mapReady}
-                onClick={() => {
-                  const loaded = handle.current?.loadPlot(DEMO) ?? false
-                  setIsDemo(loaded)
-                  // The example marks the side with a sourced width (Sukhumvit Road, 31 m); the others are offered.
-                  if (loaded) markSides(roadSidesFor(DEMO, site.highways).filter((side) => side.widthM !== null))
-                  go('answer')
-                }}
+                onClick={tryExample}
               >
                 Try an example
               </button>
@@ -495,42 +621,66 @@ export default function App() {
               <div className="brand">
                 <Logo as="p" size={22} />
                 <div className="brand-actions">
-                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
-                  </button>
                   {onAnswer && (
-                    <button type="button" className="ghost wide-toggle" onClick={() => setWide(!wide)} aria-pressed={wide} aria-label={wide ? 'Make the panel narrower' : 'Make the panel wider'} title={wide ? 'Make the panel narrower' : 'Make the panel wider'}>
-                      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                        {wide ? <path d="M4 6l4 4-4 4M16 6l-4 4 4 4" /> : <path d="M7 6l-4 4 4 4M13 6l4 4-4 4M3 10h14" />}
-                      </svg>
+                    <button type="button" className="new-plot" onClick={newPlot}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                      New plot
                     </button>
                   )}
                   <GlossaryButton />
+                  <Popover
+                    buttonRef={hideRef}
+                    className="ghost icon-button"
+                    align="end"
+                    ariaLabel="Panel options"
+                    title="Panel options"
+                    label={<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="10" r="1.4" /><circle cx="10" cy="10" r="1.4" /><circle cx="15" cy="10" r="1.4" /></svg>}
+                  >
+                    {(close) => (
+                      <span className="menu-list">
+                        <button type="button" onClick={() => { close(); togglePanel() }} aria-controls="panel">
+                          Hide the panel <kbd>[</kbd>
+                        </button>
+                        <button type="button" onClick={() => { close(); setAboutOpen(true) }}>
+                          How it works
+                        </button>
+                        {onAnswer && !mobile && (
+                          <button type="button" aria-pressed={wide} onClick={() => { setWide(!wide); close() }}>
+                            {wide ? 'Make the panel narrower' : 'Make the panel wider'}
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </Popover>
                 </div>
               </div>
             </header>
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  <AnswerInputs
-                    gate={gate}
-                    roads={roads}
-                    offers={sides.filter((side) => !plot.roads.has(side.edgeIndex)).map((side) => ({ edge: side.edgeIndex, name: side.roadName }))}
-                    buildingType={buildingType}
-                    onBuildingType={setBuildingType}
-                    onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
-                    onToggleRoad={toggleRoad}
-                  />
-                  <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => setDetailsOpen(!detailsOpen)} />
+                  {panelResult?.status !== 'ok' && (
+                    // No number yet (a width or a road side to set, or still measuring): the inputs, with a light
+                    // placeholder of the number and the cards to come.
+                    <section className="headline is-waiting" aria-busy={gate === 'ready'}>
+                      <p className="answer-kicker">You can build</p>
+                      <span className="skeleton skeleton-figure" aria-hidden="true" />
+                      {inputsLine}
+                      {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
+                    </section>
+                  )}
+                  <Summary inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
+                      setDetailsOpen(!detailsOpen)
+                      // Opening: the details come in under the number, with focus on their current tab.
+                      if (!detailsOpen) requestAnimationFrame(() => {
+                        const t = document.getElementById(`tab-${tab}`)
+                        t?.focus()
+                        t?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                      })
+                    }} />
                   {/* No figure to headline (measuring, rejected, no buildable area): the outcome says why, in the open. */}
                   {gate === 'unmodelled-zone' && <p className="alert answer-blocked">{zone.blocked}</p>}
                   {gate === 'ready' && panelResult?.status !== 'ok' && (
                     <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
-                  )}
-                  {panelResult?.status === 'ok' && designViews.length > 0 && (
-                    <section className="answer-designs">
-                      <DesignCards compact designs={designViews} selectedId={pickedDesign} onSelect={onSelectDesign} />
-                    </section>
                   )}
                   <div id="answer-details" className="details" hidden={!detailsOpen}>
                     <div
@@ -586,31 +736,24 @@ export default function App() {
                       ) : null}
                     </div>
                   </div>
+                  {panelResult?.status === 'ok' && designViews.length > 0 && (
+                    <section className="answer-designs">
+                      <DesignCards compact designs={designViews} selectedId={pickedDesign} onSelect={onSelectDesign} />
+                    </section>
+                  )}
                 </>
               ) : (
                 <div key={current} className="step-enter">
                   <div className="step-intro">
                     <h2>{meta.title}</h2>
-                    <p>{meta.intro}</p>
+                    <p>{current === 'plot' && mode === 'picking' ? 'Click an open area on the map to make it your plot.' : meta.intro}</p>
                   </div>
                   {current === 'plot' ? <PlotStep {...stepProps} /> : current === 'road' ? <RoadStep {...stepProps} /> : <BuildingStep {...stepProps} />}
                 </div>
               )}
             </div>
-            <footer className="panel-foot">
-              {onAnswer ? (
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => {
-                    setIsDemo(false)
-                    handle.current?.startDrawing()
-                    go('plot')
-                  }}
-                >
-                  New plot
-                </button>
-              ) : (
+            {!onAnswer && <footer className="panel-foot">
+              {onAnswer ? null : (
                 <>
                   {whyNot && <span className="why-not" role="status">{whyNot}</span>}
                   <button type="button" className="primary next" disabled={!open.answer} onClick={() => go('answer')}>
@@ -618,7 +761,7 @@ export default function App() {
                   </button>
                 </>
               )}
-            </footer>
+            </footer>}
           </aside>
           </>
         )

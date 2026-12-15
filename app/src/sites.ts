@@ -128,6 +128,12 @@ async function bakedSite(): Promise<{ site: Site; extent: Bbox }> {
   return { site, extent }
 }
 
+/** The open land baked for the bundled extract (engine scripts/bake-open-land.mts): open rings, no closing point. */
+export async function loadOpenLand(): Promise<Pt[][]> {
+  const data = (await getGeoJson(`${import.meta.env.BASE_URL}site/open-land.geojson`)) as { features: { geometry: { coordinates: Pt[][] } }[] }
+  return data.features.map((f) => f.geometry.coordinates[0].slice(0, -1))
+}
+
 async function getGeoJson(url: string): Promise<unknown> {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)

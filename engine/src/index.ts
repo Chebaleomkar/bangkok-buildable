@@ -19,7 +19,7 @@ export type { AreaStatement, ParkingRequirement } from './designs/statement';
 export { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE } from './analyze';
 export type { BuildingClass } from './envelope/distances';
 export { ASSUMPTION_INFO, MIN_USABLE_WIDTH_M_ASSUMPTION } from './types';
-export { computeOpenLand, isOnOpenLand, MIN_OPEN_LAND_M2, openLandAreas, openLandAt } from './land/openLand';
+export { computeOpenLand, isOnOpenLand, MIN_OPEN_LAND_M2, MIN_OPEN_LAND_WIDTH_M, openLandAreas, openLandAt } from './land/openLand';
 export type { Bbox, LandBuilding, LandContext, LandRoad, OpenLandCheck } from './land/openLand';
 export { roadSidesFor, SOURCED_ROADS, sourcedRoad } from './land/roadSides';
 export type { RoadSide, SourcedRoad } from './land/roadSides';

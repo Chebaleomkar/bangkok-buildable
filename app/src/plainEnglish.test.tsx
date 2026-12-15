@@ -76,7 +76,7 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
   // The answer screen as App mounts it: the headline, the outcome, the compact cards and the details' reasons.
   const answerTab = (
     <>
-      <Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null} detailsOpen={false} detailsId="d" onDetails={noop} />
+      <Summary result={result} costs={costs} zoneLabel={zone.label} design={designs[0] ?? null} detailsOpen={false} detailsId="d" onDetails={noop} onReport={null} />
       <Results part="answer" result={result} error={null} defaults={[]} costs={costs} enabled={new Set(input.enabledRules ?? RULE_IDS)} onToggleRule={noop} />
       <DesignCards compact designs={designs} selectedId={null} onSelect={noop} />
       <Reasons result={result} costs={costs} />
@@ -94,11 +94,11 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
     mode: 'roads' as const, mapReady: true, drawCorners: null, metrics: { area: 1, perimeter: 1, corners: 4, edgeLengths: input.plot.map(() => 10) },
     ring: [...input.plot] as Pt[], roads: new Map(input.roads.map((r) => [r.edgeIndex, { widthM: r.rowWidthM, origin: 'typed' as const, hint: null }])),
     isDemo: false, moveNote: null, plotWarnings: result && result.status !== 'invalid' ? result.warnings : [], gate: 'ready' as const, buildingType: input.buildingType, zone, heights: null, defaults: null,
-    suggestions: [{ edge: 8, name: 'Sukhumvit Road', widthM: 31 }], onSuggest: noop,
+    suggestions: [{ edge: 8, name: 'Sukhumvit Road', widthM: 31 }], onSuggest: noop, onPick: noop,
     replacedCount: 2, siteStatus: { state: 'idle' as const }, buildingCount: 3, onDraw: noop, onDemo: noop, onClear: noop, onMode: noop,
     onToggleRoad: noop, onWidth: noop, onBuildingType: noop, onHeights: noop, station: null, stationOverride: null, nearStation: false, onNearStation: noop,
   }
-  render(<AnswerInputs gate="no-width" roads={[...stepProps.roads, [99, { widthM: null, origin: 'empty' as const, hint: null }]]} offers={[{ edge: 3, name: 'Soi Sukhumvit 17' }]} buildingType={input.buildingType} onBuildingType={noop} onWidth={noop} onToggleRoad={noop} />)
+  render(<AnswerInputs gate="no-width" roads={[...stepProps.roads, [99, { widthM: null, origin: 'empty' as const, hint: null }]]} offers={[{ edge: 3, name: 'Soi Sukhumvit 17' }]} buildingType={input.buildingType} onBuildingType={noop} onWidth={noop} onToggleRoad={noop} plotAreaM2={2492} onEditOutline={noop} />)
   render(<PlotStep {...stepProps} />)
   render(<RoadStep {...stepProps} />)
   render(<BuildingStep {...stepProps} />)

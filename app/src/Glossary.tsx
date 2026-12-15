@@ -64,6 +64,31 @@ function sourcesLast(blocks: Block[]): Block[] {
 
 const BLOCKS = sourcesLast(parse(glossaryRaw))
 
+/** Each entry's first sentence, for the hover card: "Floor area ratio, far" -> "total floor area … plot area." */
+const SHORT = new Map(
+  BLOCKS.flatMap((b) => {
+    const term = b.kind === 'p' ? termOf(b.lines[0]) : null
+    if (!term) return []
+    const body = b.lines[0].replace(/^\*\*[^*]+\*\*:?\s*/, '')
+    const first = /^.*?[.!?](\s|$)/.exec(body)?.[0].trim() ?? body
+    return [[term, first.charAt(0).toUpperCase() + first.slice(1)] as const]
+  }),
+)
+const shortFor = (term: string) => {
+  const want = term.toLowerCase()
+  for (const [k, v] of SHORT) if (k.includes(want)) return v
+  return null
+}
+
+/** Hides the entries that don't match the search, in place: the static body never re-renders. */
+function filterEntries(body: HTMLElement | null, query: string) {
+  if (!body) return
+  const q = query.trim().toLowerCase()
+  body.querySelectorAll<HTMLElement>('p, ul, h3, hr').forEach((el) => {
+    el.hidden = q !== '' && !(el.classList.contains('glossary-entry') && el.textContent!.toLowerCase().includes(q))
+  })
+}
+
 
 export function GlossaryProvider({ children }: { children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -89,7 +114,19 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
       <dialog ref={dialog} className="glossary" aria-labelledby="glossary-title">
         <div className="glossary-bar">
           <h2 id="glossary-title">{BLOCKS.find((b) => b.kind === 'h1')?.lines[0] ?? 'Glossary'}</h2>
-          <button type="button" className="quiet" onClick={() => dialog.current?.close()}>Close</button>
+          <button type="button" className="ghost icon-button" aria-label="Close" title="Close" onClick={() => dialog.current?.close()}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
+        <div className="glossary-search">
+          <input
+            type="search"
+            name="glossary-search"
+            autoComplete="off"
+            placeholder="Search a term…"
+            aria-label="Search the terms"
+            onChange={(e) => filterEntries(e.currentTarget.closest('dialog')?.querySelector('.glossary-body') as HTMLElement | null, e.currentTarget.value)}
+          />
         </div>
         <div className="glossary-body">
           {BLOCKS.map((b, i) => {
@@ -118,12 +155,23 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** An inline term that opens its glossary entry. */
+/**
+ * An inline term with a dotted underline. Hovering or focusing it shows its first sentence in a small card;
+ * a click opens its full entry in the side sheet.
+ */
 export function Term({ term, children }: { term: string; children: ReactNode }) {
   const open = useGlossary()
+  const short = shortFor(term)
   return (
-    <button type="button" className="term-link" onClick={() => open(term)} title="What does this mean?">
-      {children}
-    </button>
+    <span className="term">
+      <button type="button" className="term-link" onClick={() => open(term)}>
+        {children}
+      </button>
+      {short && (
+        <span className="term-card" role="tooltip">
+          {short}
+        </span>
+      )}
+    </span>
   )
 }

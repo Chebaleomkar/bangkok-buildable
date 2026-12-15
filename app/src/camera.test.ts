@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { cameraFor } from './camera'
 
-test('drawing and reshaping look straight down at flat footprints', () => {
+test('picking, drawing and reshaping look straight down at flat footprints', () => {
+  expect(cameraFor('picking', null)).toEqual({ view: 'top', flat: true })
   expect(cameraFor('drawing', null)).toEqual({ view: 'top', flat: true })
   expect(cameraFor('editing', null)).toEqual({ view: 'top', flat: true })
 })

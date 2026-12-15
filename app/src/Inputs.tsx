@@ -25,6 +25,7 @@ type Props = {
   suggestions: { edge: number; name: string; widthM: number | null }[]
   onSuggest: () => void
   moveNote: MoveNote | null
+  onPick: () => void
   plotWarnings: readonly { code: string; message: string }[]
   gate: Gate
   buildingType: BuildingType
@@ -58,7 +59,8 @@ const TYPES: { id: BuildingType; label: string }[] = [
 ]
 
 const PLOT_HINT: Record<DrawMode, string> = {
-  idle: 'Draw the plot on the map, or use the demo plot near Asok.',
+  idle: 'Pick an open area on the map, or draw your own plot.',
+  picking: 'Only open land can be picked; buildings are left out.',
   drawing: 'Click each corner. Close the outline on the first corner, double-click the last one, or press Enter.',
   roads: 'Click the edges that face a public road. Click again to unmark.',
   editing: 'Drag a corner to reshape. Drag a midpoint to add a corner; right-click a corner to delete it.',
@@ -69,6 +71,9 @@ const MOVE_TEXT: Record<MoveNote, string> = {
   crossing: 'Edges may not cross. That move was rejected; the crossing is marked on the map.',
   reverted: 'That move left a corner on another edge, so the plot was put back as it was before the drag. The corner is marked on the map.',
   stuck: 'That move left a corner on another edge, and the plot could not be put back. Drag the marked corner away from the edge, or redraw the plot.',
+  building: 'Plots must be on open land. That outline reaches onto a building, marked on the map.',
+  road: 'Plots must be on open land. That outline crosses a road, marked on the map.',
+  'not-open': 'That spot is not open land. Click one of the highlighted areas.',
 }
 
 const base = (p: Props): { heights: HeightsDraft; hasPlot: boolean } => {
@@ -83,8 +88,9 @@ export function PlotStep(p: Props) {
     <>
       <section className="step">
         <div className="actions">
-          <button className={hasPlot ? undefined : 'primary'} onClick={p.onDraw} disabled={!p.mapReady}>{hasPlot || p.mode === 'drawing' ? 'Redraw' : 'Draw the plot'}</button>
-          {!hasPlot && <button onClick={p.onDemo} disabled={!p.mapReady}>Use the demo plot</button>}
+          {p.mode !== 'picking' && <button className={hasPlot ? undefined : 'primary'} onClick={p.onPick} disabled={!p.mapReady}>Pick an open area</button>}
+          {p.mode !== 'drawing' && <button onClick={p.onDraw} disabled={!p.mapReady}>{hasPlot ? 'Redraw' : 'Draw it yourself'}</button>}
+          {!hasPlot && <button className="quiet" onClick={p.onDemo} disabled={!p.mapReady}>Try an example</button>}
           {!p.mapReady && <span className="loading-note" role="status">Loading the map…</span>}
           {hasPlot && (
             <button onClick={() => p.onMode(p.mode === 'editing' ? 'roads' : 'editing')}>
@@ -110,11 +116,11 @@ export function PlotStep(p: Props) {
             Illustrative plot (OSM footprint), not a surveyed lot. Edge I faces Sukhumvit Road and edge K faces Soi Sukhumvit 17, both behind service lanes. Which edge is the legal frontage depends on land lines we don't have.
           </p>
         )}
-        <dl className="figures">
+        {hasPlot && <dl className="figures">
           <div><dt>Area</dt><dd className="lead">{p.metrics ? fmt(p.metrics.area, 1) : '–'}<small> m²</small></dd></div>
           <div><dt>Perimeter</dt><dd>{p.metrics ? fmt(p.metrics.perimeter, 1) : '–'}<small> m</small></dd></div>
           <div><dt>Corners</dt><dd>{p.metrics ? p.metrics.corners : '–'}</dd></div>
-        </dl>
+        </dl>}
         {hasPlot && (
           <p className="zone-chip">
             <span>Zone</span>
