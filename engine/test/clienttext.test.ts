@@ -135,14 +135,14 @@ describe('citations, statuses and the use table', () => {
     expect(RULES.PK1.source.clause).toBe('ข้อ ๘๓; ข้อ ๕ (๑๐๑)');
   });
 
-  it('M55-45/46 is UNVERIFIED and says the tool is stricter than MR 55', () => {
+  it('M55-45/46 is UNVERIFIED and says the tool is stricter than the national rule', () => {
     expect(RULES['M55-45/46'].status).toBe('UNVERIFIED');
-    expect(RULES['M55-45/46'].statusNote).toContain('stricter than MR 55');
+    expect(RULES['M55-45/46'].statusNote).toContain('stricter than the national rule');
   });
 
   it('B50 states the conflict with the national rule in plain words', () => {
     expect(RULES.B50.status).toBe('CONFIRMED');
-    expect(RULES.B50.statusNote).toContain('MR 55 has no such exemption; we apply the stricter where both bind');
+    expect(RULES.B50.statusNote).toContain('Ministerial Regulation No. 55 has no such exemption; we apply the stricter where both bind');
   });
 
   it('P4 says how the 500 m is measured and what the size band is taken on', () => {

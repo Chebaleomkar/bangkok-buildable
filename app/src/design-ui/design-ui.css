@@ -123,7 +123,7 @@
 .dui-cards { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .dui-card { border-radius: 12px; box-shadow: 0 0 0 1px var(--dui-rule); transition-property: box-shadow, background-color; transition-duration: 160ms; }
 .dui-card:hover { box-shadow: 0 0 0 1px var(--dui-muted); }
-.dui-card.is-selected { box-shadow: 0 0 0 2px var(--dui-accent); background: var(--accent-wash, #eeecfd); }
+.dui-card.is-selected { box-shadow: 0 0 0 2px var(--dui-accent); background: var(--accent-wash, #fdeee4); }
 .dui-card.is-poor-fit .dui-option-btn { opacity: 0.62; }
 .dui-card.is-poor-fit.is-selected .dui-option-btn { opacity: 1; }
 .dui-card .dui-elev { width: 96px; }
@@ -138,3 +138,12 @@
 .dui-unmeasured summary { cursor: pointer; }
 .dui-unmeasured ul { margin: 4px 0 0; padding-left: 16px; }
 .dui-whatif { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; box-shadow: inset 3px 0 0 var(--dui-accent); background: var(--dui-paper); font-size: 12px; line-height: 1.4; color: var(--dui-ink); white-space: normal; }
+
+/* Pass or fail at a glance, beside the option's name. */
+.dui-verdict { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 8px; border-radius: 50%; font-size: 12px; font-weight: 700; vertical-align: 2px; color: #fff; }
+.dui-verdict.is-pass { background: var(--pass, #1f7a4d); }
+.dui-verdict.is-fail { background: var(--dui-fail); }
+/* Answer screen: two cards a row on a wide panel, the figures in one line. */
+.dui.is-compact .dui-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.dui.is-compact .dui-option-btn { grid-template-columns: 1fr; }
+.dui.is-compact .dui-figs { grid-template-columns: 1fr 1fr; }

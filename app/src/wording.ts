@@ -58,4 +58,10 @@ const CODE = String.raw`(?:M33-\d|M55-\d+(?:/\d+)?|B\d{2}(?:\(\d\)(?:/\(\d\))?)?
 const CODE_LIST = new RegExp(String.raw`\s?\(${CODE}(?:(?:, | and | or |/|; also )${CODE})*\)`, 'g')
 
 /** Research text with its rule and gap ids taken out: "Basement (M33-4, M33-7)" -> "Basement". The ids stay in the data. */
-export const withoutCodes = (text: string) => text.replace(CODE_LIST, '')
+export const withoutCodes = (text: string) =>
+  text
+    .replace(CODE_LIST, '')
+    // The research notes' short forms of the laws and the city, spelled out.
+    .replace(/\bMR ?(\d+)/g, 'Ministerial Regulation No. $1')
+    .replace(/\barts?\. ?(\d+(?:[–-]\d+)?)/g, (_, n: string) => `${/[–-]/.test(n) ? 'sections' : 'section'} ${n}`)
+    .replace(/\bBMA\b/g, 'the city')

@@ -4,6 +4,7 @@ import { createOrbit, ORBIT_TURN_MS } from './orbit'
 function setup() {
   let bearing = 170
   const el = new EventTarget() as HTMLElement
+  const page = new EventTarget()
   const frames: ((t: number) => void)[] = []
   const states: boolean[] = []
   const orbit = createOrbit(
@@ -11,9 +12,10 @@ function setup() {
     (running) => states.push(running),
     (cb) => frames.push(cb),
     () => frames.splice(0),
+    page,
   )
   const step = (t: number) => frames.splice(0).forEach((cb) => cb(t))
-  return { orbit, el, step, states, bearing: () => bearing }
+  return { orbit, el, page, step, states, bearing: () => bearing }
 }
 
 test('turns the bearing at one turn per 30 s, and wraps past 180°', () => {
@@ -36,4 +38,23 @@ test('stops on toggle, and on any user input', () => {
   expect(s.states).toEqual([true, false, true, false])
   s.step(1000)
   expect(s.bearing()).toBe(170)
+})
+
+test('any key anywhere on the page stops it, except keys on the orbit button itself', () => {
+  for (const key of ['Escape', 'a', 'ArrowLeft']) {
+    const s = setup()
+    s.orbit.start()
+    const e = new Event('keydown')
+    Object.assign(e, { key })
+    s.page.dispatchEvent(e)
+    expect(s.orbit.running(), key).toBe(false)
+  }
+  const s = setup()
+  const button = new EventTarget()
+  s.orbit.ignoreKeysOn(button)
+  s.orbit.start()
+  const onButton = new Event('keydown')
+  Object.defineProperty(onButton, 'target', { value: button })
+  s.page.dispatchEvent(onButton)
+  expect(s.orbit.running()).toBe(true)
 })

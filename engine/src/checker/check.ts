@@ -413,7 +413,7 @@ export function check(input: CheckInput): CheckResult {
   }
   const b50Line = worstLine('B50', RULES.B50.label, b50, '>=', 'No volumes.');
   if (b50Exempt.size > 0) {
-    const exemptNote = `Exempt (small residential): under the bylaw a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2.toLocaleString('en-US')} m² is not held to this setback. MR 55 has no such exemption; we apply the stricter where both bind, so the national road setback line still holds this building to the same distance.`;
+    const exemptNote = `Exempt (small residential): under the bylaw a residential building of at most ${b50p.exemptMaxFloors} floors, ${b50p.exemptMaxHeightM} m and ${b50p.exemptMaxAreaM2.toLocaleString('en-US')} m² is not held to this setback. Ministerial Regulation No. 55 has no such exemption; we apply the stricter where both bind, so the national road setback line still holds this building to the same distance.`;
     if (b50.case === null) {
       b50Line.label = `${RULES.B50.label}: exempt (small residential)`;
       b50Line.result = 'INFO';

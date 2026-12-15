@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, RULE_IDS, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, parsePlot, roadSidesFor, RULE_IDS, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -10,19 +10,21 @@ import { EMPTY_PLOT, matchRoad, plotReducer, type RoadHint } from './plotModel'
 import { readZone } from './zone'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
 import { Results } from './Results'
-import { Summary } from './Summary'
+import { Reasons, Summary } from './Summary'
 import { DesignsPane } from './DesignsPane'
 import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
-import { toDesignView, WORST_CASE } from './design-ui'
+import { DesignCards, toDesignView, WORST_CASE } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
+import { Logo } from './Logo'
+import { AnswerInputs } from './AnswerInputs'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
-type Tab = 'answer' | 'rules' | 'designs'
+type Tab = 'answer' | 'rules' | 'designs' | 'settings'
 
 export type MoveNote = 'crossing' | 'reverted' | 'stuck'
 
@@ -30,13 +32,11 @@ type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
 type WizardStep = Exclude<Step, 'welcome'>
 
 const STEPS: { id: WizardStep; label: string; title: string; intro: string }[] = [
-  { id: 'plot', label: 'Plot', title: 'Your plot', intro: 'Draw the outline of the land on the map, one corner at a time. Or start from the demo plot near Asok.' },
+  { id: 'plot', label: 'Plot', title: 'Your plot', intro: 'Click each corner on the map, then close the outline.' },
   { id: 'road', label: 'Road', title: 'Which sides face a road?', intro: 'The rules depend on which edges touch a public road and how wide that road is. Click those edges on the map, or tick them here.' },
   { id: 'building', label: 'Building', title: 'What will you build?', intro: 'The building type changes some rules, such as parking and which uses the zone allows.' },
   { id: 'answer', label: 'Answer', title: 'What you can build', intro: '' },
 ]
-/** The demo plot's two road sides, as its note says: I on Sukhumvit Road and K on Soi Sukhumvit 17. */
-const DEMO_ROAD_EDGES = [8, 10]
 
 /** How to turn the 3D view, by the kind of pointer. */
 const TURN_HINT =
@@ -47,9 +47,10 @@ const TURN_HINT =
 const ORDER: WizardStep[] = STEPS.map((s) => s.id)
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'answer', label: 'Answer' },
+  { id: 'answer', label: 'Why' },
   { id: 'rules', label: 'Rules' },
-  { id: 'designs', label: 'Designs' },
+  { id: 'designs', label: 'Design checks' },
+  { id: 'settings', label: 'Settings' },
 ]
 
 const NO_SOLIDS: SolidSlab[] = []
@@ -101,6 +102,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('answer')
   const [wide, setWide] = useState(false)
   const [pickedDesign, setPickedDesign] = useState<string | null>(null)
+  // The answer screen's details (why, rules, design checks): closed until asked for.
+  const [detailsOpen, setDetailsOpen] = useState(false)
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
   const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
@@ -142,6 +145,13 @@ export default function App() {
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
   const station = useMemo(() => (slowRing ? nearestStation(slowRing) : null), [slowRing])
+  // The plot's own warnings (tiny, thin), from the engine's plot check, so the plot step shows them before
+  // any road is marked.
+  const plotWarnings = useMemo(() => {
+    if (!slowRing) return []
+    const parsed = parsePlot(slowRing, [])
+    return parsed.ok ? parsed.warnings.filter((w) => w.code === 'tiny-plot' || w.code === 'sliver-plot') : []
+  }, [slowRing])
   const stationAuto = station ? station.distanceM <= RULES.P4.params.stationRadiusM : null
   // null only when neither the user nor the data says: the engine then gets false and the road step says so.
   const nearStation = stationOverride ?? stationAuto
@@ -226,21 +236,31 @@ export default function App() {
     }
   }
 
+  // A width only from a source: a lanes estimate is a guess, so that side asks "Road width?" instead.
+  const sourcedOnly = (hint: RoadHint | null): RoadHint | null => (hint && !hint.source ? { ...hint, estimateM: null } : hint)
   const toggleRoad = (edge: number) => {
     if (!ring) return
-    const hint = plot.roads.has(edge) ? null : matchRoad(ring[edge], ring[(edge + 1) % ring.length], site.highways)
+    const hint = plot.roads.has(edge) ? null : sourcedOnly(matchRoad(ring[edge], ring[(edge + 1) % ring.length], site.highways))
     dispatch({ type: 'toggle-road', edge, hint })
   }
 
-  // Demo only: the named roads beside the plot, offered as one tap. The tool never ticks a road on its own.
-  const suggestions = useMemo(() => {
-    if (!isDemo || !ring) return []
-    return DEMO_ROAD_EDGES.map((i) => ({ edge: i, hint: matchRoad(ring[i], ring[(i + 1) % ring.length], site.highways) })).filter(
-      (s): s is { edge: number; hint: RoadHint & { name: string } } => s.hint?.name != null,
-    )
-  }, [isDemo, ring, site.highways])
-  const takeSuggestions = () => {
-    for (const s of suggestions) if (!plot.roads.has(s.edge)) dispatch({ type: 'toggle-road', edge: s.edge, hint: s.hint })
+  // Road sides read from the map's roads (roadSidesFor): marked on their own once a plot is closed, and
+  // offered as chips when unmarked. A width only where a source gives one.
+  const sides = useMemo(() => (slowRing && mode !== 'drawing' ? roadSidesFor(slowRing, site.highways) : []), [slowRing, mode, site.highways])
+  const markSides = (list: readonly RoadSide[]) => {
+    for (const side of list)
+      dispatch({
+        type: 'toggle-road',
+        edge: side.edgeIndex,
+        hint: {
+          name: side.roadName,
+          lanes: null,
+          oneway: false,
+          offsetM: side.distanceM,
+          estimateM: side.widthM,
+          source: side.widthM !== null && side.source ? { rowM: side.widthM, ...side.source } : null,
+        },
+      })
   }
 
   const toggleRule = useCallback(
@@ -268,8 +288,9 @@ export default function App() {
     () => roads.filter(([, r]) => r.origin === 'estimate' || r.origin === 'sourced').map(([edge, r]) => ({ edge, widthM: r.widthM as number, origin: r.origin as 'estimate' | 'sourced' })),
     [roads],
   )
+  // Picking the card already on the map takes it off again, back to the envelope.
   const onSelectDesign = useCallback((id: string) => {
-    setPickedDesign(id)
+    setPickedDesign((was) => (was === id ? null : id))
     setFocus(null)
   }, [])
 
@@ -293,12 +314,12 @@ export default function App() {
     plot: true,
     road: ring !== null && gate !== 'unmodelled-zone' && mode !== 'drawing',
     building: gate === 'ready' || gate === 'bad-height',
-    answer: gate === 'ready',
+    // The answer screen holds the road and building inputs as chips, so it opens once a plot is closed.
+    answer: ring !== null && mode !== 'drawing',
   }
   const asked = step === 'welcome' ? null : step
   const current: WizardStep | null = asked && (open[asked] ? asked : [...ORDER.slice(0, ORDER.indexOf(asked))].reverse().find((s) => open[s]) ?? 'plot')
   const at = current ? ORDER.indexOf(current) : -1
-  const next = at >= 0 && at < ORDER.length - 1 ? ORDER[at + 1] : null
   const whyNot =
     current === 'plot'
       ? mode === 'drawing' ? 'Finish the outline first.' : !ring ? 'Draw a plot, or use the demo plot.' : gate === 'unmodelled-zone' ? 'This zone is not modelled, so there is no answer for this plot.' : null
@@ -312,6 +333,16 @@ export default function App() {
     setStep(s)
     body.current?.scrollTo({ top: 0 })
   }
+  // A closed outline (drawn, or reshaped) goes straight to the answer; a new one gets its road sides first.
+  const lastMode = useRef(mode)
+  useEffect(() => {
+    const was = lastMode.current
+    lastMode.current = mode
+    if (step !== 'plot' || !ring || mode !== 'roads' || (was !== 'drawing' && was !== 'editing')) return
+    if (plot.roads.size === 0) markSides(roadSidesFor(ring, site.highways))
+    go('answer')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the mode change only
+  }, [mode])
   const showTab = (t: Tab) => {
     setTab(t)
     // The tab bar sticks to the top of the panel body, so the new content starts in view.
@@ -320,20 +351,23 @@ export default function App() {
   }
 
   const onAnswer = current === 'answer'
-  const shown = onAnswer && tab === 'designs' ? selected : null
+  // A design is on the map once its card is picked, or while its checks are open in the details.
+  const shown = onAnswer && (pickedDesign !== null || (detailsOpen && tab === 'designs')) ? selected : null
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
   const { collapsed, toggle: togglePanel } = usePanelCollapse(step !== 'welcome')
   // Focus follows the panel: to the pill when it collapses, back to the hide button when it opens.
   const pillRef = useRef<HTMLButtonElement>(null)
   const hideRef = useRef<HTMLButtonElement>(null)
-  const hidePanel = () => {
-    togglePanel()
-    requestAnimationFrame(() => pillRef.current?.focus())
-  }
-  const showPanel = () => {
-    togglePanel()
-    requestAnimationFrame(() => hideRef.current?.focus())
-  }
+  // Whatever hid or showed it (the chevron, the pill or "["), keyboard focus must not stay in the hidden
+  // panel or fall to the page: move it to the pill, and back to the hide button on reopening.
+  const panelSeen = useRef(collapsed)
+  useEffect(() => {
+    if (panelSeen.current === collapsed) return
+    panelSeen.current = collapsed
+    const active = document.activeElement
+    const lost = !active || active === document.body || !!document.getElementById('panel')?.contains(active)
+    if (lost) requestAnimationFrame(() => (collapsed ? pillRef : hideRef).current?.focus())
+  }, [collapsed])
   const panelPx = !current ? 0 : onAnswer ? (wide ? PANEL_PX.wide : PANEL_PX.answer) : PANEL_PX.step
   // Collapsed, the panel leaves only a slim pill (desktop) or bar (mobile), and the map takes the space.
   const inset = mobile
@@ -352,6 +386,7 @@ export default function App() {
     roads: plot.roads,
     isDemo,
     moveNote: mark?.note ?? null,
+    plotWarnings,
     gate,
     buildingType,
     zone,
@@ -368,8 +403,8 @@ export default function App() {
     onClear: () => handle.current?.clear(),
     onMode: (m: 'roads' | 'editing') => handle.current?.setMode(m),
     onToggleRoad: toggleRoad,
-    suggestions: suggestions.filter((s) => !plot.roads.has(s.edge)).map((s) => ({ edge: s.edge, name: s.hint.name, widthM: s.hint.estimateM })),
-    onSuggest: takeSuggestions,
+    suggestions: [],
+    onSuggest: () => {},
     onWidth: (edge: number, widthM: number | null) => dispatch({ type: 'width', edge, widthM }),
     onBuildingType: setBuildingType,
     onHeights: setHeights,
@@ -380,13 +415,14 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={step === 'welcome' ? 'app is-landing' : 'app'}>
       <MapView
         mode={mode}
         plot={ring}
         roads={plot.roads}
         buildings={site.buildings}
         replaced={replaced}
+        showcase={step === 'welcome'}
         solids={input && analysis ? analysis.solids : NO_SOLIDS}
         crossing={mark?.at ?? null}
         design={shown}
@@ -394,7 +430,6 @@ export default function App() {
         sun={moment}
         station={stationOverride === null ? station : null}
         inset={inset}
-        panelCollapsed={collapsed}
         onPlot={onPlot}
         onMode={setMode}
         onReject={onReject}
@@ -406,31 +441,18 @@ export default function App() {
         handleRef={handle}
       />
       {step === 'welcome' ? (
-        <div className="welcome-scrim">
-          <section className="welcome" aria-labelledby="welcome-title">
-            <div className="brand"><h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1><GlossaryButton /></div>
-            <h2 id="welcome-title">See how much you can build on a Bangkok plot.</h2>
-            <p>The 2013 Bangkok plan and the building law, applied to your plot storey by storey. Every number comes with the rule behind it.</p>
-            <ol className="welcome-steps">
-              <li><span><strong>Draw the plot</strong> on the map, or use the demo plot near Asok.</span></li>
-              <li><span><strong>Mark the road</strong> edges and their widths.</span></li>
-              <li><span><strong>Pick the building type</strong>, and get the floor area, the 3D envelope and four designs checked rule by rule.</span></li>
-            </ol>
-            <div className="actions">
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-top">
+            <Logo />
+            <GlossaryButton />
+          </div>
+          <div className="hero-body">
+            <h1 id="hero-title">See what you can build on any Bangkok plot in 30 seconds.</h1>
+            <p className="hero-sub">The 2013 city plan and the building law, applied to your plot in 3D.</p>
+            <div className="hero-actions">
               <button
                 type="button"
-                className="primary lg"
-                disabled={!mapReady}
-                onClick={() => {
-                  setIsDemo(handle.current?.loadPlot(DEMO) ?? false)
-                  go('road')
-                }}
-              >
-                Try the demo
-              </button>
-              <button
-                type="button"
-                className="lg"
+                className="primary xl"
                 disabled={!mapReady}
                 onClick={() => {
                   setIsDemo(false)
@@ -438,28 +460,42 @@ export default function App() {
                   go('plot')
                 }}
               >
-                Draw my own plot
+                Pick a plot
+              </button>
+              <button
+                type="button"
+                className="link-button"
+                disabled={!mapReady}
+                onClick={() => {
+                  const loaded = handle.current?.loadPlot(DEMO) ?? false
+                  setIsDemo(loaded)
+                  // The example marks the side with a sourced width (Sukhumvit Road, 31 m); the others are offered.
+                  if (loaded) markSides(roadSidesFor(DEMO, site.highways).filter((side) => side.widthM !== null))
+                  go('answer')
+                }}
+              >
+                Try an example
               </button>
             </div>
-            {!mapReady && <span className="loading-note" role="status">Loading the map…</span>}
-          </section>
-        </div>
+            {!mapReady && <p className="loading-note" role="status">Loading the city…</p>}
+          </div>
+        </section>
       ) : (
         current && meta && (
           <>
           {collapsed && (
-            <button type="button" ref={pillRef} className="panel-pill" onClick={showPanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
+            <button type="button" ref={pillRef} className="panel-pill" onClick={togglePanel} aria-expanded={false} aria-controls="panel" title="Show the panel">
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 5l5 5-5 5" /></svg>
               <span className="n">{at + 1}</span>
               <span>{STEPS[at].label}{headline && ` · ${headline}`}</span>
             </button>
           )}
-          <aside id="panel" className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label="Bangkok Buildable" inert={collapsed}>
+          <aside id="panel" className={`panel${onAnswer ? ' is-answer' : ''}${onAnswer && wide ? ' is-wide' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label="Plotwise" inert={collapsed}>
             <header className="panel-head">
               <div className="brand">
-                <h1><span className="brand-mark" aria-hidden="true" />Bangkok Buildable</h1>
+                <Logo as="p" size={22} />
                 <div className="brand-actions">
-                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={hidePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
+                  <button type="button" ref={hideRef} className="ghost icon-button" onClick={togglePanel} aria-expanded={!collapsed} aria-controls="panel" aria-label="Hide the panel" title="Hide the panel ([)">
                     <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
                   </button>
                   {onAnswer && (
@@ -472,64 +508,83 @@ export default function App() {
                   <GlossaryButton />
                 </div>
               </div>
-              <ol className="stepper" aria-label="Steps">
-                {STEPS.map((s, i) => (
-                  <li key={s.id} className={s.id === current ? 'is-current' : i < at ? 'is-done' : undefined}>
-                    <button type="button" disabled={!open[s.id]} aria-current={s.id === current ? 'step' : undefined} onClick={() => go(s.id)}>
-                      <span><span className="n">{i + 1}</span>{s.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
             </header>
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  <div
-                    className="tabs"
-                    role="tablist"
-                    aria-label="Results"
-                    onKeyDown={(e) => {
-                      // Arrow keys move between the tabs, as a tab list should.
-                      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-                      const i = TABS.findIndex((t) => t.id === tab)
-                      const t = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
-                      e.preventDefault()
-                      e.currentTarget.querySelector<HTMLElement>(`#tab-${t}`)?.focus()
-                      showTab(t)
-                    }}
-                  >
-                    {TABS.map((t) => (
-                      <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-controls="tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-selected={tab === t.id} onClick={() => showTab(t.id)}>
-                        {t.label}{t.id === 'designs' && designViews.length ? ` (${designViews.length})` : ''}
-                      </button>
-                    ))}
-                  </div>
-                  <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-                    {/* Kept mounted on the other tabs, so the explanation keeps its AI switch and answer. */}
-                    <div hidden={tab !== 'answer'}>
-                      <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected}>
-                        <ExplainPanel facts={explainFacts} showDesigns headless />
-                        <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
-                      </Summary>
-                      <p className="aside map-hint">{TURN_HINT}</p>
+                  <AnswerInputs
+                    gate={gate}
+                    roads={roads}
+                    offers={sides.filter((side) => !plot.roads.has(side.edgeIndex)).map((side) => ({ edge: side.edgeIndex, name: side.roadName }))}
+                    buildingType={buildingType}
+                    onBuildingType={setBuildingType}
+                    onWidth={(edge, widthM) => dispatch({ type: 'width', edge, widthM })}
+                    onToggleRoad={toggleRoad}
+                  />
+                  <Summary result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => setDetailsOpen(!detailsOpen)} />
+                  {/* No figure to headline (measuring, rejected, no buildable area): the outcome says why, in the open. */}
+                  {gate === 'unmodelled-zone' && <p className="alert answer-blocked">{zone.blocked}</p>}
+                  {gate === 'ready' && panelResult?.status !== 'ok' && (
+                    <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                  )}
+                  {panelResult?.status === 'ok' && designViews.length > 0 && (
+                    <section className="answer-designs">
+                      <DesignCards compact designs={designViews} selectedId={pickedDesign} onSelect={onSelectDesign} />
+                    </section>
+                  )}
+                  <div id="answer-details" className="details" hidden={!detailsOpen}>
+                    <div
+                      className="tabs"
+                      role="tablist"
+                      aria-label="Details"
+                      onKeyDown={(e) => {
+                        // Arrow keys move between the tabs, as a tab list should.
+                        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                        const i = TABS.findIndex((t) => t.id === tab)
+                        const t = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
+                        e.preventDefault()
+                        e.currentTarget.querySelector<HTMLElement>(`#tab-${t}`)?.focus()
+                        showTab(t)
+                      }}
+                    >
+                      {TABS.map((t) => (
+                        <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-controls="tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-selected={tab === t.id} onClick={() => showTab(t.id)}>
+                          {t.label}
+                        </button>
+                      ))}
                     </div>
-                    {tab === 'designs' ? (
-                      <DesignsPane
-                        gate={gate}
-                        updating={(costsWorking || drag !== null) && designsState !== null}
-                        state={designsState}
-                        designs={designViews}
-                        selected={selected}
-                        focusedLineId={focusedLine}
-                        moment={moment}
-                        onSelect={onSelectDesign}
-                        onFocusLine={onFocusLine}
-                        onMoment={setMoment}
-                      />
-                    ) : tab === 'rules' ? (
-                      <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
-                    ) : null}
+                    <div id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+                      {/* Kept mounted on the other tabs, so the explanation keeps its AI switch and answer. */}
+                      <div hidden={tab !== 'answer'}>
+                        <Reasons result={panelResult} costs={input ? costs : null} />
+                        <ExplainPanel facts={explainFacts} showDesigns headless />
+                        {panelResult?.status === 'ok' && (
+                          <Results part="answer" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                        )}
+                        <p className="aside map-hint">{TURN_HINT}</p>
+                      </div>
+                      {tab === 'designs' ? (
+                        <DesignsPane
+                          gate={gate}
+                          updating={(costsWorking || drag !== null) && designsState !== null}
+                          state={designsState}
+                          designs={designViews}
+                          selected={selected}
+                          focusedLineId={focusedLine}
+                          moment={moment}
+                          onSelect={onSelectDesign}
+                          onFocusLine={onFocusLine}
+                          onMoment={setMoment}
+                        />
+                      ) : tab === 'settings' ? (
+                        <>
+                          <RoadStep {...stepProps} />
+                          <BuildingStep {...stepProps} />
+                        </>
+                      ) : tab === 'rules' ? (
+                        <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                      ) : null}
+                    </div>
                   </div>
                 </>
               ) : (
@@ -543,18 +598,26 @@ export default function App() {
               )}
             </div>
             <footer className="panel-foot">
-              <button type="button" className="ghost" disabled={at === 0} onClick={() => go(ORDER[at - 1])}>
-                Back
-              </button>
-              {next && (
+              {onAnswer ? (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => {
+                    setIsDemo(false)
+                    handle.current?.startDrawing()
+                    go('plot')
+                  }}
+                >
+                  New plot
+                </button>
+              ) : (
                 <>
                   {whyNot && <span className="why-not" role="status">{whyNot}</span>}
-                  <button type="button" className="primary next" disabled={!open[next]} onClick={() => go(next)}>
-                    {next === 'answer' ? 'See the answer' : `Next: ${STEPS[at + 1].label}`}
+                  <button type="button" className="primary next" disabled={!open.answer} onClick={() => go('answer')}>
+                    See the answer
                   </button>
                 </>
               )}
-              {onAnswer && <span className="why-not">Change any step above, and the answer follows.</span>}
             </footer>
           </aside>
           </>

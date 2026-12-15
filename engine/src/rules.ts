@@ -5,7 +5,7 @@ import type { BuildingType, RuleId, RuleRecord, Zone, ZoneId } from './types';
 
 const BYLAW = 'Bangkok bylaw on building control B.E. 2544';
 const BYLAW_URL = 'https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf';
-const MR55 = 'Ministerial Regulation 55 (B.E. 2543), updated through MR 68';
+const MR55 = 'Ministerial Regulation No. 55 (B.E. 2543), as amended to No. 68';
 const MR55_URL = 'https://download.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf';
 const MR33 = 'Ministerial Regulation 33 (B.E. 2535)';
 const MR33_URL = 'https://www.bsa.or.th/%E0%B8%81%E0%B8%8E%E0%B8%AB%E0%B8%A1%E0%B8%B2%E0%B8%A2/%E0%B8%81%E0%B8%8E%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%97%E0%B8%A3%E0%B8%A7%E0%B8%87-%E0%B8%89%E0%B8%9A%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B5%E0%B9%88-33-%E0%B8%9E%E0%B8%A8-2535.html';
@@ -108,7 +108,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Plots with more than one road edge',
     status: 'UNVERIFIED',
-    statusNote: 'The national rule (MR 55 art. 45 and 46) is confirmed: on a plot with two roads it lets part of the building take its height from the wider road. Whether the Bangkok bylaw has an equal clause is UNVERIFIED, so this tool does not use that allowance. It holds every point to twice its distance to the far side of every road, which is stricter than MR 55.',
+    statusNote: 'The national rule (Ministerial Regulation No. 55, clauses 45 and 46) is confirmed: on a plot with two roads it lets part of the building take its height from the wider road. Whether the Bangkok bylaw has an equal clause is UNVERIFIED, so this tool does not use that allowance. It holds every point to twice its distance to the far side of every road, which is stricter than the national rule.',
     source: { document: MR55, clause: 'ข้อ ๔๕, ข้อ ๔๖', url: MR55_URL, thai: 'ข้อ ๔๕, ข้อ ๔๖' },
   },
   B50: {
@@ -122,7 +122,7 @@ export const RULES = {
     },
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'The exemption text is confirmed (bylaw art. 50): a small residential building is not held to this setback. This tool reads it strictly, as at most 3 floors and at most 10 m and at most 1,000 m². MR 55 has no such exemption; we apply the stricter where both bind. So a small house is shown as exempt from the bylaw setback and is still held to the same distance by the national rule. Which of the two prevails is not settled. Road width is taken as right of way (UNVERIFIED).',
+    statusNote: 'The exemption text is confirmed (Bangkok bylaw, section 50): a small residential building is not held to this setback. This tool reads it strictly, as at most 3 floors and at most 10 m and at most 1,000 m². Ministerial Regulation No. 55 has no such exemption; we apply the stricter where both bind. So a small house is shown as exempt from the bylaw setback and is still held to the same distance by the national rule. Which of the two prevails is not settled. Road width is taken as right of way (UNVERIFIED).',
     source: { document: BYLAW, clause: 'ข้อ ๕๐', url: BYLAW_URL, thai: 'ข้อ ๕๐ … (๑) ถ้าถนนสาธารณะนั้นมีความกว้างน้อยกว่า ๑๐ เมตร ให้ร่นแนวอาคารห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย ๖ เมตร (๒) … ตั้งแต่ ๑๐ เมตรขึ้นไป แต่ไม่เกิน ๒๐ เมตร … ๑ ใน ๑๐ ของความกว้างของถนนสาธารณะ (๓) … เกิน ๒๐ เมตรขึ้นไป … อย่างน้อย ๒ เมตร' },
   },
   'M55-41': {
@@ -132,7 +132,7 @@ export const RULES = {
     params: {},
     appliesTo: 'Road edges',
     status: 'CONFIRMED',
-    statusNote: 'Text confirmed (MR 55 art. 41). It has no small-residential exemption, so a small residential building that the bylaw exempts is still held to this distance here. That outcome is UNVERIFIED: the bylaw exemption may override the national rule; not settled.',
+    statusNote: 'Text confirmed (Ministerial Regulation No. 55, clause 41). It has no small-residential exemption, so a small residential building that the bylaw exempts is still held to this distance here. That outcome is UNVERIFIED: the bylaw exemption may override the national rule; not settled.',
     sameAs: 'B50',
     source: { document: MR55, clause: 'ข้อ ๔๑', url: MR55_URL, thai: 'ข้อ ๔๑' },
   },
