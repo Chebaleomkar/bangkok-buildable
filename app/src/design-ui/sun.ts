@@ -7,6 +7,20 @@ export type SunMoment = { month: number; day: number; hour: number }
 export const WORST_CASE: SunMoment = { month: 12, day: 21, hour: 15 }
 
 const BANGKOK_UTC_OFFSET_H = 7
+
+/** The day the sun control covers: 07:00 to 18:00, when Bangkok's shadows say something. */
+export const DAY_START_H = 7
+export const DAY_END_H = 18
+
+/**
+ * Now, as Bangkok wall-clock time (UTC+7, whatever the machine's time zone), to the quarter hour and held
+ * inside the day: before 07:00 shows 07:00, after 18:00 shows 18:00.
+ */
+export function bangkokNow(at: Date = new Date()): SunMoment {
+  const local = new Date(at.getTime() + BANGKOK_UTC_OFFSET_H * 3_600_000)
+  const hour = Math.round((local.getUTCHours() + local.getUTCMinutes() / 60) * 4) / 4
+  return { month: local.getUTCMonth() + 1, day: local.getUTCDate(), hour: Math.min(DAY_END_H, Math.max(DAY_START_H, hour)) }
+}
 const YEAR = 2026
 /** Below this the shadows run off the map and say nothing useful. */
 const MIN_ALTITUDE_DEG = 2

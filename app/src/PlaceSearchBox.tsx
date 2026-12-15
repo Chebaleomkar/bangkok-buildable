@@ -57,6 +57,9 @@ export function PlaceSearchBox({ onPlace }: { onPlace: (p: Place) => void }) {
           }
         }}
       />
+      {open && hits.length === 0 && text.trim().length >= 2 && (
+        <p className="place-results place-none" role="status">No places found</p>
+      )}
       {shown && (
         <ul id={`${id}-list`} role="listbox" className="place-results">
           {hits.map((p, i) => (

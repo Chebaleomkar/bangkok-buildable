@@ -9,7 +9,7 @@ const PAPER: [number, number, number] = [250, 249, 246]
 /** `layerProps` is spread into every layer, for MapView's `beforeId` placement. */
 export type LayerPlacement = { beforeId?: string }
 
-/** Pins for FAIL lines and lines at their limit, labelled by rule ID, with the measured span drawn. The focused one is enlarged. */
+/** Pins for FAIL lines and lines at their limit, labelled with the rule's plain name, with the measured span drawn. The focused one is enlarged. */
 export function findingPins(design: DesignView, selectedFindingId: string | null, layerProps: LayerPlacement = {}): Layer[] {
   const colour = (p: Pin): [number, number, number] => (p.kind === 'fail' ? ACCENT_RGB : INK)
   const focused = (p: Pin) => p.lineId === selectedFindingId
@@ -49,10 +49,11 @@ export function findingPins(design: DesignView, selectedFindingId: string | null
       ...layerProps,
       data: design.pins,
       getPosition: (p) => [...p.position],
-      getText: (p) => p.ruleId,
+      getText: (p) => p.label,
       getSize: (p) => (focused(p) ? 14 : 12),
       getColor: colour,
-      getPixelOffset: (p) => [0, -16 - 18 * p.stack],
+      // Well above the pin (and the edge labels round the plot), stacked when pins share a spot.
+      getPixelOffset: (p) => [0, -30 - 20 * p.stack],
       fontFamily: 'ui-sans-serif, system-ui, "Segoe UI", sans-serif',
       fontWeight: 600,
       background: true,

@@ -69,6 +69,8 @@ export interface FindingLine {
 export interface Pin {
   lineId: string
   ruleId: string
+  /** What the map shows by the pin: the rule's short plain-English name, never its ID. */
+  label: string
   position: Position3
   kind: 'fail' | 'binding'
   /** The measured span (setback or gap), drawn as a line. Absent for point findings. */

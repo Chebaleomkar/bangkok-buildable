@@ -1,4 +1,5 @@
-import { PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
+import type { RuleId, RulePrimitive } from '@engine'
 import stationsRaw from '../../research/site/stations.geojson?raw'
 import type { PickingInfo } from '@deck.gl/core'
 import type { Pt } from './geo'
@@ -43,8 +44,11 @@ export function tooltip({ object, layer }: PickingInfo) {
   }
 }
 
-/** `lettered`: false when another edge's letter already sits within LETTER_GAP_M; the edge is still listed and pickable. */
-export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean; lengthM: number; lettered: boolean }
+/**
+ * `lettered`: false when another edge's letter already sits within LETTER_GAP_M; the edge is still listed and
+ * pickable. `stack`: road labels that land on one another rise one row each.
+ */
+export type Edge = { index: number; path: [Pt, Pt]; mid: Pt; label: string; road: boolean; lengthM: number; lettered: boolean; stack: number }
 
 /** How far outside the plot an edge's letter sits, so letters of short edges at one corner do not stack. */
 const BADGE_OUT_M = 7
@@ -77,12 +81,16 @@ export function edgesOf(plot: Pt[] | null, roads: ReadonlyMap<number, RoadMark>)
       road: Boolean(road),
       lengthM: len,
       lettered: true,
+      stack: 0,
     }
   })
   // Road edges first, then longer edges, keep their letter; a letter that would overlap one kept is dropped.
   const kept: Edge[] = []
   for (const e of [...edges].sort((a, b) => Number(b.road) - Number(a.road) || b.lengthM - a.lengthM)) {
-    e.lettered = e.road || kept.every((k) => Math.hypot((k.mid[0] - e.mid[0]) * kx, (k.mid[1] - e.mid[1]) * ky) >= LETTER_GAP_M)
+    const near = kept.filter((k) => Math.hypot((k.mid[0] - e.mid[0]) * kx, (k.mid[1] - e.mid[1]) * ky) < LETTER_GAP_M)
+    e.lettered = e.road || near.length === 0
+    // A road label next to one already placed rises above it.
+    if (e.road) e.stack = near.filter((k) => k.road).length
     if (e.lettered) kept.push(e)
   }
   return edges
@@ -113,6 +121,7 @@ export function edgeLayers(edges: Edge[], picking: boolean, at: Placement, allLe
       data: edges.filter((e) => e.lettered && (allLetters || e.road)),
       getPosition: (e) => e.mid,
       getText: (e) => e.label,
+      getPixelOffset: (e) => [0, -20 * e.stack],
       getColor: (e) => (e.road ? [255, 255, 255, 255] : [...INK_RGB, 230]),
       getBackgroundColor: (e) => (e.road ? [...ACCENT_RGB, 255] : [255, 255, 255, 240]),
       // The letter is a click target for its edge too (MapView picks this layer with the edges).
@@ -240,4 +249,90 @@ export function plotGlowLayer(plot: Pt[], at: Placement) {
     jointRounded: true,
     capRounded: true,
   })
+}
+
+/** Rule markers: warm ink for the rules that shape this envelope, faint for the rest; the focused one in the accent. */
+const MARK_INK: [number, number, number] = [92, 64, 40]
+type Marker = RulePrimitive
+const markerColour = (m: Marker, focused: RuleId | null, alpha: number): [number, number, number, number] =>
+  focused !== null && (m.ruleId === focused || (m.kind === 'ground-line' && m.alsoRuleIds.includes(focused)))
+    ? [...ACCENT_RGB, 255]
+    : [...MARK_INK, m.binding ? alpha : alpha * 0.3]
+/** Where a marker's label sits: the middle of its line or ring, at its height. */
+function labelAt(m: Marker): [number, number, number] {
+  const mid = (pts: readonly (readonly number[])[], z = 0): [number, number, number] => [
+    pts.reduce((s, p) => s + p[0], 0) / pts.length,
+    pts.reduce((s, p) => s + p[1], 0) / pts.length,
+    z,
+  ]
+  if (m.kind === 'ground-line') return [...m.path[Math.floor(m.path.length / 2)], 0] as [number, number, number]
+  if (m.kind === 'ceiling') return mid(m.ring, m.z)
+  if (m.kind === 'plane') return mid([m.corners[2], m.corners[3]], (m.corners[2][2] + m.corners[3][2]) / 2)
+  return mid(m.polygons[0][0])
+}
+
+/**
+ * The rules drawn on the model: clearance lines on the ground, the road height planes, the height and floor
+ * area ceilings, and the open space kept free. Labels are click targets for their rule.
+ */
+export function ruleMarkerLayers(all: readonly Marker[], focused: RuleId | null, at: Placement) {
+  // The rules that shape this envelope by default; another only while it is shown from Rules.
+  const markers = all.filter((m) => m.binding || (focused !== null && (m.ruleId === focused || (m.kind === 'ground-line' && m.alsoRuleIds.includes(focused)))))
+  if (markers.length === 0) return []
+  const lines = markers.filter((m): m is Extract<Marker, { kind: 'ground-line' }> => m.kind === 'ground-line')
+  const planes = markers.filter((m): m is Extract<Marker, { kind: 'plane' }> => m.kind === 'plane')
+  const ceilings = markers.filter((m): m is Extract<Marker, { kind: 'ceiling' }> => m.kind === 'ceiling')
+  const areas = markers.filter((m): m is Extract<Marker, { kind: 'ground-area' }> => m.kind === 'ground-area')
+  const shown = markers.filter((m) => m.binding || (focused !== null && m.ruleId === focused))
+  return [
+    new PolygonLayer<Extract<Marker, { kind: 'ground-area' }>>({
+      id: 'rule-open-space',
+      ...at,
+      data: areas,
+      getPolygon: (m) => m.polygons[0],
+      getFillColor: (m) => (m.ruleId === focused ? [...ACCENT_RGB, 60] : [126, 160, 112, m.binding ? 70 : 30]),
+      stroked: false,
+      updateTriggers: { getFillColor: focused },
+    }),
+    new SolidPolygonLayer<Extract<Marker, { kind: 'plane' }>>({
+      id: 'rule-planes',
+      ...at,
+      data: planes,
+      getPolygon: (m) => m.corners.map((c): [number, number, number] => [c[0], c[1], c[2]]),
+      getFillColor: (m) => (m.ruleId === focused ? [...ACCENT_RGB, 70] : [...MARK_INK, m.binding ? 32 : 12]),
+      _full3d: true,
+      parameters: { depthWriteEnabled: false },
+      updateTriggers: { getFillColor: focused },
+    }),
+    new PathLayer<Marker>({
+      id: 'rule-lines',
+      ...at,
+      ...ON_TOP,
+      data: [...lines, ...ceilings, ...planes],
+      getPath: (m): [number, number, number][] =>
+        m.kind === 'ground-line'
+          ? m.path.map((p): [number, number, number] => [p[0], p[1], 0.3])
+          : m.kind === 'ceiling'
+            ? [...m.ring, m.ring[0]].map((p): [number, number, number] => [p[0], p[1], m.z])
+            : m.kind === 'plane'
+              ? [m.corners[3], m.corners[2]].map((c): [number, number, number] => [c[0], c[1], c[2]])
+              : [],
+      getWidth: (m) => (m.ruleId === focused ? 4 : 2),
+      widthUnits: 'pixels',
+      getColor: (m) => markerColour(m, focused, 200),
+      updateTriggers: { getWidth: focused, getColor: focused },
+    }),
+    new TextLayer<Marker>({
+      id: 'rule-labels',
+      ...LABEL,
+      data: shown,
+      getPosition: labelAt,
+      getText: (m) => m.label,
+      getSize: 11,
+      getColor: (m) => (m.ruleId === focused ? [255, 255, 255, 255] : [...MARK_INK, 255]),
+      getBackgroundColor: (m) => (m.ruleId === focused ? [...ACCENT_RGB, 255] : [255, 253, 249, 235]),
+      pickable: true,
+      updateTriggers: { getColor: focused, getBackgroundColor: focused },
+    }),
+  ]
 }

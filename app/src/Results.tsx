@@ -3,7 +3,7 @@ import { FAR_BONUS_NOTE, FLOOR_AREA_BASIS_NOTE, RULES, type AppliedRule, type Ru
 import type { Costs, ShownResult } from './engineBridge'
 import { edgeName } from './theme'
 import { ruleLinks, sourceLine } from './sources'
-import { fmt, prose } from './format'
+import { fmt, prose, calm } from './format'
 import { capital, shortName, STATUS_WORDS, SWITCHABLE_BUDGET_RULES } from './wording'
 import { Term } from './Glossary'
 
@@ -20,6 +20,9 @@ type Props = {
   onToggleRule(id: RuleId): void
   /** A reshape drag is in progress: the answer shown is from before it. */
   updating?: boolean
+  /** Show a rule's marker on the model (rules that have one), and which rule is shown. */
+  onShowRule?: (id: RuleId) => void
+  shownRule?: RuleId | null
 }
 
 /** Eligibility lines are coloured by the engine's `result`, never by `pass` (which is true for anything not failing). */
@@ -29,7 +32,7 @@ const CHECK_LABEL = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified', unch
 
 const m2 = (n: number) => `${fmt(n)} m²`
 
-export const Results = memo(function Results({ part, result, error, defaults, costs, enabled, onToggleRule, updating }: Props) {
+export const Results = memo(function Results({ part, result, error, defaults, costs, enabled, onToggleRule, updating, onShowRule, shownRule = null }: Props) {
   if (error) {
     return (
       <div className="results">
@@ -78,7 +81,7 @@ export const Results = memo(function Results({ part, result, error, defaults, co
         </>
       ) : (
         <>
-          <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} />
+          <Rules r={result} costs={costs} enabled={enabled} onToggleRule={onToggleRule} onShowRule={onShowRule} shownRule={shownRule} />
           <Eligibility r={result} />
         </>
       )}
@@ -183,7 +186,10 @@ function groupRules(r: Analysed): Group[] {
   ]
 }
 
-function Rules({ r, costs, enabled, onToggleRule }: { r: Analysed; costs: Costs | null; enabled: ReadonlySet<RuleId>; onToggleRule(id: RuleId): void }) {
+function Rules({ r, costs, enabled, onToggleRule, onShowRule, shownRule }: { r: Analysed; costs: Costs | null; enabled: ReadonlySet<RuleId>; onToggleRule(id: RuleId): void; onShowRule?: (id: RuleId) => void; shownRule: RuleId | null }) {
+  // The rules drawn on the model (ruleGeometry): those rows get "Show on the model".
+  const marked = new Set(costs?.markers.flatMap((m) => [m.ruleId, ...(m.kind === 'ground-line' ? m.alsoRuleIds : [])]) ?? [])
+  const show = (id: RuleId) => (onShowRule && marked.has(id) ? { onShow: onShowRule, shown: shownRule === id } : null)
   return (
     <section>
       <h2>Rules applied</h2>
@@ -191,7 +197,7 @@ function Rules({ r, costs, enabled, onToggleRule }: { r: Analysed; costs: Costs 
         g.rules.length === 0 ? null : g.collapsed ? (
           <details key={g.title} className="rule-group">
             <summary>{g.title} ({g.rules.length})</summary>
-            <ul className="rules">{g.rules.map((a) => <RuleRow key={a.rule.id} a={a} r={r} cost={null} costs={costs} toggle={false} on={enabled.has(a.rule.id)} onToggle={onToggleRule} />)}</ul>
+            <ul className="rules">{g.rules.map((a) => <RuleRow key={a.rule.id} a={a} r={r} cost={null} costs={costs} toggle={false} on={enabled.has(a.rule.id)} onToggle={onToggleRule} marker={show(a.rule.id)} />)}</ul>
           </details>
         ) : (
           <div key={g.title} className="rule-group">
@@ -199,7 +205,7 @@ function Rules({ r, costs, enabled, onToggleRule }: { r: Analysed; costs: Costs 
             {g.note && <p className="aside">{g.note}</p>}
             <ul className="rules">
               {g.rules.map((a) => (
-                <RuleRow key={a.rule.id} a={a} r={r} cost={costs?.byRule[a.rule.id] ?? null} costs={costs} toggle={g.toggle && !a.rule.sameAs && (a.rule.kind !== 'area-budget' || SWITCHABLE_BUDGET_RULES.has(a.rule.id))} on={enabled.has(a.rule.id)} onToggle={onToggleRule} />
+                <RuleRow key={a.rule.id} a={a} r={r} cost={costs?.byRule[a.rule.id] ?? null} costs={costs} toggle={g.toggle && !a.rule.sameAs && (a.rule.kind !== 'area-budget' || SWITCHABLE_BUDGET_RULES.has(a.rule.id))} on={enabled.has(a.rule.id)} onToggle={onToggleRule} marker={show(a.rule.id)} />
               ))}
             </ul>
           </div>
@@ -209,13 +215,13 @@ function Rules({ r, costs, enabled, onToggleRule }: { r: Analysed; costs: Costs 
   )
 }
 
-function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; r: Analysed; cost: RuleCost | null; costs: Costs | null; toggle: boolean; on: boolean; onToggle(id: RuleId): void }) {
+function RuleRow({ a, r, cost, costs, toggle, on, onToggle, marker = null }: { a: AppliedRule; r: Analysed; cost: RuleCost | null; costs: Costs | null; toggle: boolean; on: boolean; onToggle(id: RuleId): void; marker?: { onShow: (id: RuleId) => void; shown: boolean } | null }) {
   const { rule } = a
   const geometric = rule.kind === 'footprint-offset' || rule.kind === 'height-plane'
   const value = ruleValue(rule.id, r)
   const links = ruleLinks(rule.id)
   return (
-    <li className={`rule${on ? '' : ' off'}`} data-rule={rule.id}>
+    <li className={`rule${on ? '' : ' off'}${marker?.shown ? ' is-shown' : ''}`} data-rule={rule.id}>
       <div className="rule-head">
         <span className="rule-label">{rule.label}</span>
         {toggle && (
@@ -225,11 +231,16 @@ function RuleRow({ a, r, cost, costs, toggle, on, onToggle }: { a: AppliedRule; 
           </label>
         )}
       </div>
-      <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote}>{STATUS_WORDS[rule.status]}</p>
+      <p className={`badge badge-${rule.status.toLowerCase()}`} title={rule.statusNote && calm(rule.statusNote)}>{STATUS_WORDS[rule.status]}</p>
       {rule.sameAs && <p className="aside">Same numbers as “{RULES[rule.sameAs].label}”, applied once there.</p>}
       {value && <p className="rule-value">{value}</p>}
+      {marker && (
+        <button type="button" className="link rule-show" aria-pressed={marker.shown} onClick={() => marker.onShow(rule.id)}>
+          {marker.shown ? 'Shown on the model' : 'Show on the model'}
+        </button>
+      )}
       {geometric && !rule.sameAs && <p className="rule-cost">{costText(on, cost, costs)}</p>}
-      {rule.statusNote && <p className="aside">{rule.statusNote}</p>}
+      {rule.statusNote && <p className="aside">{calm(rule.statusNote)}</p>}
       <p className="source">
         <a href={links.official ?? rule.source.url} target="_blank" rel="noreferrer">{sourceLine(rule.id)}</a>
         {links.archive && <a className="archive" href={links.archive.url} target="_blank" rel="noreferrer" title={links.archive.label}>archived copy</a>}

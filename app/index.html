@@ -13,8 +13,65 @@
     <meta property="og:image" content="/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <!-- The site data downloads alongside the app's code instead of after it. -->
+    <link rel="preload" as="fetch" href="site/buildings.geojson" crossorigin />
+    <link rel="preload" as="fetch" href="site/roads.geojson" crossorigin />
+    <link rel="preload" as="fetch" href="site/open-land.geojson" crossorigin />
+    <style>
+      /* The loader shows before any script: the plot, then the streets, then the blocks, drawn in a line. */
+      #boot { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; gap: 18px; background: #f6f2ea; color: #1e1a16; font: 500 14px/1.4 system-ui, sans-serif; transition: opacity 1.2s ease; }
+      #boot.is-done { opacity: 0; pointer-events: none; }
+      #boot svg { width: 180px; height: 120px; }
+      #boot path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 400; stroke-dashoffset: 400; animation: boot-draw 1.4s ease forwards; }
+      #boot .b-plot { stroke: #c2410c; stroke-width: 2.4; }
+      #boot .b-street { stroke: #a39889; stroke-width: 1.4; animation-delay: 0.6s; }
+      #boot .b-block { stroke: #6b5f52; stroke-width: 1.1; animation-delay: 1.1s; }
+      @keyframes boot-draw { to { stroke-dashoffset: 0; } }
+      #boot .bar { width: 200px; height: 3px; border-radius: 2px; background: #e8e0d4; overflow: hidden; }
+      #boot .bar i { display: block; height: 100%; width: 0; background: #c2410c; }
+      #boot .msg { min-height: 1.4em; color: #675e54; }
+      @media (prefers-reduced-motion: reduce) { #boot path { animation: none; stroke-dashoffset: 0; } }
+    </style>
   </head>
   <body>
+    <div id="boot" role="status" aria-live="polite">
+      <svg viewBox="0 0 180 120" aria-hidden="true">
+        <path class="b-street" d="M4 96 L176 70 M30 4 L58 116 M118 4 L136 116" />
+        <path class="b-block" d="M64 24 h30 v22 h-30z M100 20 h12 v30 h-12z M140 46 h22 v18 h-22z M18 70 h18 v18 h-18z" />
+        <path class="b-plot" d="M70 58 L108 54 L114 84 L76 90 Z" />
+      </svg>
+      <div class="bar"><i></i></div>
+      <p class="msg">Reading the zone plan</p>
+    </div>
+    <script>
+      // Progress eases toward the larger of the app's real progress and a slow creep, so it never sticks;
+      // the app calls plotwiseBoot.done() when the map is ready.
+      ;(function () {
+        var el = document.getElementById('boot'), bar = el.querySelector('.bar i'), msg = el.querySelector('.msg')
+        var steps = ['Reading the zone plan', 'Setting out the plot', 'Laying the roads', 'Raising the city', 'Shaping the envelope']
+        var start = performance.now(), shown = 0, real = 0, finished = false
+        function frame(t) {
+          var creep = 0.4 * (1 - Math.exp(-(t - start) / 3200))
+          var target = finished ? 1 : Math.max(real, creep)
+          shown += (target - shown) * 0.08
+          bar.style.width = (shown * 100).toFixed(1) + '%'
+          msg.textContent = steps[Math.min(steps.length - 1, Math.floor(shown * steps.length))]
+          if (!finished) requestAnimationFrame(frame)
+        }
+        requestAnimationFrame(frame)
+        // Done: fill the bar and fade at once, without waiting on animation frames (a background tab gets few).
+        window.plotwiseBoot = {
+          progress: function (p) { real = Math.max(real, p) },
+          done: function () {
+            if (finished) return
+            finished = true
+            bar.style.width = '100%'
+            el.classList.add('is-done')
+            setTimeout(function () { el.remove() }, 1300)
+          },
+        }
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

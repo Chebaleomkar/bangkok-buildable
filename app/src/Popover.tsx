@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { clampShift } from './popoverPosition'
 
 type Props = {
   /** The trigger's content, and its accessible name when the content is an icon. */
@@ -24,13 +25,43 @@ export function Popover({ label, ariaLabel, title, className, align = 'start', d
   const id = useId()
   const box = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLSpanElement>(null)
+  // Shift the open card sideways so it stays inside the panel (or the window): it is clipped otherwise. Set on
+  // the element after every render while open (the line it hangs from can still be laying out).
+  const shift = useRef(0)
+  useLayoutEffect(() => {
+    const el = card.current
+    if (!open || !el) {
+      shift.current = 0
+      return
+    }
+    const r = el.getBoundingClientRect()
+    const panel = el.closest('.panel-body, .panel')?.getBoundingClientRect()
+    const next = clampShift({ left: r.left - shift.current, right: r.right - shift.current }, panel ?? { left: 0, right: window.innerWidth })
+    if (Math.abs(next - shift.current) > 0.5) {
+      shift.current = next
+      el.style.transform = next ? `translateX(${next}px)` : ''
+    }
+  })
   useEffect(() => {
     if (!open) return
-    const outside = (e: PointerEvent) => {
+    // Closes on a click or on focus anywhere else (opening "?" closes the menu), and on Escape from anywhere.
+    const outside = (e: Event) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      if (box.current?.contains(document.activeElement)) button.current?.focus()
+    }
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
   }, [open])
   return (
     <span className="popover" ref={box}>
@@ -54,6 +85,7 @@ export function Popover({ label, ariaLabel, title, className, align = 'start', d
       </button>
       {open && (
         <span
+          ref={card}
           id={id}
           className={`popover-card align-${align}`}
           onKeyDown={(e) => {

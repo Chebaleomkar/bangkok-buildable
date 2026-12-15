@@ -68,7 +68,7 @@ a:hover { text-decoration-color: currentColor; }
 .panel.is-answer { width: 480px; }
 .panel.is-wide { width: min(680px, calc(100vw - 120px)); }
 .panel-head { padding: 16px 18px 0; border-bottom: 1px solid var(--line); }
-.panel-body { flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
+.panel-body { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .panel-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--surface); }
 .panel-foot .why-not { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 
@@ -213,7 +213,7 @@ details.rule-group summary { cursor: pointer; font-size: 13px; font-weight: 600;
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge-confirmed { background: #e6f4ec; color: var(--pass); }
 .badge-single-source { background: var(--accent-wash); color: var(--accent-ink); }
-.badge-unverified { background: #fff4db; color: var(--warn); }
+.badge-unverified { background: var(--surface-2); color: var(--muted); }
 
 /* Toggle switch */
 .switch { margin-left: auto; position: relative; display: inline-block; flex-shrink: 0; width: 36px; height: 22px; cursor: pointer; }
@@ -469,7 +469,7 @@ button.line-part:hover:not(:disabled) { background: var(--surface-2); }
 button.line-part strong { font-weight: 700; }
 button.line-part.is-missing { background: var(--accent-wash); color: var(--accent-ink); text-decoration: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
 button.line-part.is-offer { color: var(--muted); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); }
-.width-card { display: grid; gap: 10px; min-width: 300px; padding: 8px; }
+.width-card { display: grid; gap: 10px; width: min(360px, calc(100vw - 48px)); padding: 8px; }
 .width-card-title { font-weight: 650; }
 .width-card-edges { color: var(--muted); font-weight: 500; font-size: 12.5px; margin-left: 6px; }
 .width-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -521,3 +521,63 @@ button.map-done:active:not(:disabled) { transform: translateX(-50%) scale(0.97);
 @media (max-width: 760px) {
   .sun-pop { top: auto; bottom: calc(58vh + 12px); left: 12px; right: 64px; width: auto; }
 }
+
+/* "View from a floor": an action among the chips, and a figure-style card on the map while it is on. */
+.answer-chips li.chip-action { padding: 0; background: none; }
+.answer-chips li.chip-action button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border-radius: 999px; font-weight: 600; }
+.floor-card { position: absolute; z-index: 4; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); }
+.floor-caption { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.floor-steps { display: inline-flex; gap: 4px; }
+@media (max-width: 760px) { .floor-card { bottom: auto; top: 64px; } }
+
+/* The error backstop: never a blank page. */
+.crash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--surface); }
+.crash-map { position: absolute; z-index: 1; }
+.crash-title { margin: 0; font-size: 20px; font-weight: 700; }
+.crash-note { margin: 0; color: var(--muted); max-width: 40ch; }
+.crash button { justify-self: center; }
+
+/* Clean view: only the 3D model; a quiet pill (or Escape) brings the controls back. */
+.app.is-clean .panel, .app.is-clean .panel-pill, .app.is-clean .place-search-at, .app.is-clean .map-new-plot, .app.is-clean .floor-card,
+.app.is-clean .sun-pop, .app.is-clean .maplibregl-ctrl-top-right, .app.is-clean .maplibregl-ctrl-bottom-right, .app.is-clean .map::after { display: none !important; }
+button.clean-exit { position: absolute; z-index: 5; top: 16px; right: 16px; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: rgba(255, 253, 249, 0.85); box-shadow: var(--shadow-sm); font-weight: 600; opacity: 0.7; transition-property: opacity; transition-duration: 160ms; }
+button.clean-exit:hover, button.clean-exit:focus-visible { opacity: 1; }
+
+/* Drawing-sheet voice: a serif for the number and the headings, small capital eyebrows, figure captions. */
+:root { --serif: 'Fraunces Variable', 'Fraunces', 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; }
+.answer-figure, .hero h1, .step-intro h2, .about-page h1, .glossary-bar h2 { font-family: var(--serif); letter-spacing: -0.02em; }
+.answer-figure em { font-style: italic; color: var(--accent); font-weight: 600; }
+.hero h1 { font-weight: 600; }
+.eyebrow { margin: 0 0 4px; font-size: 11px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.map-caption { position: absolute; z-index: 2; bottom: 78px; left: 16px; max-width: min(520px, 60vw); pointer-events: none; }
+.fig-line { margin: 0; font: italic 500 14px/1.35 var(--serif); color: var(--ink); text-shadow: 0 0 6px rgba(246, 242, 234, 0.9); }
+.fig-no { font-style: normal; font-family: var(--font); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); margin-right: 6px; }
+.fig-note { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); text-shadow: 0 0 6px rgba(246, 242, 234, 0.9); }
+.app.is-clean .map-caption { display: none; }
+@media (max-width: 760px) { .map-caption { bottom: calc(58vh + 10px); left: 12px; right: 12px; max-width: none; } .fig-note { display: none; } }
+/* Breadcrumb under the logo: where you are, in small text. */
+.crumbs { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 8px 0 10px; font-size: 12px; color: var(--muted); }
+.crumbs span + span::before { content: '·'; margin: 0 7px; color: var(--faint); }
+.crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+.place-none { margin: 0; padding: 12px 14px; color: var(--muted); font-size: 13.5px; }
+.answer-note { margin: 0 18px 12px; }
+.map-caption { padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(246, 242, 234, 0.88); box-shadow: var(--shadow-sm); }
+.fig-line, .fig-note { text-shadow: none; }
+/* The width card never outgrows the panel: its title and the width row wrap. */
+.width-card { width: min(360px, calc(100vw - 48px)); }
+.width-card-title { white-space: normal; overflow-wrap: anywhere; }
+.width-row .segmented.chips { flex-wrap: wrap; border-radius: 18px; }
+/* The glossary never scrolls sideways: long links wrap. */
+dialog.glossary, .glossary-body { overflow-x: hidden; }
+.glossary-body a, .glossary-body p, .glossary-body li { overflow-wrap: anywhere; }
+/* Release polish: a solid caption in the bottom-left slot (not on phones), 44 px header buttons on phones. */
+.map-caption { background: var(--surface); }
+@media (max-width: 760px) {
+  .map-caption { display: none; }
+  .brand-actions .glossary-open, .brand-actions .icon-button { width: 44px; height: 44px; min-height: 44px; }
+}
+
+/* The road and type cards hang from the whole input line (inside the panel from the first frame), not the chip. */
+.input-line { position: relative; }
+.input-line .popover { position: static; }
+.input-line .popover-card { left: 0; right: auto; max-width: 100%; }

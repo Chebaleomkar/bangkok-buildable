@@ -33,6 +33,8 @@ export function parseColour(css: string | null | undefined): Rgb | null {
 const M = 48
 const WIDTH = PAGE.width - 2 * M
 const BOTTOM = PAGE.height - 56
+/** Space a heading takes: the gap above, the title and its rule. */
+const HEADING_H = 44
 
 /** Lays the report out top to bottom, starting a new page whenever the next block would not fit. */
 class Flow {
@@ -68,8 +70,19 @@ class Flow {
     }
   }
 
-  heading(text: string) {
-    this.need(48)
+  /** Height of `text` as para() would lay it out. */
+  height(text: string, o: { size?: number; font?: Font; x?: number; width?: number; lead?: number } = {}) {
+    const size = o.size ?? 10
+    const x = o.x ?? M
+    return wrap(text, o.font ?? 'regular', size, o.width ?? WIDTH - (x - M)).length * (o.lead ?? size * 1.4)
+  }
+
+  /**
+   * A section heading, kept on the same page as the first `keepWith` points of what follows: if both don't
+   * fit in the space left, the heading starts the next page rather than sitting alone at the bottom.
+   */
+  heading(text: string, keepWith: number) {
+    this.need(HEADING_H + keepWith)
     this.gap(14)
     this.pdf.text(text, M, this.y + 13, { size: 13, font: 'bold', color: INK })
     this.y += 20
@@ -176,6 +189,25 @@ function designs(flow: Flow, doc: ReportDoc) {
   }
 }
 
+/** The height of the first design card, or of the "not ready" line. */
+function designHeight(flow: Flow, doc: ReportDoc) {
+  const d = doc.designs[0]
+  if (!d) return 14
+  const bw = textWidth(d.verdict, 'bold', 8.5) + 12
+  const detail = flow.height(d.detail, { size: 9.5, width: WIDTH - bw - 10 })
+  const failed = d.failed.length ? flow.height(`Fails: ${d.failed.join('; ')}.`, { size: 9.5 }) : 0
+  return Math.max(34, 17 + detail + failed + 6)
+}
+
+/** The height of the first rule entry. */
+function ruleHeight(flow: Flow, doc: ReportDoc) {
+  const r = doc.rules[0]
+  if (!r) return 0
+  const name = flow.height(r.name, { size: 10, font: 'bold', lead: 13 })
+  const source = flow.height(`${r.source}${r.source ? '. ' : ''}${r.status}.`, { size: 9, lead: 12 })
+  return Math.max(44, name + source + (r.url ? 12 : 0) + 6)
+}
+
 function rules(flow: Flow, doc: ReportDoc) {
   for (const r of doc.rules) {
     flow.need(44)
@@ -216,22 +248,22 @@ export function renderReport(doc: ReportDoc, mapDataUrl?: string | null, theme: 
   mapImage(flow, mapDataUrl)
   headline(flow, doc)
 
-  flow.heading('The plot')
+  flow.heading('The plot', 14 * (doc.plot[0]?.value.split('\n').length ?? 1) + 2)
   keyValues(flow, doc.plot)
 
-  flow.heading('How the answer is reached')
+  flow.heading('How the answer is reached', doc.summary.length ? flow.height(doc.summary[0]) : 0)
   for (const p of doc.summary) {
     flow.para(p)
     flow.gap(4)
   }
 
-  flow.heading('Designs')
+  flow.heading('Designs', designHeight(flow, doc))
   designs(flow, doc)
 
-  flow.heading('Rules and sources')
+  flow.heading('Rules and sources', ruleHeight(flow, doc))
   rules(flow, doc)
 
-  flow.heading('What this report does not check')
+  flow.heading('What this report does not check', doc.limits.length ? flow.height(doc.limits[0], { size: 9.5, x: M + 11 }) : 0)
   for (const l of doc.limits) {
     flow.need(14)
     flow.pdf.text('•', M, flow.y + 9.5, { size: 9.5, color: MUTED })
@@ -239,7 +271,7 @@ export function renderReport(doc: ReportDoc, mapDataUrl?: string | null, theme: 
     flow.gap(2)
   }
 
-  flow.heading('Disclaimer')
+  flow.heading('Disclaimer', flow.height(doc.disclaimer, { size: 9.5 }))
   flow.para(doc.disclaimer, { size: 9.5 })
 
   footers(pdf, doc)

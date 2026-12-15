@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ViewControl } from './viewControl'
 import { createOrbit } from './orbit'
+import type { FloorView } from './floorView'
 import { snapshotMap } from './report'
 import { styleAsModel, GROUND_RGB } from './mapStyle'
 import { cameraFor, PITCH, type View } from './camera'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { PolygonLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer } from '@deck.gl/layers'
 import { WebMercatorViewport, type Layer } from '@deck.gl/core'
 import {
   TerraDraw,
@@ -24,7 +25,8 @@ import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
 import { bangkokTimestamp, sunPosition, WORST_CASE, type SunMoment } from './design-ui/sun'
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
 import type { StationMatch } from './stations'
-import { crossingLayers, edgeLayers, edgesOf, plotGlowLayer, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
+import { crossingLayers, edgeLayers, edgesOf, plotGlowLayer, ruleMarkerLayers, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
+import type { RuleId, RulePrimitive } from '@engine'
 import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
 import type { Building } from './sites'
 import type { RoadMark } from './plotModel'
@@ -71,6 +73,15 @@ type Props = {
   onSun: () => void
   /** The sun card is open (the sun button shows pressed). */
   sunOpen: boolean
+  /** "View from floor N": the camera stands inside the envelope at that floor, or null for the normal view. */
+  floorView: FloorView | null
+  /** The rules drawn on the model, the one focused from Rules, and a click on a marker's label. */
+  markers: readonly RulePrimitive[]
+  focusedRule: RuleId | null
+  onMarkerClick: (id: RuleId) => void
+  /** "Hide the controls": the map labels go too, only the 3D stays. */
+  clean: boolean
+  onClean: () => void
   solids: SolidSlab[]
   crossing: Pt | null
   /** The words on the crossing marker. */
@@ -88,7 +99,7 @@ type Props = {
   onMode: (mode: DrawMode) => void
   onReject: (candidate: Pt[] | null) => void
   /** A reshape ended degenerate (a corner on another edge); `at` is the offending corner. `putBack` is true only once the store holds the earlier outline again. */
-  onRevert: (at: Pt, putBack: boolean) => void
+  onRevert: (at: Pt, putBack: boolean, cause?: 'crossing') => void
   /** A reshape drag (a corner or the whole outline) started (true) or ended (false). */
   onDragging: (active: boolean) => void
   onEdgeClick: (edge: number) => void
@@ -112,6 +123,16 @@ function sunDirection(moment: SunMoment): [number, number, number] {
   const az = (azimuthDeg * Math.PI) / 180
   return [-Math.sin(az) * Math.cos(alt), -Math.cos(az) * Math.cos(alt), -Math.sin(alt)]
 }
+
+/** Building edges: warm ink at about 70% opacity; a corner is drawn where the outline turns more than 20°. */
+const INK_EDGE: [number, number, number, number] = [92, 64, 40, 178]
+const CORNER_TURN_RAD = (20 * Math.PI) / 180
+
+/**
+ * The floor view looks out and a little down, as from a window: 76°. Nearer level the view's centre lands
+ * kilometres away, past the buildings the map has, and MapLibre draws the horizon poorly.
+ */
+const FLOOR_PITCH = 76
 
 /** Matte clay, the colour of an architect's massing model. Faces are shaded by the light, not tinted. */
 const CLAY: [number, number, number] = [240, 237, 231]
@@ -157,6 +178,28 @@ export function MapView(props: Props) {
     cb.current = props
   })
 
+  // The floor view: the camera at eye height on that floor, looking out level (pitch 88°). Returns false when
+  // not in the floor view, so the turn buttons fall back to turning round the plot.
+  const floorRef = useRef<FloorView | null>(null)
+  const beforeFloor = useRef<maplibregl.CameraOptions | null>(null)
+  const standAt = (bearing: number): boolean => {
+    const f = floorRef.current
+    const map = mapRef.current
+    if (!f || !map) return false
+    // MapLibre's near-level pitch can fail to build its matrices (seen at 88° with a roll): try without the roll,
+    // then a lower pitch, and never let a camera error take the app down.
+    for (const pitch of [FLOOR_PITCH, 70, 60]) {
+      try {
+        const { roll: _roll, ...options } = map.calculateCameraOptionsFromCameraLngLatAltRotation(f.at, f.altM, bearing, pitch)
+        map.jumpTo(options)
+        return true
+      } catch (e) {
+        console.warn('floor view camera at pitch', pitch, 'failed', e)
+      }
+    }
+    return true
+  }
+
   useEffect(() => {
     const map = new maplibregl.Map({
       container: container.current!,
@@ -182,12 +225,20 @@ export function MapView(props: Props) {
     const deck = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, getTooltip: tooltip })
     overlay.current = deck
     map.addControl(deck)
+    // In the floor view a drag turns round the eye: after MapLibre turns the view about its centre, the eye is
+    // put back where it stands, facing the new bearing.
+    map.on('rotate', (e) => {
+      if (floorRef.current && (e as { originalEvent?: unknown }).originalEvent) standAt(map.getBearing())
+    })
     // Terra Draw refuses a crossing corner drag on its own, before our validation sees it. Rebuild the
     // attempted outline from the pointer so the engine can still mark where it would cross.
     let dragged: number | null = null
+    /** Where the current drag tried to make edges cross, if it did. */
+    let crossedAt: Pt | null = null
     map.on('mousedown', (e) => {
       const ring = cb.current.plot
       dragged = null
+      crossedAt = null
       if (cb.current.mode !== 'editing' || !ring) return
       let best = 14
       ring.forEach((c, i) => {
@@ -219,14 +270,20 @@ export function MapView(props: Props) {
       if (dragged === null || !ring || e.originalEvent.buttons !== 1) return
       const attempt = ring.map((c, i): Pt => (i === dragged ? [roundCoord(e.lngLat.lng), roundCoord(e.lngLat.lat)] : c))
       const f = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...attempt, attempt[0]]] }, properties: {} } as GeoJSONStoreFeatures
-      if (!ValidateNotSelfIntersecting(f).valid) cb.current.onReject(attempt)
+      if (!ValidateNotSelfIntersecting(f).valid) {
+        // Terra Draw stops the corner at its last valid spot; remember it tried to cross, to put it back.
+        crossedAt = attempt[dragged]
+        cb.current.onReject(attempt)
+      }
     })
 
     // deck's layer onClick does not fire in interleaved mode here, so pick the edge on MapLibre's click.
     map.on('click', (e) => {
       if (cb.current.mode === 'picking') return cb.current.onPickAt([e.lngLat.lng, e.lngLat.lat])
+      const marker = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 4, layerIds: ['rule-labels'] })
+      if (marker?.object) return cb.current.onMarkerClick((marker.object as RulePrimitive).ruleId)
       if (cb.current.mode !== 'roads') return
-      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 6, layerIds: ['plot-edges', 'edge-labels'] })
+      const hit = deck.pickObject({ x: e.point.x, y: e.point.y, radius: 10, layerIds: ['plot-edges', 'edge-labels'] })
       if (hit?.object) cb.current.onEdgeClick((hit.object as Edge).index)
     })
 
@@ -238,13 +295,17 @@ export function MapView(props: Props) {
     /** After a reshape: keep a sound outline as the new lastGood, or put a degenerate one back. Idempotent. */
     const settle = () => {
       if (!draw || plotId === null || cb.current.mode !== 'editing') return
-      const s = settleOutline(draw, plotId, lastGood, cb.current.refuse)
+      // A drag that tried to cross edges is put back whole, not left clamped at a smaller outline.
+      const crossed = crossedAt
+      crossedAt = null
+      const s = settleOutline(draw, plotId, lastGood, crossed ? () => crossed : cb.current.refuse)
       if (s.kind === 'sound') lastGood = s.ring
       else if (s.kind === 'reverted') {
         plotId = s.id
         draw.selectFeature(plotId)
         emit()
-        if (s.refused) cb.current.onRefuse(s.at)
+        if (crossed) cb.current.onRevert(s.at, true, 'crossing')
+        else if (s.refused) cb.current.onRefuse(s.at)
         else cb.current.onRevert(s.at, true)
       } else if (s.kind === 'stuck') cb.current.onRevert(s.at, false)
     }
@@ -283,7 +344,7 @@ export function MapView(props: Props) {
       const view = new ViewControl(plotCentre, {
         isTop: () => viewRef.current === 'top',
         toggle: () => setChoice({ mode: cb.current.mode, view: viewRef.current === 'top' ? '3d' : 'top' }),
-      }, () => cb.current.onSun())
+      }, () => cb.current.onSun(), (bearing) => standAt(bearing), () => cb.current.onClean())
       viewControl.current = view
       map.addControl(view, 'top-right')
       const adapter = new TerraDrawMapLibreGLAdapter({ map })
@@ -465,9 +526,10 @@ export function MapView(props: Props) {
       // switch; the polygons are not re-tessellated. (PolygonLayer does not pass elevationScale to its fill.)
       // Buildings inside the plot lie flat too: the new building replaces them, so they must not hide it.
       getElevation: (b) => (camera.flat || replaced.has(b.id) ? 0 : b.height),
-      // Flat, the footprints are plain 2D shapes with a crisp outline; a wireframe at height 0 would flicker.
+      // Flat, the footprints are plain 2D shapes with a crisp outline. In 3D the edges are drawn separately
+      // (buildingEdges): roof outlines and the real corners only, as on a drawing.
       extruded: !camera.flat,
-      wireframe: true,
+      wireframe: false,
       stroked: camera.flat,
       getFillColor: (b) => [...hazed(b, centre), replaced.has(b.id) ? REPLACED_ALPHA : 255],
       getLineColor: (b) => (replaced.has(b.id) ? [CLAY_EDGE[0], CLAY_EDGE[1], CLAY_EDGE[2], 90] : CLAY_EDGE),
@@ -479,12 +541,44 @@ export function MapView(props: Props) {
     })
   }, [buildings, replaced, at, hazeKey, camera.flat])
 
+  // Warm-ink edges on the 3D buildings: each roof outline, and a vertical line only where the footprint turns
+  // by more than 20°, so curved and finely traced walls do not fill with lines. Static per building set.
+  const buildingEdges = useMemo(() => {
+    if (camera.flat) return null
+    const paths: [number, number, number][][] = []
+    for (const b of buildings) {
+      if (replaced.has(b.id)) continue
+      const ring = b.ring
+      const n = ring.length
+      paths.push([...ring, ring[0]].map((p): [number, number, number] => [p[0], p[1], b.height]))
+      for (let i = 0; i < n; i++) {
+        const a = ring[(i - 1 + n) % n]
+        const c = ring[i]
+        const d = ring[(i + 1) % n]
+        const t1 = Math.atan2(c[1] - a[1], c[0] - a[0])
+        const t2 = Math.atan2(d[1] - c[1], d[0] - c[0])
+        const turn = Math.abs(((t2 - t1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)
+        if (turn > CORNER_TURN_RAD) paths.push([[c[0], c[1], 0], [c[0], c[1], b.height]])
+      }
+    }
+    return new PathLayer<[number, number, number][]>({
+      id: 'building-edges',
+      ...at,
+      data: paths,
+      getPath: (p) => p,
+      getColor: INK_EDGE,
+      getWidth: 1,
+      widthUnits: 'pixels',
+    })
+  }, [buildings, replaced, camera.flat, at])
+
   const envelopeLayers = useMemo(() => {
-    // Hidden while the outline is drawn or reshaped, so the corner handles stay clear.
+    // Hidden while the outline is drawn or reshaped (the corner handles stay clear), and in the floor view,
+    // where the camera stands inside it.
     const solid = new PolygonLayer<SolidSlab>({
       id: 'envelope',
       ...at,
-      data: camera.flat ? [] : solids,
+      data: camera.flat || props.floorView ? [] : solids,
       getPolygon: (s) => s.polygon,
       getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
@@ -502,7 +596,7 @@ export function MapView(props: Props) {
     const xray = new PolygonLayer<SolidSlab>({
       id: 'envelope-xray',
       ...at,
-      data: dim || camera.flat ? [] : solids.filter((s) => s.withinCap),
+      data: dim || camera.flat || props.floorView ? [] : solids.filter((s) => s.withinCap),
       getPolygon: (s) => s.polygon,
       getElevation: (s) => s.topZ - s.baseZ,
       extruded: true,
@@ -513,9 +607,11 @@ export function MapView(props: Props) {
       parameters: { depthCompare: 'always', depthWriteEnabled: false },
     })
     return [solid, xray]
-  }, [solids, dim, at, camera.flat])
+  }, [solids, dim, at, camera.flat, props.floorView])
 
   const designLayerList = useMemo<Layer[]>(() => (design ? designLayers(design, focusedLineId, at) : []), [design, focusedLineId, at])
+  const designPins = useMemo(() => designLayerList.filter((l) => l.id.startsWith('design-pin')), [designLayerList])
+  const designSolids = useMemo(() => designLayerList.filter((l) => !l.id.startsWith('design-pin')), [designLayerList])
 
   // Cast shadows on the ground from every block and from the design, projected along the sun ray. The
   // city's shadows rebuild only when the sun or the buildings change, the design's only when the design
@@ -564,7 +660,8 @@ export function MapView(props: Props) {
     fitEnvelopeRef.current = () => {
       const map = mapRef.current
       const ring = cb.current.plot
-      if (!map || !ring?.length) return
+      // The floor view owns the camera until it is left.
+      if (!map || !ring?.length || floorRef.current) return
       // The plot's centre goes to the middle of the free map (beside the panel, above the sheet), and the
       // camera zooms out (never in) until every slab's top ring, or the plot itself, fits there.
       const points = solids.length
@@ -597,9 +694,36 @@ export function MapView(props: Props) {
     const map = mapRef.current
     const before = lastInset.current
     lastInset.current = props.inset
-    if (!map || !cb.current.plot?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
+    if (!map || floorRef.current || !cb.current.plot?.length || map.isMoving() || (before.left === props.inset.left && before.bottom === props.inset.bottom)) return
     fitEnvelopeRef.current()
   }, [props.inset])
+
+  // Entering the floor view (or moving to another floor, keeping the way it faces); leaving puts the normal
+  // view back, fitted to the free map.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const was = floorRef.current
+    floorRef.current = props.floorView
+    if (props.floorView) {
+      // Remember the normal view, to put it back exactly on leaving.
+      if (!was) beforeFloor.current = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
+      map.setMaxPitch(89)
+      // Dragging turns the view where the eye stands (re-placed on each turn); it does not walk.
+      map.dragPan.disable()
+      standAt(was ? map.getBearing() : props.floorView.bearingDeg)
+    } else if (was) {
+      map.dragPan.enable()
+      map.setMaxPitch(80)
+      if (beforeFloor.current) map.jumpTo(beforeFloor.current)
+      else {
+        map.jumpTo({ pitch: PITCH['3d'] })
+        fitEnvelopeRef.current()
+      }
+      beforeFloor.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- standAt reads refs only
+  }, [props.floorView])
 
   // The landing page's slow turn of the city. Started once the map is ready; stopped when the hero goes.
   useEffect(() => {
@@ -635,6 +759,21 @@ export function MapView(props: Props) {
 
   useEffect(() => viewControl.current?.showSun(props.sunOpen), [props.sunOpen, mapReady])
 
+  // Rule markers: on the envelope (not over a design, not while the outline is shaped).
+  const markerLayerList = useMemo(
+    () => (dim || camera.flat ? [] : ruleMarkerLayers(props.markers, props.focusedRule, at)),
+    [dim, camera.flat, props.markers, props.focusedRule, at],
+  )
+  // A rule picked in Rules: bring its marker's label to the middle of the free map.
+  useEffect(() => {
+    const map = mapRef.current
+    const m = props.markers.find((x) => x.ruleId === props.focusedRule || (x.kind === 'ground-line' && props.focusedRule !== null && x.alsoRuleIds.includes(props.focusedRule)))
+    if (!map || !m || floorRef.current) return
+    const p = m.kind === 'ground-line' ? m.path[Math.floor(m.path.length / 2)] : m.kind === 'ceiling' ? m.ring[0] : m.kind === 'plane' ? m.corners[2] : m.polygons[0][0][0]
+    map.easeTo({ center: [p[0], p[1]], offset: [props.inset.left / 2, -props.inset.bottom / 2], duration: 600 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- frames on a new focus only
+  }, [props.focusedRule])
+
   const glowLayer = useMemo(() => (plot && mode !== 'drawing' ? plotGlowLayer(plot, at) : null), [plot, mode, at])
 
   const edgeLayerList = useMemo(() => edgeLayers(edges, mode === 'roads', at, mode === 'editing'), [edges, mode, at])
@@ -667,9 +806,18 @@ export function MapView(props: Props) {
 
   useEffect(() => {
     overlay.current?.setProps({
-      layers: [...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer, ...designLayerList, ...envelopeLayers, ...edgeLayerList, ...stationLayerList, ...crossingLayerList],
+      // Clean view: no labels or markers on the model.
+      // Clean view and the floor view: no labels or markers on the model.
+      layers: props.clean || props.floorView
+        ? [...shadowLayers, buildingLayer, ...(buildingEdges ? [buildingEdges] : []), ...designLayerList, ...envelopeLayers]
+        : [
+            ...shadowLayers, ...transitLayerList, ...(openLandLayer ? [openLandLayer] : []), ...(glowLayer ? [glowLayer] : []), buildingLayer,
+            ...(buildingEdges ? [buildingEdges] : []), ...designSolids, ...envelopeLayers, ...markerLayerList, ...edgeLayerList, ...stationLayerList,
+            // The design's finding pins and their labels last, so nothing (the envelope, edges) paints over them.
+            ...designPins, ...crossingLayerList,
+          ],
     })
-  }, [shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
+  }, [props.clean, props.floorView, buildingEdges, markerLayerList, shadowLayers, transitLayerList, openLandLayer, glowLayer, buildingLayer, designLayerList, designPins, designSolids, envelopeLayers, edgeLayerList, stationLayerList, crossingLayerList])
 
   return <div ref={container} className={`map mode-${mode}`} />
 }

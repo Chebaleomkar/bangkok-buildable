@@ -154,3 +154,4 @@
 .dui.is-compact .dui-option-name > :first-child, .dui.is-compact .dui-option-name { overflow: hidden; text-overflow: ellipsis; }
 .dui.is-compact .dui-figs { grid-template-columns: 1fr 1fr; }
 .dui-sun-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.dui-verdict { flex-shrink: 0; }

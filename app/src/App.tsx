@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { analyze, isOnOpenLand, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
+import { analyze, isOnOpenLand, type DesignId, type RulePrimitive, openLandAt, parsePlot, roadSidesFor, RULE_IDS, type LandContext, type RoadSide, RULES, type BuildingType, type EngineInput, type EngineResult, type RuleId } from '@engine'
 import demoRaw from '../../research/demo-plot.geojson?raw'
 import { MapView, type DrawMode, type MapHandle } from './MapView'
 import { areaM2, openRing, perimeterM, toUtm, type Pt } from './geo'
@@ -9,28 +9,33 @@ import type { Analysis, Costs, Job, ShownResult, SolidSlab } from './engineBridg
 import { EMPTY_PLOT, matchRoad, plotReducer, type RoadHint } from './plotModel'
 import { readZone } from './zone'
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
+import { MOVE_TEXT } from './moveText'
 import { Results } from './Results'
 import { Reasons, Summary } from './Summary'
 import { DesignsPane } from './DesignsPane'
 import { ExplainPanel, useExplainFacts } from './explain'
 import { nearestStation } from './stations'
 import { useGlossary } from './glossaryContext'
-import { DesignCards, SunControl, toDesignView, WORST_CASE } from './design-ui'
+import { bangkokNow, DAY_END_H, DAY_START_H, DesignCards, SunControl, toDesignView } from './design-ui'
 import type { SunMoment } from './design-ui/sun'
 import { gateOf, type Gate, type HeightsDraft } from './gate'
 import { usePanelCollapse } from './panelCollapse'
 import { Logo } from './Logo'
 import { AnswerInputs } from './AnswerInputs'
 import { Popover } from './Popover'
+import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceSearchBox } from './PlaceSearchBox'
 import { downloadReport } from './report'
+import { modelFile } from './export/modelFile'
+import { decodeState, encodeState, type LinkState } from './share/urlState'
+import { facingRoad, floorView } from './floorView'
 import { HowItWorks } from './about'
 import { fmt } from './format'
 import { useSiteContext } from './siteContext'
 
 type Tab = 'answer' | 'rules' | 'designs' | 'settings'
 
-export type MoveNote = 'crossing' | 'reverted' | 'stuck' | 'building' | 'road' | 'not-open'
+export type MoveNote = 'crossing' | 'crossed-back' | 'reverted' | 'stuck' | 'building' | 'road' | 'not-open'
 
 type Step = 'welcome' | 'plot' | 'road' | 'building' | 'answer'
 type WizardStep = Exclude<Step, 'welcome'>
@@ -75,6 +80,18 @@ type SelfIntersection = Extract<Extract<EngineResult, { status: 'invalid' }>['er
  * the constant false, and the bundler drops it and its text.
  */
 const QA_ANY_PLOT = import.meta.env.VITE_QA === '1' && new URLSearchParams(window.location.search).get('anyplot') === '1'
+
+/** "Play the day": 07:00 to 18:00 in this many milliseconds. */
+const PLAY_DAY_MS = 12_000
+
+/** Development only: "?crash=1" throws inside the map, to see the error backstop. Absent from a build. */
+const DEV_CRASH = import.meta.env.DEV && new URLSearchParams(window.location.search).get('crash') === '1'
+function Crash(): never {
+  throw new Error('Test crash (?crash=1)')
+}
+
+/** No markers until the rule costs are in. */
+const NO_MARKERS: RulePrimitive[] = []
 
 /** No open land until it has loaded. */
 const EMPTY_LAND: Pt[][] = []
@@ -123,9 +140,46 @@ export default function App() {
   const [sunPlot, setSunPlot] = useState<Pt[] | null>(null)
   // The How it works page, over everything.
   const [aboutOpen, setAboutOpen] = useState(false)
+  // A shared link in the address is read once everything it needs has loaded; until then it is left alone.
+  // A damaged link is told at once, without waiting for the map and the site data a good link needs.
+  const [linkCheck] = useState(() => (window.location.hash.startsWith('#/') ? decodeState(window.location.hash) : null))
+  const [linkReady, setLinkReady] = useState(() => !linkCheck || !linkCheck.ok)
+  const [linkNote, setLinkNote] = useState<string | null>(() => (linkCheck && !linkCheck.ok ? linkCheck.reason : null))
+  // "View from floor N": the storey looked out from, or null for the normal view.
+  const [floor, setFloor] = useState<number | null>(null)
+  // The rule shown on the model (from Rules, or a click on its marker).
+  const [focusedRule, setFocusedRule] = useState<RuleId | null>(null)
+  // "Hide the controls": only the 3D model stays on screen; Escape or the pill brings everything back.
+  const [clean, setClean] = useState(false)
+  useEffect(() => {
+    if (!clean) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setClean(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [clean])
   // A focused line belongs to one set of designs: a regenerated set starts with nothing focused.
   const [focus, setFocus] = useState<{ lineId: string; of: unknown } | null>(null)
-  const [moment, setMoment] = useState<SunMoment>(WORST_CASE)
+  // The sun starts at the real Bangkok time; "Play the day" sweeps it from 07:00 to 18:00.
+  const [moment, setMoment] = useState<SunMoment>(() => bangkokNow())
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    if (!playing) return
+    const from = performance.now()
+    let id = 0
+    const tick = (t: number) => {
+      const hour = DAY_START_H + ((t - from) / PLAY_DAY_MS) * (DAY_END_H - DAY_START_H)
+      if (hour >= DAY_END_H) {
+        setMoment((m) => ({ ...m, hour: DAY_END_H }))
+        setPlaying(false)
+        return
+      }
+      setMoment((m) => ({ ...m, hour: Math.round(hour * 4) / 4 }))
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [playing])
+  const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const [siteStatus, setSiteStatus] = useState<SiteStatus>({ state: 'idle' })
   const handle = useRef<MapHandle | null>(null)
   const clients = useRef<{ analyze: EngineClient<AnalyzeJob>; costs: EngineClient<CostsJob> } | null>(null)
@@ -151,7 +205,13 @@ export default function App() {
       setBakedSite((was) => was ?? next)
       setSite(next)
     }, setSiteStatus)
-    loadOpenLand().then(setOpenLand, (e) => console.error('open land failed to load', e))
+    loadOpenLand().then(
+      (land) => {
+        setOpenLand(land)
+        ;(window as { plotwiseBoot?: { progress(p: number): void } }).plotwiseBoot?.progress(0.7)
+      },
+      (e) => console.error('open land failed to load', e),
+    )
     return () => {
       clients.current?.analyze.dispose()
       clients.current?.costs.dispose()
@@ -171,6 +231,9 @@ export default function App() {
   if (slowRing !== sunPlot) {
     setSunPlot(slowRing)
     if (sunOpen) setSunOpen(false)
+    // One plot replacing another changes the floors: back to the normal view. (A plot arriving from a link,
+    // where there was none, keeps the link's floor.)
+    if (floor !== null && sunPlot !== null) setFloor(null)
   }
   const zone = useMemo(() => readZone(slowRing), [slowRing])
 
@@ -256,10 +319,12 @@ export default function App() {
     if (hit) flag([hit.at[0], hit.at[1]], 'crossing')
   }
 
-  const onRevert = (at: Pt, putBack: boolean) => flag(at, putBack ? 'reverted' : 'stuck')
+  const onRevert = (at: Pt, putBack: boolean, cause?: 'crossing') => flag(at, cause === 'crossing' ? 'crossed-back' : putBack ? 'reverted' : 'stuck')
 
   const onPlot = (next: Pt[] | null) => {
     dispatch({ type: 'ring', ring: next })
+    // A new outline (from nothing) starts with no design picked; a reshape keeps it.
+    if (!ring || !next) setPickedDesign(null)
     if (!next) {
       setIsDemo(false)
       setStationOverride(null)
@@ -333,11 +398,12 @@ export default function App() {
   const designsState = input ? costs?.designs ?? null : null
   // Keyed on the worker's answer only: a corner drag changes `input` every frame, the designs far less often.
   const designViews = useMemo(
-    // Designs that don't suit the plot go last, so the default pick is one that does.
-    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)).sort((a, b) => Number(b.fits) - Number(a.fits)) : []),
+    // One fixed order (the engine's), so the cards don't move when an input changes.
+    () => (designsState?.state === 'ready' ? designsState.designs.map((d) => toDesignView(d, designsState.site)) : []),
     [designsState],
   )
-  const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews[0] ?? null
+  // The design in the details when none is picked: the first that suits the plot.
+  const selected = designViews.find((d) => d.id === pickedDesign) ?? designViews.find((d) => d.fits) ?? designViews[0] ?? null
   const focusedLine = focus && focus.of === designsState ? focus.lineId : null
   const onFocusLine = useCallback(
     (id: string) => setFocus(focusedLine === id ? null : { lineId: id, of: designsState }),
@@ -417,6 +483,7 @@ export default function App() {
 
   const newPlot = () => {
     setIsDemo(false)
+    setPickedDesign(null)
     setDetailsOpen(false)
     handle.current?.startPicking()
     go('plot')
@@ -445,8 +512,115 @@ export default function App() {
   }
 
   const onAnswer = current === 'answer'
+  // The floor view's camera: the chosen storey of the envelope, facing the widest road side. Only on the answer.
+  const solids = input && analysis ? analysis.solids : NO_SOLIDS
+  const floorCount = solids.length
+  const shownFloor = useMemo(() => {
+    if (floor === null || !onAnswer || !ring) return null
+    return floorView(solids, Math.min(floor, floorCount), facingRoad(ring, roads) ?? 0)
+  }, [floor, onAnswer, ring, roads, solids, floorCount])
+
+  // The shareable link: the answer's state in the address (no personal data), kept current while the answer
+  // shows, and opened again on load.
+  const linkState = useMemo<LinkState | null>(
+    () =>
+      onAnswer && ring
+        ? {
+            example: isDemo,
+            ring,
+            roads: roads.map(([edge, r]) => ({ edge, widthM: r.widthM })),
+            buildingType,
+            design: (pickedDesign as DesignId | null) ?? null,
+            view: null,
+            floor,
+          }
+        : null,
+    [onAnswer, ring, isDemo, roads, buildingType, pickedDesign, floor],
+  )
+  useEffect(() => {
+    if (!linkReady) return
+    const hash = linkState ? encodeState(linkState) : ''
+    if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`)
+  }, [linkState, linkReady])
+  // "Download 3D model": the envelope, the design on the map (if any), the plot and buildings within 150 m.
+  // The figure caption: "2,492 m² plot · Zone P.5 · up to 24,918 m² · 71 storeys".
+  const figureLine = useMemo(() => {
+    if (!metrics || !onAnswer) return null
+    const zoneShort = zone.label.replace(/^(\w+) zone /, 'Zone ').replace(/ \(2013 plan\).*$/, '')
+    const parts = [`${fmt(metrics.area, 0)} m² plot`, zoneShort]
+    if (panelResult?.status === 'ok') parts.push(`up to ${fmt(panelResult.budgets.achievableGfaM2)} m²`, `${panelResult.slabs.length} storeys`)
+    return parts.join(' · ')
+  }, [metrics, onAnswer, zone.label, panelResult])
+
+  const downloadModel = () => {
+    if (!ring) return
+    const bytes = modelFile(ring, solids, shown, site.buildings)
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'model/gltf-binary' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `Plotwise-model-${new Date().toISOString().slice(0, 10)}.glb`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const copyLink = async () => {
+    if (!linkState) return false
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${encodeState(linkState)}`)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Opening a shared link, once the map, the site's roads and the open land are in. Until then the address is
+  // left alone (linkReady), so a link is never overwritten before it is read.
+  const openLink = () => {
+    if (!handle.current || linkReady) return
+    setLinkReady(true)
+    const decoded = decodeState(window.location.hash)
+    if (!decoded.ok) setLinkNote(decoded.reason)
+    else {
+      const st = decoded.state
+      const check = st.example ? null : isOnOpenLand(st.ring, landCtx)
+      if (check && !check.ok) setLinkNote("This link's plot is not on open land.")
+      else {
+        const plotRing = st.example ? DEMO : st.ring
+        const loaded = handle.current.loadPlot(plotRing)
+        if (!loaded) setLinkNote('This link could not be opened: its plot outline is not valid.')
+        else {
+          setIsDemo(st.example)
+          // Road names from the map; widths exactly as the link has them (none guessed).
+          const names = new Map(roadSidesFor(plotRing, site.highways).map((side) => [side.edgeIndex, side.roadName]))
+          for (const r of st.roads) {
+            dispatch({ type: 'toggle-road', edge: r.edge, hint: { name: names.get(r.edge) ?? null, lanes: null, oneway: false, offsetM: 0, estimateM: null, source: null } })
+            dispatch({ type: 'width', edge: r.edge, widthM: r.widthM })
+          }
+          setBuildingType(st.buildingType)
+          setPickedDesign(st.design)
+          setFloor(st.floor)
+          setStep('answer')
+        }
+      }
+    }
+  }
+  useEffect(() => {
+    if (linkReady || !mapReady || !bakedSite || !openLand || !handle.current) return
+    // Loading the link's plot drives the map (an external system); run it after this render.
+    queueMicrotask(openLink)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when everything a link needs is in
+  }, [linkReady, mapReady, bakedSite, openLand])
+
+
   // A design is on the map once its card is picked, or while its checks are open in the details.
   const shown = onAnswer && (pickedDesign !== null || (detailsOpen && tab === 'designs')) ? selected : null
+  // Where you are, from the same state as the shareable link: "Plot · Answer · Design: Twin slabs · Floor 20".
+  const crumbs = [
+    'Plot',
+    ...(onAnswer ? ['Answer'] : []),
+    ...(onAnswer && shown ? [`Design: ${shown.name}`] : []),
+    ...(shownFloor ? [`Floor ${shownFloor.floor}`] : []),
+  ]
+
   const mobile = typeof window !== 'undefined' && window.innerWidth < MOBILE_PX
   const { collapsed, toggle: togglePanel } = usePanelCollapse(step !== 'welcome')
   // Focus follows the panel: to the pill when it collapses, back to the hide button when it opens.
@@ -513,38 +687,56 @@ export default function App() {
   }
 
   return (
-    <div className={step === 'welcome' ? 'app is-landing' : 'app'}>
-      <MapView
-        mode={mode}
-        plot={ring}
-        roads={plot.roads}
-        buildings={site.buildings}
-        replaced={replaced}
-        showcase={step === 'welcome'}
-        openLand={openLand ?? EMPTY_LAND}
-        onPickAt={onPickAt}
-        refuse={isDemo || QA_ANY_PLOT ? null : refuse}
-        onRefuse={(at) => flag(at, refusedBy.current)}
-        onSun={() => setSunOpen((open) => !open)}
-        sunOpen={sunOpen}
-        solids={input && analysis ? analysis.solids : NO_SOLIDS}
-        crossing={mark?.at ?? null}
-        crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
-        design={shown}
-        focusedLineId={focusedLine}
-        sun={moment}
-        station={stationOverride === null ? station : null}
-        inset={inset}
-        onPlot={onPlot}
-        onMode={setMode}
-        onReject={onReject}
-        onRevert={onRevert}
-        onDragging={onDragging}
-        onEdgeClick={toggleRoad}
-        onReady={() => setMapReady(true)}
-        onDrawCorners={setDrawCorners}
-        handleRef={handle}
-      />
+    <div className={`app${step === 'welcome' ? ' is-landing' : ''}${clean ? ' is-clean' : ''}`}>
+      <ErrorBoundary scope="map">
+        <MapView
+          mode={mode}
+          plot={ring}
+          roads={plot.roads}
+          buildings={site.buildings}
+          replaced={replaced}
+          showcase={step === 'welcome'}
+          openLand={openLand ?? EMPTY_LAND}
+          onPickAt={onPickAt}
+          refuse={isDemo || QA_ANY_PLOT ? null : refuse}
+          onRefuse={(at) => flag(at, refusedBy.current)}
+          onSun={() => setSunOpen((open) => !open)}
+          sunOpen={sunOpen}
+          floorView={shownFloor}
+        clean={clean}
+        markers={onAnswer && input && costs ? costs.markers : NO_MARKERS}
+        focusedRule={focusedRule}
+        onMarkerClick={(id) => {
+          setFocusedRule(id)
+          setDetailsOpen(true)
+          showTab('rules')
+          requestAnimationFrame(() => document.querySelector(`[data-rule="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+        }}
+        onClean={() => setClean(true)}
+          solids={input && analysis ? analysis.solids : NO_SOLIDS}
+          crossing={mark?.at ?? null}
+          crossingLabel={mark?.note === 'building' ? 'On a building' : mark?.note === 'road' ? 'Crosses a road' : mark?.note === 'not-open' ? 'Not open land' : 'Edges cross here'}
+          design={shown}
+          focusedLineId={focusedLine}
+          sun={moment}
+          station={stationOverride === null ? station : null}
+          inset={inset}
+          onPlot={onPlot}
+          onMode={setMode}
+          onReject={onReject}
+          onRevert={onRevert}
+          onDragging={onDragging}
+          onEdgeClick={toggleRoad}
+          onReady={() => {
+          setMapReady(true)
+          // The page's own loader (index.html) fades out once the map is ready.
+          ;(window as { plotwiseBoot?: { done(): void } }).plotwiseBoot?.done()
+        }}
+          onDrawCorners={setDrawCorners}
+          handleRef={handle}
+        />
+        {DEV_CRASH && <Crash />}
+      </ErrorBoundary>
       {step !== 'welcome' && (
         <div className="place-search-at" style={mobile ? undefined : { left: collapsed ? 260 : inset.left + 16 }}>
           <PlaceSearchBox onPlace={(place) => handle.current?.flyTo(place.at)} />
@@ -555,7 +747,7 @@ export default function App() {
           Done editing the outline
         </button>
       )}
-      {onAnswer && !mobile && (
+      {onAnswer && !mobile && !shownFloor && (
         <button type="button" className="map-new-plot" onClick={newPlot} style={{ left: inset.left + 16 }}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
           New plot
@@ -574,10 +766,48 @@ export default function App() {
           </div>
         </div>
       )}
+      {shownFloor && (
+        <div className="floor-card" role="group" aria-label="View from a floor">
+          <p className="floor-caption">Looking out from floor {shownFloor.floor} ({fmt(shownFloor.floorM, 0)} m)</p>
+          <span className="floor-steps">
+            <button type="button" className="stepper-btn" aria-label="One floor down" disabled={shownFloor.floor <= 1} onClick={() => setFloor(shownFloor.floor - 1)}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 8h9" /></svg>
+            </button>
+            <button type="button" className="stepper-btn" aria-label="One floor up" disabled={shownFloor.floor >= floorCount} onClick={() => setFloor(shownFloor.floor + 1)}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 8h9M8 3.5v9" /></svg>
+            </button>
+          </span>
+          <button type="button" className="primary" autoFocus onClick={() => setFloor(null)}>Exit</button>
+        </div>
+      )}
+      {step !== 'welcome' && (
+        // A figure caption on the drawing, in the summary style, and an honest note on what this is.
+        <div className="map-caption" style={mobile ? undefined : { left: inset.left + 16 }}>
+          {figureLine && <p className="fig-line"><span className="fig-no">Fig. 1</span> {figureLine}</p>}
+          <p className="fig-note">Indicative study from the 2013 plan and city bylaws. Not a permit review.</p>
+        </div>
+      )}
+      {clean && (
+        <button type="button" className="clean-exit" autoFocus onClick={() => setClean(false)}>
+          Show the controls
+        </button>
+      )}
       {QA_ANY_PLOT && <span className="qa-badge">QA: open-land check off</span>}
       {sunOpen && step !== 'welcome' && (
         <div className="sun-pop" role="dialog" aria-label="Sun and shadows" onKeyDown={(e) => e.key === 'Escape' && setSunOpen(false)}>
-          <SunControl moment={moment} onChange={setMoment} />
+          <SunControl
+            moment={moment}
+            onChange={(m) => {
+              setPlaying(false)
+              setMoment(m)
+            }}
+            onNow={() => {
+              setPlaying(false)
+              setMoment(bangkokNow())
+            }}
+            onPlay={reducedMotion ? undefined : () => setPlaying(!playing)}
+            playing={playing}
+          />
           <button type="button" className="ghost icon-button sun-close" aria-label="Close sun and shadows" autoFocus onClick={() => setSunOpen(false)}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
@@ -593,6 +823,7 @@ export default function App() {
             </span>
           </div>
           <div className="hero-body">
+            {linkNote && <p className="alert hero-note" role="alert">{linkNote}</p>}
             <h1 id="hero-title">See what you can build on any Bangkok plot in 30 seconds.</h1>
             <p className="hero-sub">The 2013 city plan and the building law, applied to your plot in 3D.</p>
             <div className="hero-actions">
@@ -668,21 +899,31 @@ export default function App() {
                   </Popover>
                 </div>
               </div>
+              {crumbs.length > 1 && (
+                <nav className="crumbs" aria-label="Where you are">
+                  {crumbs.map((c, i) => (
+                    <span key={c} aria-current={i === crumbs.length - 1 ? 'location' : undefined}>
+                      {c}
+                    </span>
+                  ))}
+                </nav>
+              )}
             </header>
             <div className="panel-body" ref={body}>
               {onAnswer ? (
                 <>
-                  {panelResult?.status !== 'ok' && (
+                  {mark && <p className="alert answer-note" role="alert">{MOVE_TEXT[mark.note]}</p>}
+                  {panelResult?.status !== 'ok' && gate !== 'unmodelled-zone' && (
                     // No number yet (a width or a road side to set, or still measuring): the inputs, with a light
                     // placeholder of the number and the cards to come.
                     <section className="headline is-waiting" aria-busy={gate === 'ready'}>
                       <p className="answer-kicker">You can build</p>
                       <span className="skeleton skeleton-figure" aria-hidden="true" />
                       {inputsLine}
-                      {gate !== 'ready' && gate !== 'unmodelled-zone' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
+                      {gate !== 'ready' && <span className="skeleton skeleton-cards" aria-hidden="true"><i /><i /></span>}
                     </section>
                   )}
-                  <Summary inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
+                  <Summary onDownloadModel={downloadModel} onCopyLink={copyLink} onFloorView={setFloor} inputs={inputsLine} onReport={reportReady ? saveReport : null} result={panelResult} costs={input ? costs : null} zoneLabel={zone.label} design={selected} detailsOpen={detailsOpen} detailsId="answer-details" onDetails={() => {
                       setDetailsOpen(!detailsOpen)
                       // Opening: the details come in under the number, with focus on their current tab.
                       if (!detailsOpen) requestAnimationFrame(() => {
@@ -746,7 +987,7 @@ export default function App() {
                           <BuildingStep {...stepProps} />
                         </>
                       ) : tab === 'rules' ? (
-                        <Results part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
+                        <Results onShowRule={(id) => setFocusedRule(focusedRule === id ? null : id)} shownRule={focusedRule} part="rules" result={panelResult} updating={drag !== null} error={input ? engineError : null} defaults={defaults} costs={input ? costs : null} enabled={enabled} onToggleRule={toggleRule} />
                       ) : null}
                     </div>
                   </div>

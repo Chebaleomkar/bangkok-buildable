@@ -14,6 +14,7 @@ import { AreaStatement, Checklist, DesignCards, toDesignView } from './design-ui
 import { BuildingStep, PlotStep, RoadStep } from './Inputs'
 import { AnswerInputs } from './AnswerInputs'
 import { readZone } from './zone'
+import { edgesOf } from './mapLayers'
 import { copySummaryText } from './summaryText'
 import { fromUtm, toUtm, type Pt } from './geo'
 import zoneRaw from '../../research/zone.geojson?raw'
@@ -106,6 +107,10 @@ describe.each(Object.entries(CASES))('%s: every visible string is plain English'
   const facts = buildFacts({ input, result: analyze(input), costs })
   if (facts) lines.push(...ruleBased(facts, true).sections.flatMap((s) => [s.title, ...s.paragraphs]))
   if (result?.status === 'ok') lines.push(...copySummaryText(result, costs, zone.label, designs[0] ?? null).split('\n'))
+
+  // Text the map draws (deck.gl text layers): design pin labels and the plot's edge labels.
+  lines.push(...designs.flatMap((d) => d.pins.map((p) => p.label)))
+  lines.push(...edgesOf([...input.plot] as Pt[], new Map(input.roads.map((r) => [r.edgeIndex, { widthM: r.rowWidthM, origin: 'typed' as const, hint: null }]))).map((e) => e.label))
 
   test('renders the case it is meant to', () => {
     const all = lines.join('\n')

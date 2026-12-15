@@ -5,6 +5,8 @@ import {
   type EngineResult,
   type RuleCost,
   type RuleId,
+  ruleGeometry,
+  type RulePrimitive,
 } from '@engine'
 import { runDesigns, type DesignsState } from './designs'
 
@@ -29,7 +31,8 @@ export type ShownResult = WithoutPolygons<EngineResult>
 export type Analysis = { result: ShownResult; solids: SolidSlab[] }
 
 /** Cost of every geometric rule. For a rule that is off, the cost it would have if switched back on. */
-export type Costs = { byRule: Partial<Record<RuleId, RuleCost>>; designs: DesignsState }
+/** `markers`: each rule that shapes the envelope as a labelled 3D primitive (ruleGeometry), for the map. */
+export type Costs = { byRule: Partial<Record<RuleId, RuleCost>>; designs: DesignsState; markers: RulePrimitive[] }
 
 export type Job = { kind: 'analyze'; input: EngineInput } | { kind: 'costs'; input: EngineInput }
 export type JobResult<J extends Job> = J['kind'] extends 'analyze' ? Analysis : Costs
@@ -58,6 +61,7 @@ export function runAnalyze(input: EngineInput): Analysis {
 
 export function runCosts(input: EngineInput): Costs {
   const byRule: Costs['byRule'] = {}
-  for (const cost of everyRuleCost(input)) byRule[cost.ruleId] = cost
-  return { byRule, designs: runDesigns(input) }
+  const costs = everyRuleCost(input)
+  for (const cost of costs) byRule[cost.ruleId] = cost
+  return { byRule, designs: runDesigns(input), markers: ruleGeometry(analyze(input), input, costs) }
 }
