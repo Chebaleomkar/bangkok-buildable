@@ -155,3 +155,30 @@ describe('theme colours', () => {
     expect(s).toContain('1 0 0 rg')
   })
 })
+
+describe('page breaks', () => {
+  /** Each page's text runs as [size, text], in drawing order, read back from the PDF's content streams. */
+  function pages(bytes: Uint8Array): [number, string][][] {
+    const s = latin1(bytes)
+    return [...s.matchAll(/stream\n([\s\S]*?)\nendstream/g)]
+      .map((m) => m[1])
+      .filter((c) => c.includes(' Tf '))
+      .map((c) => [...c.matchAll(/\/F\d ([\d.]+) Tf [\d.]+ [\d.]+ Td \(((?:\\.|[^\\)])*)\) Tj/g)].map((t) => [Number(t[1]), t[2]] as [number, string]))
+  }
+
+  test('no heading is left alone at the foot of a page, whatever the length above it', () => {
+    const base = reportContent(demoFacts(), DATE)
+    let checked = 0
+    for (let extra = 0; extra < 60; extra++) {
+      const doc = { ...base, summary: [...base.summary, ...Array.from({ length: extra }, () => 'A line of padding to move the sections down the page.')] }
+      for (const page of pages(renderReport(doc))) {
+        const body = page.filter(([size]) => size > 8)
+        const last = body.at(-1)
+        // A section heading is 13 pt; the next thing after it on the same page must be its content.
+        expect(last?.[0], `page ending "${last?.[1]}" with ${extra} extra lines`).not.toBe(13)
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(100)
+  })
+})
