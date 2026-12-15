@@ -21,8 +21,8 @@ import { pointInRing, type Pt } from './geo'
 import { ringOf, settleOutline } from './settleOutline'
 import type { SolidSlab } from './engineBridge'
 import { designLayers, sunShadowLayer, type DesignView } from './design-ui'
-import { bangkokTimestamp, WORST_CASE, type SunMoment } from './design-ui/sun'
-import { AmbientLight, DirectionalLight, LightingEffect, _SunLight as SunLight } from '@deck.gl/core'
+import { bangkokTimestamp, sunPosition, WORST_CASE, type SunMoment } from './design-ui/sun'
+import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
 import type { StationMatch } from './stations'
 import { crossingLayers, edgeLayers, edgesOf, plotGlowLayer, stationLayers, transitLayers, tooltip, type Edge } from './mapLayers'
 import { DRAW_POINTER_DISTANCE_PX } from './drawConfig'
@@ -101,6 +101,17 @@ type Props = {
 
 /** The camera fit keeps the envelope this far inside the visible map, and never zooms out past FIT_MIN_ZOOM. */
 const FIT_MARGIN_PX = 40
+
+/**
+ * The way sunlight travels (east, north, up) at Asok for a moment: the opposite of the direction to the sun,
+ * from its azimuth (clockwise from north) and altitude.
+ */
+function sunDirection(moment: SunMoment): [number, number, number] {
+  const { altitudeDeg, azimuthDeg } = sunPosition(bangkokTimestamp(moment), ASOK)
+  const alt = (altitudeDeg * Math.PI) / 180
+  const az = (azimuthDeg * Math.PI) / 180
+  return [-Math.sin(az) * Math.cos(alt), -Math.cos(az) * Math.cos(alt), -Math.sin(alt)]
+}
 
 /** Matte clay, the colour of an architect's massing model. Faces are shaded by the light, not tinted. */
 const CLAY: [number, number, number] = [240, 237, 231]
@@ -529,7 +540,9 @@ export function MapView(props: Props) {
     () => [
       new LightingEffect({
         ambient: new AmbientLight({ intensity: 1.0 }),
-        sun: new SunLight({ timestamp: bangkokTimestamp(moment), color: [255, 250, 242], intensity: 1.1 }),
+        // The sun's direction worked out here, from the same position the shadows use, so the light is right
+        // from the first frame after a change (deck's SunLight only sets it while it draws).
+        sun: new DirectionalLight({ direction: sunDirection(moment), color: [255, 250, 242], intensity: 1.1 }),
         above: new DirectionalLight({ direction: [0, 0, -1], color: [255, 255, 255], intensity: 0.45 }),
       }),
     ],
