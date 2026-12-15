@@ -9,7 +9,7 @@
  * only a checked rewrite of the app's own text.
  */
 
-import { checkRewrite, headings } from '../app/src/explain/ground'
+import { checkRewrite, headings } from '../app/src/explain/ground.js'
 
 export interface ExplainEnv {
   EXPLAIN_PROVIDER?: string
